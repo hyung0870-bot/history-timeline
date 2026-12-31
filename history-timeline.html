@@ -1387,13 +1387,13 @@ const Panel = (() => {
   }
 
   // 고른 시기의 세로 띠. 줄마다 카드 뒤에 놓아서 이어진 띠로 보인다.
-  function stripe(el, total) {
+  function stripe(el, total, over = 10) { // over: 테두리가 안 보이게 화면 밖으로 넘기는 만큼
     if (!picked) return hide(el, true);
     const a = Layout.place(picked.from, real) * total - left, b = Math.max(a + 4, Layout.place(picked.to, real) * total - left);
     if (hide(el, b <= 0 || a >= W)) return;
-    const from = Math.max(a, -10);
+    const from = Math.max(a, -over);
     el.style.transform = `translateX(${from}px)`;
-    el.style.width = Math.min(b, W + 10) - from + 'px';
+    el.style.width = Math.min(b, W + over) - from + 'px';
   }
 
   function draw() {
@@ -1405,7 +1405,7 @@ const Panel = (() => {
       if (!hide(l.el, l.kind !== 'home' && (y > restH + 60 || y + l.h < -60))) drawLane(l, total, level);
     }
 
-    stripe(span, total);
+    stripe(span, total, 0);
     const labels = marks(total);
     reuse(ticks, new Map(labels.map(m => [m.text, { ...m, x: m.x - left, y: 0 }])), m => {
       const el = add(axis, 'span', 'tick');

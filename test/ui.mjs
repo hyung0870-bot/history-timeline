@@ -315,6 +315,7 @@ async function world(w, h) {
     await page.waitForFunction(t => document.querySelector('#bubble:popover-open h2')?.textContent === t, titles[i], { timeout: 5000 });
     const ok = await page.evaluate(t => { const c = document.querySelector('.card.now'), r = c?.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(); return c && !c.hidden && !c.closest('[hidden]') && c.querySelector('b').textContent === t && r.left >= s.left && r.right <= s.right + 0.5 && r.top >= s.top - 0.5 && r.bottom <= s.bottom - 26; }, titles[i]);
     if (!ok) note(`${titles[i]} 카드로 못 감`);
+    if (await page.evaluate(() => { const s = document.querySelector('.axis .span').getBoundingClientRect(), a = document.querySelector('.axis').getBoundingClientRect(); return s.width && (s.left < a.left - 0.5 || s.right > a.right + 0.5); })) note(`${titles[i]}로 간 뒤 눈금의 띠가 삐져나옴`);
     if (i % 9 === 0) (await inspect(page)).out.forEach(x => note(`${titles[i]}로 간 뒤 ${x}`));
     await page.keyboard.press('Escape');
   }
