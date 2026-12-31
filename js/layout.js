@@ -105,8 +105,9 @@
   }
 
   /* '나라' 장의 차례대로 줄을 만든다. 첫 지역(한국사)은 늘 위에 고정한다.
-     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄) */
-  function lanesOf(lands, closed) {
+     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄)
+     only(지역, 나라)가 있으면 고른 나라의 줄만 남긴다. 그때는 접지 않는다. */
+  function lanesOf(lands, closed, only) {
     const regions = [];
     for (const l of [...lands].sort((a, b) => a.order - b.order)) {
       let r = regions.find(r => r.name === l.region);
@@ -115,6 +116,10 @@
     }
     return regions.flatMap((r, i) => {
       const line = (kind, l) => ({ kind, region: r.name, land: l ? l.name : null, name: l ? l.name : r.name, color: (l || r).color });
+      if (only) return [
+        ...(i && only(r.name, C.MANY) ? [{ ...line('open'), name: `${r.name} ${C.MANY}` }] : []),
+        ...r.lands.filter(l => only(r.name, l.name)).map(l => line(i ? 'land' : 'home', l)),
+      ];
       if (i === 0) return r.lands.map(l => line('home', l));
       return closed(r.name) ? [line('closed')] : [line('open'), ...r.lands.map(l => line('land', l))];
     });
@@ -125,9 +130,19 @@
     const top = lanes.findIndex(l => l.region === item.region);
     if (top < 0) return -1;
     if (lanes[top].kind === 'closed') return (item.stars ? item.stars >= C.MAIN : !item.land) ? top : -1;
-    return item.land ? lanes.findIndex(l => l.region === item.region && l.land === item.land) : top;
+    return lanes.findIndex(l => l.region === item.region && (item.land ? l.land === item.land : !l.land || l.kind === 'home'));
   }
 
-  const api = { time, place, yearAt, strong, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
+  /* 한 줄의 시대(eras) 가운데 x(px)를 눌렀을 때의 것. spanOf(시대)는 [왼쪽, 오른쪽] px.
+     손가락보다 좁은 띠도 눌러지게 44px로 넓혀 보고, 겹치면 좁은 띠를 먼저 고른다. */
+  function eraAt(eras, x, spanOf) {
+    const near = eras.map(era => {
+      const [a, b] = spanOf(era), c = (a + b) / 2, w = Math.max(44, b - a);
+      return { era, w, off: Math.abs(x - c) };
+    }).filter(n => n.off <= n.w / 2);
+    return near.sort((a, b) => a.w - b.w || a.off - b.off)[0]?.era;
+  }
+
+  const api = { eraAt, time, place, yearAt, strong, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);

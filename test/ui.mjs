@@ -1,4 +1,4 @@
-// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [levels|hands|world|seek|file|speed …]
+// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [closed|opened|hands|world|seek|lands|eras|file|speed …]
 // 뒤에 이름을 적으면 그 부분만 한다. speed는 다른 시험과 함께 돌리지 말고 혼자 잰다.
 // 구글 시트는 가짜 답으로 바꿔 시험한다. 그림은 docs/shots에 둔다.
 import assert from 'assert';
@@ -266,7 +266,7 @@ const settle = page => page.evaluate(() => new Promise(r => { let was = '', same
 const choose = async (page, name) => { await page.click('#when'); await page.locator('#found .item', { has: page.locator(`b:text-is("${name}")`) }).first().click(); await settle(page); };
 // 모음에 적힌 글을 줄 차례대로
 const told = page => page.evaluate(() => [...document.querySelectorAll('#places section')].map(s => [s.firstChild.firstChild.textContent, s.querySelector('.era')?.textContent ?? '', ...[...s.querySelectorAll('.item')].map(b => (b.classList.contains('during') ? '* ' : '') + b.querySelector('b').textContent + ' ' + b.querySelector('.when').textContent)]));
-const expected = p => WORLD.world(p, ALL).map(l => [l.name, l.eras.map(e => e.name).join(' → ') || (l.kind === 'open' ? '' : '적힌 시대가 없어요'),
+const expected = (p, only) => WORLD.world(p, ALL, only).map(l => [l.name, l.eras.map(e => e.name).join(' → ') || (l.kind === 'open' ? '' : '적힌 시대가 없어요'),
   ...l.during.map(e => `* ${e.title} ${T.when(e)}`), ...l.near.map(n => `${n.event.title} ${T.when(n.event)} · ${Math.abs(n.years)}년 ${n.years < 0 ? '전' : '뒤'}`)]);
 const periodOf = name => { const c = ALL.shortcuts.find(s => s.name === name); return WORLD.period(c.item, c); };
 // 옆 칸의 잘림, 누르는 곳, 띠의 자리
@@ -367,6 +367,109 @@ async function seek() {
   console.log(`찾기, 연도 고르기, 옮겨 가는 장면 ${steps}장, 말풍선 단추, 표가 바뀔 때 통과`);
 }
 
+// 나라 고르기와 "전체 보기"
+async function lands(w, h) {
+  const page = await open(w, h, null, null, 'reduce'), name = `${w}x${h}`, note = x => problems.push(`${name} 나라 고르기: ${x}`);
+  const names = () => page.evaluate(() => [...document.querySelectorAll('.lane .name')].map(n => n.textContent));
+  const press = async t => { await page.locator('#chooser label', { has: page.locator('input') }).filter({ hasText: new RegExp(`^${t}$`) }).first().click(); };
+  const entries = BASE.나라.slice(1).map(r => ({ region: r[1], name: r[2] })), state = () => page.locator('#choose').textContent();
+  const spot = await page.evaluate(() => [document.getElementById('choose').getBoundingClientRect().toJSON(), document.querySelector('.name').getBoundingClientRect().toJSON()]);
+  assert(spot[0].left === spot[1].left && Math.abs(spot[0].width - spot[1].width) < 1 && Math.abs(spot[0].bottom - spot[1].top) < 1 && spot[0].height >= 44, '나라 열 바로 위의 단추');
+  await page.click('#choose');
+  const regions = [...new Set(entries.map(e => e.region))];
+  assert.deepEqual(await page.locator('#chooser label').allTextContents(), regions.flatMap(r => { const m = entries.filter(e => e.region === r); return m.length > 1 ? [r, ...m.map(e => e.name)] : [r]; }));
+  assert.equal(await page.locator('#chooser input:checked').count(), 0);
+  for (const b of await page.evaluate(() => [...document.querySelectorAll('#chooser label')].map(l => { const r = l.getBoundingClientRect(); return [l.textContent, r.width, r.height, r.left >= 0 && r.right <= innerWidth && l.scrollWidth <= l.clientWidth + 1]; }))) if (b[1] < 44 || b[2] < 43.9 || !b[3]) note(`${b} 작거나 잘림`);
+  for (const t of ['영국', '프랑스', '이집트']) await press(t);
+  assert.deepEqual(await names(), ['영국', '프랑스', '이집트']); assert.equal(await state(), '나라 3곳만 보는 중');
+  await page.screenshot({ path: png(`${name}-chooser`) });
+  assert.equal(await page.locator('.card').count(), EVENTS.filter(e => ['영국', '프랑스', '이집트'].includes(e.land)).length);
+  // 지역을 한꺼번에 켜고 끄기. 마지막 하나를 끄면 모두 보기로 돌아간다
+  await press('중동'); assert.deepEqual((await names()).slice(2), ['중동 여러 나라', '이집트', '이라크·이란', '사우디아라비아', '튀르키예']); assert.equal(await state(), '나라 6곳만 보는 중');
+  await press('중동'); assert.deepEqual(await names(), ['영국', '프랑스']);
+  await press('영국'); await press('프랑스'); assert.equal(await state(), '나라 고르기'); assert(await page.locator('.name').count() > 4);
+  for (const t of ['한국', '일본']) await press(t);
+  await page.keyboard.press('Escape'); await settle(page);
+  (await inspect(page, true)).out.forEach(note);
+  // 다시 열어도 남고, 전체 보기는 확대만 되돌린다
+  await slide(page, 4); await page.waitForTimeout(500); await page.reload(); await page.waitForTimeout(500);
+  assert.deepEqual(await names(), ['한국', '일본']); assert.equal(await page.locator('#level').textContent(), '사건');
+  const back = await page.locator('#back').boundingBox(); assert(back.x >= 0 && back.x + back.width <= w && back.y + back.height <= h && back.height >= 44, '전체 보기가 늘 보임');
+  await page.click('#back'); await settle(page);
+  assert.equal(await page.locator('#level').textContent(), '전체'); assert.equal(await page.evaluate(() => document.querySelector('.whole i').getBoundingClientRect().width === document.querySelector('.whole').getBoundingClientRect().width), true);
+  assert.deepEqual(await names(), ['한국', '일본']);
+  // "이때 세계는"은 고른 나라만. 숨긴 나라의 것을 고르면 그 나라가 켜진다
+  await choose(page, '임진왜란'); const p = periodOf('임진왜란'), only = list => (r, l) => list.includes(`${r}/${l}`);
+  assert.deepEqual(await told(page), expected(p, only(['한국/한국', '아시아/일본'])));
+  await page.locator('#places > .more').click(); assert.deepEqual(await told(page), expected(p)); assert.deepEqual(await names(), ['한국', '일본']);
+  (await look(page, p, false)).forEach(note);
+  await page.locator('#places .item', { hasText: '낭트 칙령' }).click(); await page.waitForFunction(() => document.querySelector('#bubble:popover-open h2')?.textContent === '낭트 칙령');
+  assert.deepEqual(await names(), ['한국', '프랑스', '일본']); assert.equal(await page.locator('.note').textContent(), '프랑스 줄도 켰어요'); assert.equal(await state(), '나라 3곳만 보는 중');
+  await page.keyboard.press('Escape'); await page.locator('#places > .more').click();
+  assert.deepEqual(await told(page), expected(p, only(['한국/한국', '유럽/프랑스', '아시아/일본'])));
+  await choose(page, '제2차 세계 대전'); assert((await names()).includes('유럽 여러 나라'));
+  await page.click('#when'); await page.locator('#find').fill('무굴 제국'); await page.locator('#found .item', { hasText: /^무굴 제국인도/ }).click(); await settle(page); assert((await names()).includes('인도'), '숨긴 나라의 시대를 골라도 켜짐');
+  (await inspect(page)).out.forEach(note);
+  await page.click('#shut'); await page.click('#everyone'); assert.equal(await state(), '나라 고르기');
+  await page.context().close();
+  console.log(`${name} 나라 고르기, 전체 보기 통과`);
+}
+
+// 시대 띠를 누르면 그 시대가 화면을 채운다
+async function eras(w, h) {
+  const page = await open(w, h, null, null, 'reduce'), name = `${w}x${h}`, note = x => problems.push(`${name} 시대로 가기: ${x}`);
+  if (await page.locator('#fold').textContent() === '모두 펴기') await page.click('#fold');
+  const now = new Date(), NOW = L.time(now.getFullYear(), [now.getMonth() + 1, now.getDate()]);
+  // 지금 보이는 만큼을 재서 견준다
+  const shown = () => page.evaluate(() => ({ note: document.querySelector('.note.on')?.textContent, lit: document.querySelector('.band.lit')?.textContent })); // 곧 사라지므로 누르자마자 읽는다
+  const fits = async (era, text, said) => {
+    const [a, b] = [era.from, era.open ? NOW : era.to].map(t => L.place(t)), v = await page.evaluate(() => { dispatchEvent(new Event('pagehide')); const v = JSON.parse(localStorage.getItem('history-timeline.view')), W = document.querySelector('.axis').clientWidth; return { ...v, W }; });
+    Object.assign(v, said);
+    const x = q => v.W / 2 + (q - v.mid) * v.W * v.zoom, [l, r] = [x(a), x(b)], full = Math.min(90, 0.92 / (b - a));
+    if (Math.abs(v.zoom / full - 1) > 0.001) note(`${text} 배율 ${v.zoom}, 맞는 배율 ${full}`);
+    if (l < -1 || r > v.W + 1 || (full < 90 && r - l < v.W * 0.9)) note(`${text} ${Math.round(l)}~${Math.round(r)} / ${v.W}`);
+    if (v.lit !== era.name || !v.note?.replace(/\u00a0/g, ' ').startsWith(`${era.name} ${T.when(era)}`)) note(`${text} 이름 표시 ${v.note} / ${v.lit}`);
+    if (era.open && !v.note.endsWith('오늘까지')) note(`${text} 오늘까지`);
+  };
+  // 전체 보기에서 줄마다 모든 시대를: 띠의 가운데(카드가 없는 곳)를 누른다. 아주 좁은 띠도.
+  let tried = 0, tiny = 0;
+  for (const region of new Set(BASE.나라.slice(1).map(r => r[1]))) for (const land of BASE.나라.slice(1).filter(r => r[1] === region).map(r => r[2] === '여러 나라' ? null : r[2])) {
+    for (const era of ALL.eras.filter(e => e.region === region && e.land === land)) {
+      if (w < 1000 && tried++ % 3) continue; // 폰에서는 셋 가운데 하나만
+      const spot = await page.evaluate(([lane, a, b]) => {
+        const el = [...document.querySelectorAll('.lane')].find(l => l.getAttribute('aria-label') === lane), W = document.querySelector('.axis').clientWidth, left = document.querySelector('.axis').getBoundingClientRect().left;
+        const y = el.offsetTop; return { y, h: el.offsetHeight, x0: left + a * W, x1: left + b * W };
+      }, [land || region, L.place(era.from), L.place(era.to)]);
+      await roll(page, -1e9); if (region !== '한국') await roll(page, Math.max(0, spot.y - 40)); // 그 줄이 보이게
+      const at = await page.evaluate(([lane, x0, x1]) => {
+        const el = [...document.querySelectorAll('.lane')].find(l => l.getAttribute('aria-label') === lane), r = el.getBoundingClientRect(), x = (x0 + x1) / 2;
+        for (let dy = 4; dy < r.height; dy += 4) for (const dx of [0, 3, -3, (x1 - x0) / 4, (x0 - x1) / 4]) { const t = document.elementFromPoint(x + dx, r.top + dy); if (t && el.contains(t) && !t.closest('.card, .chip, .name')) return [x + dx, r.top + dy]; }
+        return null;
+      }, [land || region, spot.x0, spot.x1]);
+      if (!at) continue; // 카드에 다 가려진 띠
+      if (spot.x1 - spot.x0 < 44) tiny++;
+      await page.mouse.click(...at); const said = await shown(); await settle(page);
+      await fits(era, `${land || region} ${era.name}`, said);
+      await page.click('#back'); await settle(page);
+    }
+  }
+  // 카드는 카드, 끌기는 끌기
+  const card = await cardAt(page, '훈민정음 창제') || await cardAt(page, '6·25 전쟁'), level = () => page.locator('#level').textContent();
+  await page.mouse.click(card.x + 40, card.y + 30); assert.equal(await level(), '전체'); assert.equal(await page.locator('#bubble:popover-open').count(), 1);
+  // 떠 있는 창을 닫으려고 빈 곳을 누른 것은 시대로 가지 않는다
+  const empty = await page.evaluate(() => { const b = document.querySelector('.home .band:not([hidden])'), r = document.querySelector('.home').getBoundingClientRect(); for (let x = r.right - 5; x > 100; x -= 7) for (let y = r.top + 4; y < r.bottom; y += 6) if (document.elementFromPoint(x, y)?.closest('.band, .bands')) return [x, y]; });
+  await page.mouse.click(...empty); await settle(page); assert.equal(await page.locator('#bubble:popover-open').count(), 0); assert.equal(await level(), '전체', '창을 닫는 누르기');
+  await page.mouse.move(...empty); await page.mouse.down(); await page.mouse.move(empty[0] - 30, empty[1], { steps: 3 }); await page.mouse.up(); await settle(page); assert.equal(await level(), '전체', '끌기');
+  // 옆 칸이 열려 있으면 남은 너비에 맞춘다
+  await choose(page, '3·1 운동'); const jo = ALL.eras.find(e => e.name === '일제 강점기');
+  await page.locator('.home .band', { hasText: '일제 강점기' }).focus(); await page.keyboard.press('Enter'); let said = await shown(); await settle(page); await fits(jo, '옆 칸을 연 채 자판으로', said);
+  // 화살표로 앞 시대
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); said = await shown(); await settle(page); await fits(ALL.eras.find(e => e.name === '대한 제국'), '화살표로 앞 시대', said);
+  await page.screenshot({ path: png(`${name}-era`) });
+  await page.context().close();
+  console.log(`${name} 시대로 가기: 띠 가운데를 눌러 봄, 그중 손가락보다 좁은 띠 ${tiny}개`);
+}
+
 // 파일 하나짜리: 다른 폴더에 그 파일만 두고, 인터넷 없이. 그다음 인터넷이 되면 시트를 읽는지.
 async function file() {
   const { build, OUT } = need('../tools/make-html.js');
@@ -414,10 +517,13 @@ async function speed(w, h, slow) {
 
 const sizes = [[1600, 900], [1180, 820], [844, 390], [390, 844]];
 const parts = {
-  levels: () => [...sizes.flatMap(s => [levels(...s, true), levels(...s, false)]), levels(1600, 900, false, true), levels(390, 844, true, true)],
+  closed: () => [...sizes.map(s => levels(...s, true)), levels(390, 844, true, true)], // 지역을 접은 채 다섯 단계
+  opened: () => [...sizes.map(s => levels(...s, false)), levels(1600, 900, false, true)], // 펴고 다섯 단계
   hands: () => [hands(), table()],
   world: () => sizes.map(s => world(...s)),
   seek: () => [seek()],
+  lands: () => sizes.map(s => lands(...s)),
+  eras: () => sizes.map(s => eras(...s)),
   file: () => [file()],
 };
 const want = process.argv.slice(3), run = k => !want.length || want.includes(k);

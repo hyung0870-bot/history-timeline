@@ -1,6 +1,7 @@
 /* 글자는 14px, 누르는 곳은 44px보다 작아지지 않게 한다. */
 :root {
   color-scheme: light;
+  --names: 88px; /* 왼쪽 나라 이름 칸 */
   --ink: #1d2733; --soft: #55606e; --line: #cdd5de; --paper: #fff;
 }
 * { box-sizing: border-box; }
@@ -24,12 +25,19 @@ footer.bar { grid-row: 4; box-shadow: inset 0 1px var(--line); justify-content: 
 }
 .bar button:hover, #again:hover, #shut:hover, .item:hover { background: #eef2f6; }
 .bar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+header.bar { padding-left: 0; }
+/* 나라 이름 칸 바로 위 */
+.bar #choose { flex: none; width: var(--names); padding: 0 4px; border-radius: 0; font-size: 14px; line-height: 1.15; background: #e3e8ee; }
+.bar #choose:hover { background: #d5dce4; }
+.bar #choose.on { background: #ffb700; }
+.bar #back { position: relative; flex: none; }
+.bar #back::after { content: ""; position: absolute; inset: 4px 0; border: 1.5px solid; border-radius: 8px; }
 #zoom { flex: 0 1 420px; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; border-radius: 8px; }
 #zoom:focus-visible { outline-offset: -3px; }
 #level { font-weight: 700; min-width: 3.2em; font-variant-numeric: tabular-nums; }
 
 #stage {
-  --names: 88px; grid-area: 2 / 1;
+  grid-area: 2 / 1;
   position: relative; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 #stage.drag { cursor: grabbing; }
@@ -41,13 +49,17 @@ footer.bar { grid-row: 4; box-shadow: inset 0 1px var(--line); justify-content: 
   border: 0; border-left: 6px solid var(--c); text-align: left; font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
   color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff);
 }
-.home .name, button.name { color: #fff; background: var(--c); }
+.home .name, .open .name, button.name { color: #fff; background: var(--c); }
 button.name { cursor: pointer; gap: 5px; }
 button.name::before { content: ""; flex: none; border: 5px solid transparent; border-left-color: currentColor; border-right: 0; }
 button.name[aria-expanded="true"]::before { border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
 button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .bands, .items { position: absolute; inset: 0 0 0 var(--names); overflow: clip; }
-.band { position: absolute; inset: 0 auto 0 0; }
+.items { pointer-events: none; }
+.card, .chip { pointer-events: auto; }
+.band { position: absolute; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: inherit; }
+.band:focus-visible { outline-offset: -3px; }
+.band.lit { box-shadow: inset 0 0 0 3px #1b6fe0; }
 .band span { position: absolute; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
 
 .card {
@@ -89,6 +101,12 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .span { position: absolute; inset: 0 auto 0 0; background: #ffe49c; box-shadow: inset 2px 0 #c77f00, inset -2px 0 #c77f00; mix-blend-mode: multiply; }
 .axis .span { background: #ffb700; box-shadow: none; mix-blend-mode: normal; bottom: auto; height: 4px; }
 .now { outline: 3px solid #c77f00; }
+/* 누른 시대의 이름과 연도, 켠 나라를 잠깐 알린다 */
+.note {
+  position: absolute; z-index: 2; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
+  border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s;
+}
+.note.on { opacity: 1; }
 
 /* 전체에서 지금 보는 곳 */
 .whole { position: absolute; left: var(--names); right: 0; bottom: 22px; height: 4px; background: var(--line); }
@@ -142,12 +160,23 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 #find { position: sticky; top: 12px; z-index: 1; display: block; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 12px; border: 1.5px solid var(--soft); border-radius: 8px; background: #fff; font-size: 16px; box-shadow: 0 -12px #fff, 0 12px #fff; }
 #found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 4px; }
 #found h3, #found p { grid-column: 1 / -1; }
+/* 나라 고르기 */
+#chooser { inset: 50px auto auto 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 0 12px 12px; }
+#chooser header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; background: #fff; }
+#chooser header .more { flex: none; margin: 0; }
+#chooser fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 6px; padding: 0; border: 0; min-width: 0; }
+#chooser .check { padding: 0 8px; border-radius: 8px; accent-color: var(--c); }
+#chooser .check:hover { background: #eef2f6; }
+#chooser .region { grid-column: 1 / -1; font-weight: 700; color: #fff; background: var(--c); accent-color: #1d2733; }
+#chooser .region:hover { background: var(--c); }
+#places > .more { display: block; width: calc(100% - 16px); margin: 8px; }
+
 #menu { inset: 50px 8px auto auto; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); }
 .check { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .check input { width: 20px; height: 20px; }
 #again { border: 1.5px solid var(--ink); }
 .error { color: #a3261c; }
 /* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
-@media (max-width: 599px), (max-height: 599px) { #stage { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
-@media (max-width: 480px) { .bar { gap: 0; padding: 0 4px; } .bar h1 { font-size: 14px; white-space: normal; } .bar button { padding: 0 5px; } }
+@media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
+@media (max-width: 480px) { .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }

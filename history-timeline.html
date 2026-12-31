@@ -9,6 +9,7 @@
 /* 글자는 14px, 누르는 곳은 44px보다 작아지지 않게 한다. */
 :root {
   color-scheme: light;
+  --names: 88px; /* 왼쪽 나라 이름 칸 */
   --ink: #1d2733; --soft: #55606e; --line: #cdd5de; --paper: #fff;
 }
 * { box-sizing: border-box; }
@@ -32,12 +33,19 @@ footer.bar { grid-row: 4; box-shadow: inset 0 1px var(--line); justify-content: 
 }
 .bar button:hover, #again:hover, #shut:hover, .item:hover { background: #eef2f6; }
 .bar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+header.bar { padding-left: 0; }
+/* 나라 이름 칸 바로 위 */
+.bar #choose { flex: none; width: var(--names); padding: 0 4px; border-radius: 0; font-size: 14px; line-height: 1.15; background: #e3e8ee; }
+.bar #choose:hover { background: #d5dce4; }
+.bar #choose.on { background: #ffb700; }
+.bar #back { position: relative; flex: none; }
+.bar #back::after { content: ""; position: absolute; inset: 4px 0; border: 1.5px solid; border-radius: 8px; }
 #zoom { flex: 0 1 420px; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; border-radius: 8px; }
 #zoom:focus-visible { outline-offset: -3px; }
 #level { font-weight: 700; min-width: 3.2em; font-variant-numeric: tabular-nums; }
 
 #stage {
-  --names: 88px; grid-area: 2 / 1;
+  grid-area: 2 / 1;
   position: relative; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 #stage.drag { cursor: grabbing; }
@@ -49,13 +57,17 @@ footer.bar { grid-row: 4; box-shadow: inset 0 1px var(--line); justify-content: 
   border: 0; border-left: 6px solid var(--c); text-align: left; font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
   color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff);
 }
-.home .name, button.name { color: #fff; background: var(--c); }
+.home .name, .open .name, button.name { color: #fff; background: var(--c); }
 button.name { cursor: pointer; gap: 5px; }
 button.name::before { content: ""; flex: none; border: 5px solid transparent; border-left-color: currentColor; border-right: 0; }
 button.name[aria-expanded="true"]::before { border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
 button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .bands, .items { position: absolute; inset: 0 0 0 var(--names); overflow: clip; }
-.band { position: absolute; inset: 0 auto 0 0; }
+.items { pointer-events: none; }
+.card, .chip { pointer-events: auto; }
+.band { position: absolute; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: inherit; }
+.band:focus-visible { outline-offset: -3px; }
+.band.lit { box-shadow: inset 0 0 0 3px #1b6fe0; }
 .band span { position: absolute; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
 
 .card {
@@ -97,6 +109,12 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .span { position: absolute; inset: 0 auto 0 0; background: #ffe49c; box-shadow: inset 2px 0 #c77f00, inset -2px 0 #c77f00; mix-blend-mode: multiply; }
 .axis .span { background: #ffb700; box-shadow: none; mix-blend-mode: normal; bottom: auto; height: 4px; }
 .now { outline: 3px solid #c77f00; }
+/* 누른 시대의 이름과 연도, 켠 나라를 잠깐 알린다 */
+.note {
+  position: absolute; z-index: 2; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
+  border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s;
+}
+.note.on { opacity: 1; }
 
 /* 전체에서 지금 보는 곳 */
 .whole { position: absolute; left: var(--names); right: 0; bottom: 22px; height: 4px; background: var(--line); }
@@ -150,22 +168,35 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 #find { position: sticky; top: 12px; z-index: 1; display: block; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 12px; border: 1.5px solid var(--soft); border-radius: 8px; background: #fff; font-size: 16px; box-shadow: 0 -12px #fff, 0 12px #fff; }
 #found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 4px; }
 #found h3, #found p { grid-column: 1 / -1; }
+/* 나라 고르기 */
+#chooser { inset: 50px auto auto 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 0 12px 12px; }
+#chooser header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; background: #fff; }
+#chooser header .more { flex: none; margin: 0; }
+#chooser fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 6px; padding: 0; border: 0; min-width: 0; }
+#chooser .check { padding: 0 8px; border-radius: 8px; accent-color: var(--c); }
+#chooser .check:hover { background: #eef2f6; }
+#chooser .region { grid-column: 1 / -1; font-weight: 700; color: #fff; background: var(--c); accent-color: #1d2733; }
+#chooser .region:hover { background: var(--c); }
+#places > .more { display: block; width: calc(100% - 16px); margin: 8px; }
+
 #menu { inset: 50px 8px auto auto; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); }
 .check { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .check input { width: 20px; height: 20px; }
 #again { border: 1.5px solid var(--ink); }
 .error { color: #a3261c; }
 /* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
-@media (max-width: 599px), (max-height: 599px) { #stage { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
-@media (max-width: 480px) { .bar { gap: 0; padding: 0 4px; } .bar h1 { font-size: 14px; white-space: normal; } .bar button { padding: 0 5px; } }
+@media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
+@media (max-width: 480px) { .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
 </style>
 </head>
 <body>
 <header class="bar">
+  <button id="choose" type="button" popovertarget="chooser">나라 고르기</button>
   <h1>세계사·<wbr>한국사 연표</h1>
   <button id="when" type="button" popovertarget="picker">시기 고르기</button>
   <button id="fold" type="button">모두 접기</button>
+  <button id="everyone" type="button" hidden>모두 보기</button>
   <button id="real" type="button" aria-pressed="false">진짜 길이로 보기</button>
   <button id="parent" type="button" popovertarget="menu">부모 메뉴</button>
 </header>
@@ -182,17 +213,20 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 </aside>
 
 <footer class="bar">
-  <label for="zoom">멀리</label>
+  <label class="far" for="zoom">멀리</label>
   <input id="zoom" type="range" min="1" max="5" step="1" value="1" aria-label="얼마나 가까이 볼지 5단계" list="steps">
   <datalist id="steps"><option value="1"><option value="2"><option value="3"><option value="4"><option value="5"></datalist>
-  <span aria-hidden="true">가까이</span>
+  <span class="far" aria-hidden="true">가까이</span>
   <output id="level" for="zoom">전체</output>
+  <button id="back" type="button">전체 보기</button>
 </footer>
 
 <div id="picker" popover aria-label="시기 고르기">
   <input id="find" type="search" autocomplete="off" aria-label="이름이나 연도로 찾기" placeholder="찾기: 이름이나 연도">
   <div id="found"></div>
 </div>
+
+<div id="chooser" popover aria-label="나라 고르기"></div>
 
 <div id="menu" popover>
   <h2>부모 메뉴</h2>
@@ -331,8 +365,9 @@ if (typeof module !== 'undefined') module.exports = HT;
   }
 
   /* '나라' 장의 차례대로 줄을 만든다. 첫 지역(한국사)은 늘 위에 고정한다.
-     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄) */
-  function lanesOf(lands, closed) {
+     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄)
+     only(지역, 나라)가 있으면 고른 나라의 줄만 남긴다. 그때는 접지 않는다. */
+  function lanesOf(lands, closed, only) {
     const regions = [];
     for (const l of [...lands].sort((a, b) => a.order - b.order)) {
       let r = regions.find(r => r.name === l.region);
@@ -341,6 +376,10 @@ if (typeof module !== 'undefined') module.exports = HT;
     }
     return regions.flatMap((r, i) => {
       const line = (kind, l) => ({ kind, region: r.name, land: l ? l.name : null, name: l ? l.name : r.name, color: (l || r).color });
+      if (only) return [
+        ...(i && only(r.name, C.MANY) ? [{ ...line('open'), name: `${r.name} ${C.MANY}` }] : []),
+        ...r.lands.filter(l => only(r.name, l.name)).map(l => line(i ? 'land' : 'home', l)),
+      ];
       if (i === 0) return r.lands.map(l => line('home', l));
       return closed(r.name) ? [line('closed')] : [line('open'), ...r.lands.map(l => line('land', l))];
     });
@@ -351,10 +390,20 @@ if (typeof module !== 'undefined') module.exports = HT;
     const top = lanes.findIndex(l => l.region === item.region);
     if (top < 0) return -1;
     if (lanes[top].kind === 'closed') return (item.stars ? item.stars >= C.MAIN : !item.land) ? top : -1;
-    return item.land ? lanes.findIndex(l => l.region === item.region && l.land === item.land) : top;
+    return lanes.findIndex(l => l.region === item.region && (item.land ? l.land === item.land : !l.land || l.kind === 'home'));
   }
 
-  const api = { time, place, yearAt, strong, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
+  /* 한 줄의 시대(eras) 가운데 x(px)를 눌렀을 때의 것. spanOf(시대)는 [왼쪽, 오른쪽] px.
+     손가락보다 좁은 띠도 눌러지게 44px로 넓혀 보고, 겹치면 좁은 띠를 먼저 고른다. */
+  function eraAt(eras, x, spanOf) {
+    const near = eras.map(era => {
+      const [a, b] = spanOf(era), c = (a + b) / 2, w = Math.max(44, b - a);
+      return { era, w, off: Math.abs(x - c) };
+    }).filter(n => n.off <= n.w / 2);
+    return near.sort((a, b) => a.w - b.w || a.off - b.off)[0]?.era;
+  }
+
+  const api = { eraAt, time, place, yearAt, strong, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);
 </script>
@@ -512,9 +561,9 @@ if (typeof module !== 'undefined') module.exports = HT;
   }
 
   /* 그 시기의 세계. 접은 줄이나 화면과 상관없이 편 연표의 줄마다 { eras: 그때의 시대, during: 겹치는 사건, near: 앞뒤 사건 }.
-     near의 years는 몇 년 떨어졌는지(앞은 음수). */
-  function world(p, { lands, events, eras }) {
-    const lanes = L.lanesOf(lands, () => false).map(l => ({ ...l, eras: [], during: [], near: [] }));
+     only가 있으면 고른 나라만(layout.js의 lanesOf). near의 years는 몇 년 떨어졌는지(앞은 음수). */
+  function world(p, { lands, events, eras }, only) {
+    const lanes = L.lanesOf(lands, () => false, only).map(l => ({ ...l, eras: [], during: [], near: [] }));
     const put = (x, k, v) => lanes[L.laneFor(lanes, x)]?.[k].push(v);
     // 시대는 끝나는 해와 시작하는 해가 같아서, 여러 해일 때는 맞닿기만 한 시대를 뺀다. 한 해면 바뀐 두 시대를 다 넣는다.
     const touch = p.start === p.end ? 0 : 1;
@@ -584,233 +633,233 @@ const BASE = {
     ["41","아메리카","중남미","마야, 아스테카, 잉카, 멕시코, 페루","#A63A57","초안"],
   ],
   "사건": [
-    ["번호","지역","나라","줄","제목","시작 연도","끝 연도","월일","연도 확실함","분야","한 줄 설명","왜","무슨 일","그래서","쉬운 설명","넓이","깊이","길이","이어짐","오늘","보정","보정한 까닭","합계","별","교과","그림","그림 출처","출처","상태"],
-    ["WB3100-01","중동","이라크·이란","세계","문자 발명","-3100","","","약","문화","메소포타미아 사람들이 점토판에 글자를 새겨 기록을 남기기 시작함","","","","","3","3","3","3","3","","","15","5","","","","https://www.metmuseum.org/essays/the-origins-of-writing","초안"],
-    ["WB2560-01","중동","이집트","세계","대피라미드","-2560","","","약","문화","이집트 사람들이 쿠푸왕의 무덤으로 거대한 돌 피라미드를 쌓음","","","","","1","1","1","0","2","","","5","2","","","","https://www.worldhistory.org/timeline/Great_Pyramid_of_Giza","초안"],
-    ["KB2333-01","한국","한국","우리나라","고조선 건국","-2333","","","전해짐","나라","단군왕검이 세웠다고 전해지는 우리 역사의 첫 나라","","","","","1","2","3","2","2","","","10","4","","","","https://encykorea.aks.ac.kr/Article/E0003937","초안"],
-    ["AB0221-01","아시아","중국","이웃 나라","진시황의 중국 통일","-221","","","확실","나라","진나라 왕이 여러 나라를 하나로 합치고 첫 황제가 됨","","","","","2","3","3","2","2","","","12","4","","","","https://worldhistory.org/timeline/Qin_Dynasty","초안"],
-    ["KB0108-01","한국","한국","우리나라","고조선 멸망","-108","","","확실","나라","한나라의 공격을 받아 고조선이 무너짐","","","","","1","2","1","1","0","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0003937","초안"],
-    ["WB0027-01","유럽","이탈리아","세계","로마 제국 시작","-27","","","확실","나라","아우구스투스가 첫 황제가 되어 로마가 제국이 됨","","","","","3","2","3","2","2","","","12","4","","","","https://www.worldhistory.org/timeline/Roman_Empire","초안"],
-    ["K0372-01","한국","한국","우리나라","불교 전래","372","","","확실","문화","중국 전진에서 온 순도가 고구려에 불상과 경전을 전함","","","","","2","2","3","2","2","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0031880","초안"],
-    ["W0476-01","유럽","이탈리아","세계","서로마 멸망","476","","","확실","나라","게르만족 장군이 황제를 몰아내 서로마 제국이 끝남","","","","","2","2","3","2","1","","","10","4","","","","https://www.worldhistory.org/timeline/Roman_Empire","초안"],
-    ["W0622-01","중동","사우디아라비아","세계","이슬람교 시작","622","","","확실","문화","무함마드가 메카에서 메디나로 옮겨 이슬람 공동체를 세움","","","","","3","3","3","2","2","","","13","5","","","","https://www.worldhistory.org/timeline/islam/","초안"],
-    ["K0676-01","한국","한국","우리나라","신라의 삼국 통일","676","","","확실","나라","신라가 당나라 군대를 몰아내고 삼국 통일을 마무리함","","","","","2","2","3","2","1","","","10","4","","","","https://encykorea.aks.ac.kr/Article/E0026483","초안"],
-    ["K0918-01","한국","한국","우리나라","고려 건국","918","","","확실","나라","왕건이 새 왕이 되어 고려를 세움","","","","","1","2","2","2","2","","","9","3","","","","https://encykorea.aks.ac.kr/Article/E0003424","초안"],
-    ["A1206-01","아시아","몽골","이웃 나라","몽골 제국","1206","1368","","확실","나라","칭기즈 칸이 초원의 부족들을 하나로 모아 세운 큰 제국","","","","","3","3","2","3","1","","","12","4","","","","https://www.worldhistory.org/Mongol_Empire/","초안"],
-    ["K1231-01","한국","한국","우리나라","몽골의 고려 침입","1231","1259","","확실","전쟁","몽골이 고려에 여러 차례 쳐들어와 약 30년 동안 이어진 전쟁","","","","","1","2","2","2","1","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0003424","초안"],
-    ["K1251-01","한국","한국","우리나라","팔만대장경 완성","1251","","","확실","문화","부처의 힘으로 몽골을 막으려고 8만 장이 넘는 나무판에 불경을 새김","","","","","1","1","3","0","2","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0003424","초안"],
-    ["K1377-01","한국","한국","우리나라","직지 인쇄","1377","","","확실","과학","청주 흥덕사에서 금속 활자로 찍은 책. 남아 있는 금속 활자 책 가운데 가장 오래됨","","","","","1","1","2","1","2","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0071845","초안"],
-    ["K1392-01","한국","한국","우리나라","조선 건국","1392","","","확실","나라","이성계가 고려를 무너뜨리고 새 나라 조선을 세움","","","","","1","3","3","2","2","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0051904","초안"],
-    ["K1394-01","한국","한국","우리나라","한양 천도","1394","","","확실","나라","도읍을 개경에서 한양, 지금의 서울로 옮김","","","","","1","1","3","0","3","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0051904","초안"],
-    ["K1443-01","한국","한국","우리나라","훈민정음 창제","1443","","","확실","문화","세종이 백성이 쉽게 배워 쓸 글자 스물여덟 자를 만듦","","","","","1","3","3","1","3","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0065805","초안"],
-    ["W1455-01","유럽","독일","세계","구텐베르크 인쇄술","1455","","","약","과학","구텐베르크가 금속 활자와 인쇄기로 성서를 찍음. 책이 널리 퍼지기 시작함","","","","","3","3","3","3","2","","","14","5","","","","https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html","초안"],
-    ["W1492-01","유럽","스페인·포르투갈","세계","콜럼버스 항해","1492","","","확실","교류","콜럼버스가 대서양을 건너 아메리카에 닿음","","","","","3","3","3","3","2","","","14","5","","","","https://education.nationalgeographic.org/resource/columbus-makes-landfall-caribbean","초안"],
-    ["A1543-01","아시아","일본","이웃 나라","조총 전래","1543","","","확실","교류","포르투갈 사람들이 탄 배가 일본에 닿아 총이 전해짐","","","","","2","1","1","2","0","","","6","2","","","","https://www.pbs.org/empires/japan/timeline_1500.html","초안"],
-    ["A1590-01","아시아","일본","이웃 나라","일본 통일","1590","","","확실","나라","도요토미 히데요시가 오랜 전쟁을 끝내고 일본을 통일함","","","","","1","2","2","2","1","","","8","3","","","","https://www.worldhistory.org/Toyotomi_Hideyoshi/","초안"],
-    ["K1592-01","한국","한국","우리나라","임진왜란","1592","1598","","확실","전쟁","일본이 조선에 쳐들어와 7년 동안 이어진 전쟁","","","","","2","2","2","3","2","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0047674","초안"],
-    ["K1593-01","한국","한국","우리나라","행주 대첩","1593","","","확실","전쟁","권율과 백성들이 행주산성에서 일본군을 크게 물리침","","","","","0","0","0","1","1","","","2","1","","","","https://encykorea.aks.ac.kr/Article/E0047674","초안"],
-    ["K1597-01","한국","한국","우리나라","정유재란","1597","1598","","확실","전쟁","평화 협상이 깨지자 일본이 다시 쳐들어온 전쟁","","","","","2","1","0","1","0","","","4","2","","","","https://encykorea.aks.ac.kr/Article/E0047674","초안"],
-    ["K1627-01","한국","한국","우리나라","정묘호란","1627","","","확실","전쟁","후금이 조선에 쳐들어왔다가 형제 관계를 맺고 물러남","","","","","1","0","0","1","0","","","2","1","","","","https://encykorea.aks.ac.kr/Article/E0023151","초안"],
-    ["K1636-01","한국","한국","우리나라","병자호란","1636","1637","","확실","전쟁","청나라가 쳐들어와 인조가 남한산성에서 버티다 항복함","","","","","2","1","2","1","2","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0023151","초안"],
-    ["A1644-01","아시아","중국","이웃 나라","청의 중국 지배","1644","","","확실","나라","명나라가 무너진 뒤 청나라가 베이징을 차지함","","","","","2","2","2","1","1","","","8","3","","","","https://courses.lumenlearning.com/suny-worldhistory/chapter/the-last-chinese-dynasty/","초안"],
-    ["W1760-01","유럽","영국","세계","산업 혁명","1760","1840","","약","과학","영국에서 기계와 공장으로 물건을 많이 만들기 시작함","","","","","3","3","2","3","3","","","14","5","","","","https://www.worldhistory.org/timeline/British_Industrial_Revolution/","초안"],
-    ["W1769-01","유럽","영국","세계","와트 증기 기관","1769","","","확실","과학","와트가 연료를 덜 쓰는 증기 기관으로 특허를 받음","","","","","2","1","1","1","1","","","6","2","","","","https://www.worldhistory.org/timeline/British_Industrial_Revolution/","초안"],
-    ["W1789-01","유럽","프랑스","세계","프랑스 혁명","1789","1799","07-14","확실","나라","시민들이 왕의 지배에 맞서 자유와 평등을 외침","","","","","3","3","2","3","2","","","13","5","","","","https://www.worldhistory.org/timeline/French_Revolution/","초안"],
-    ["K1796-01","한국","한국","우리나라","수원 화성 완공","1796","","","확실","과학","정조가 거중기 같은 새 기구를 써서 쌓은 성이 완성됨","","","","","0","1","2","0","2","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0064671","초안"],
-    ["A1840-01","아시아","중국","이웃 나라","아편 전쟁","1840","1842","","확실","전쟁","아편 무역을 막은 청나라를 영국이 공격해 이김","","","","","2","2","2","2","1","","","9","3","","","","https://chiculture.org.hk/en/china-five-thousand-years/1912","초안"],
-    ["A1854-01","아시아","일본","이웃 나라","일본 개항","1854","","","확실","교류","미국 페리 함대의 요구로 일본이 항구를 엶","","","","","1","2","2","2","0","","","7","3","","","","https://history.state.gov/milestones/1830-1860/opening-to-japan","초안"],
-    ["A1868-01","아시아","일본","이웃 나라","메이지 유신","1868","","","확실","나라","일본이 천황 중심의 새 정부를 세우고 서양식으로 나라를 바꿈","","","","","2","3","2","3","1","","","11","4","","","","https://history.state.gov/milestones/1830-1860/opening-to-japan","초안"],
-    ["K1876-01","한국","한국","우리나라","강화도 조약","1876","","","확실","교류","일본의 요구로 항구를 열며 맺은 불평등한 조약","","","","","1","2","2","3","1","","","9","3","","","","https://encykorea.aks.ac.kr/Article/E0001508","초안"],
-    ["K1910-01","한국","한국","우리나라","국권 피탈","1910","","08-29","확실","나라","일본에 나라의 주권을 빼앗겨 식민지가 됨","","","","","1","3","2","3","1","","","10","4","","","","https://encykorea.aks.ac.kr/Article/E0051904","초안"],
-    ["W1914-01","유럽","여러 나라","세계","제1차 세계 대전","1914","1918","07-28","확실","전쟁","유럽에서 시작해 여러 대륙의 나라들이 함께 싸운 전쟁","","","","","3","3","2","3","1","","","12","4","","","","https://www.iwm.org.uk/history/timeline-of-20th-and-21st-century-wars","초안"],
-    ["W1918-01","아메리카","미국","세계","민족 자결주의","1918","","01-08","확실","나라","미국 윌슨 대통령이 민족의 앞날은 스스로 정해야 한다고 말함","","","","","3","1","1","2","1","","","8","3","","","","https://www.archives.gov/milestone-documents/president-woodrow-wilsons-14-points","초안"],
-    ["K1919-01","한국","한국","우리나라","3·1 운동","1919","","03-01","확실","나라","온 나라 사람들이 태극기를 들고 대한 독립 만세를 외침","","","","","1","2","2","2","2","","","9","3","","","","https://encykorea.aks.ac.kr/Article/E0026772","초안"],
-    ["K1919-02","한국","한국","우리나라","임시정부 수립","1919","","04-11","확실","나라","독립운동가들이 중국 상하이에 대한민국 임시정부를 세움","","","","","1","2","2","1","2","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0015017","초안"],
-    ["W1939-01","유럽","여러 나라","세계","제2차 세계 대전","1939","1945","09-01","확실","전쟁","독일이 폴란드를 침략하며 시작된, 역사에서 가장 큰 전쟁","","","","","3","3","2","3","3","","","14","5","","","","https://www.iwm.org.uk/history/timeline-of-20th-and-21st-century-wars","초안"],
-    ["K1945-01","한국","한국","우리나라","8·15 광복","1945","","08-15","확실","나라","일본이 전쟁에서 지면서 우리나라가 주권을 되찾음","","","","","1","3","2","3","3","","","12","4","","","","https://encykorea.aks.ac.kr/Article/E0059769","초안"],
-    ["K1948-01","한국","한국","우리나라","정부 수립","1948","","08-15","확실","나라","첫 선거로 국회를 만들고 대한민국 정부를 세움","","","","","1","2","2","1","3","","","9","3","","","","https://encykorea.aks.ac.kr/Contents/Item/E0015002","초안"],
-    ["K1950-01","한국","한국","우리나라","6·25 전쟁","1950","1953","06-25","확실","전쟁","북한군이 남한에 쳐들어와 3년 동안 이어진 전쟁","","","","","3","3","2","2","3","","","13","5","","","","https://encykorea.aks.ac.kr/Article/E0042143","초안"],
-    ["K1950-02","한국","한국","우리나라","인천 상륙 작전","1950","","09-15","확실","전쟁","국군과 유엔군이 인천으로 들어가 전쟁의 흐름을 바꿈","","","","","1","0","0","1","1","","","3","1","","","","https://encykorea.aks.ac.kr/Article/E0042143","초안"],
-    ["K1953-01","한국","한국","우리나라","정전 협정","1953","","07-27","확실","전쟁","싸움을 멈추기로 약속하고 휴전선이 생김","","","","","1","2","2","0","3","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0042143","초안"],
-    ["W1969-01","아메리카","미국","세계","달 착륙","1969","","07-20","확실","과학","아폴로 11호를 탄 우주인이 처음으로 달에 발을 디딤","","","","","3","1","2","0","1","","","7","3","","","","https://www.nasa.gov/image-article/explorers-on-the-moon-apollo-11-landing/","초안"],
-    ["K1987-01","한국","한국","우리나라","6월 민주 항쟁","1987","","06-10","확실","나라","시민들이 대통령을 직접 뽑을 권리를 되찾음","","","","","1","2","2","1","2","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0068343","초안"],
-    ["W1989-01","유럽","독일","세계","베를린 장벽 붕괴","1989","","11-09","확실","나라","동독과 서독을 가르던 장벽이 무너짐","","","","","3","2","2","1","1","","","9","3","","","","https://history.state.gov/milestones/1989-1992/fall-of-communism","초안"],
-    ["EB0776-01","유럽","그리스","세계","첫 고대 올림픽","-776","","","확실","문화","그리스 올림피아에서 열린 올림픽이 처음으로 기록에 남음","","","","","1","1","3","1","3","","","9","3","","","","https://www.history.com/topics/ancient-history/olympic-games","초안"],
-    ["EB0508-01","유럽","그리스","세계","아테네 민주 정치","-508","","","확실","나라","클레이스테네스가 시민이 나랏일에 참여하는 길을 넓힘","","","","","1","2","2","1","3","","","9","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안"],
-    ["EB0490-01","유럽","그리스","세계","페르시아 전쟁","-490","-479","","확실","전쟁","그리스 도시 국가들이 힘을 합쳐 페르시아를 막아 냄","","","","","2","1","1","2","1","","","7","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안"],
-    ["EB0334-01","유럽","그리스","세계","알렉산드로스 원정","-334","-323","","확실","전쟁","마케도니아의 왕이 페르시아를 무너뜨리고 인도까지 나아감","","","","","3","2","2","2","1","","","10","4","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안"],
-    ["E1896-01","유럽","그리스","세계","첫 근대 올림픽","1896","","","확실","문화","아테네에서 여러 나라가 모인 올림픽이 다시 시작됨","","","","","2","1","2","1","3","","","9","3","","","","https://www.history.com/topics/ancient-history/olympic-games","초안"],
-    ["EB0753-01","유럽","이탈리아","세계","로마 건국","-753","","","전해짐","나라","로물루스가 로마를 세웠다고 전해짐","","","","","1","2","3","1","2","","","9","3","","","","https://www.worldhistory.org/timeline/italy","초안"],
-    ["E0079-01","유럽","이탈리아","세계","폼페이 화산 폭발","79","","","확실","생활","베수비오 화산이 터져 도시 폼페이가 화산재에 묻힘","","","","","0","1","0","0","2","","","3","1","","","","https://archive.blogs.harvard.edu/wheredisasterstrikes/volcano/vesuvius-79-c-e","초안"],
-    ["E0313-01","유럽","이탈리아","세계","밀라노 칙령","313","","","확실","문화","로마 황제가 크리스트교를 믿어도 된다고 허락함","","","","","3","2","3","2","2","","","12","4","","","","https://www.nationalgeographic.com/culture/article/constantine","초안"],
-    ["E1861-01","유럽","이탈리아","세계","이탈리아 통일","1861","","","확실","나라","여러 나라로 나뉘어 있던 이탈리아가 하나가 됨","","","","","1","2","2","1","2","","","8","3","","","","https://www.worldhistory.org/timeline/italy","초안"],
-    ["E1215-01","유럽","영국","세계","대헌장","1215","","06-15","확실","나라","왕도 법을 지켜야 한다고 약속한 문서를 만듦","","","","","1","2","3","1","2","","","9","3","","","","https://www.smithsonianmag.com/history/mad-king-magna-carta-180955745/","초안"],
-    ["E1796-01","유럽","영국","세계","제너의 종두법","1796","","05-14","확실","과학","제너가 무서운 병 천연두를 막는 예방 접종을 시작함","","","","","3","2","2","1","3","","","11","4","","","","https://www.ebsco.com/research-starters/history/jenner-develops-smallpox-vaccination","초안"],
-    ["E1859-01","유럽","영국","세계","다윈의 종의 기원","1859","","11-24","확실","과학","다윈이 생물은 오랜 세월에 걸쳐 변해 왔다고 설명한 책을 냄","","","","","3","2","2","1","2","","","10","4","","","","https://history.com/this-day-in-history/origin-of-species-is-published","초안"],
-    ["E0800-01","유럽","프랑스","세계","카롤루스 대관식","800","","12-25","확실","나라","프랑크 왕국의 왕이 로마 교황에게서 황제의 관을 받음","","","","","2","1","2","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안"],
-    ["E1337-01","유럽","프랑스","세계","백년 전쟁","1337","1453","","확실","전쟁","프랑스와 영국이 100년 넘게 싸움. 잔 다르크가 활약함","","","","","2","2","2","1","1","","","8","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안"],
-    ["E1804-01","유럽","프랑스","세계","나폴레옹 황제 즉위","1804","","12-02","확실","나라","나폴레옹이 황제가 되어 유럽 여러 나라와 전쟁을 벌임","","","","","2","2","1","2","1","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안"],
-    ["E1889-01","유럽","프랑스","세계","에펠탑 개장","1889","","05-15","확실","과학","파리에 철로 만든 높은 탑이 문을 엶","","","","","0","1","2","0","2","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안"],
-    ["E1944-01","유럽","프랑스","세계","노르망디 상륙","1944","","06-06","확실","전쟁","연합군이 프랑스 바닷가로 들어가 독일군을 밀어내기 시작함","","","","","2","1","0","2","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안"],
-    ["E1517-01","유럽","독일","세계","종교 개혁","1517","","","확실","문화","루터가 교회의 잘못을 비판하며 새로운 교회가 생겨남","","","","","3","2","3","2","2","","","12","4","","","","https://softschools.com/timelines/german_history_timeline/319/","초안"],
-    ["E1871-01","유럽","독일","세계","독일 제국 성립","1871","","01-18","확실","나라","프로이센이 여러 나라를 모아 독일 제국을 세움","","","","","2","2","1","2","1","","","8","3","","","","https://softschools.com/timelines/german_history_timeline/319/","초안"],
-    ["E1933-01","유럽","독일","세계","히틀러 집권","1933","","01-30","확실","나라","나치당의 히틀러가 총리가 되어 독재를 시작함","","","","","2","2","1","2","1","","","8","3","","","","https://softschools.com/timelines/german_history_timeline/319/","초안"],
-    ["E1990-01","유럽","독일","세계","동독과 서독 통일","1990","","10-03","확실","나라","갈라져 있던 동독과 서독이 다시 하나가 됨","","","","","1","2","2","1","2","","","8","3","","","","https://softschools.com/timelines/german_history_timeline/319/","초안"],
-    ["E1498-01","유럽","스페인·포르투갈","세계","인도로 가는 바닷길","1498","","","확실","교류","바스쿠 다 가마가 아프리카를 돌아 인도에 닿음","","","","","3","2","2","2","1","","","10","4","","","","https://courses.lumenlearning.com/suny-worldhistory/chapter/19-2-2-portuguese-explorers/","초안"],
-    ["E1519-01","유럽","스페인·포르투갈","세계","마젤란 세계 일주","1519","1522","09-20","확실","교류","마젤란이 이끌고 떠난 배가 처음으로 지구를 한 바퀴 돎","","","","","3","1","1","1","1","","","7","3","","","","https://origins.osu.edu/milestones/magellan-circumnavigation-earth","초안"],
-    ["E1703-01","유럽","러시아","세계","상트페테르부르크 건설","1703","","05-27","확실","나라","표트르 황제가 서양을 본받아 새 도시를 세움","","","","","1","1","2","0","1","","","5","2","","","","https://history.com/this-day-in-history/st-petersburg-founded-by-peter-the-great","초안"],
-    ["E1917-01","유럽","러시아","세계","러시아 혁명","1917","","","확실","나라","황제가 물러나고 노동자의 나라를 만들겠다는 정부가 들어섬","","","","","3","3","1","3","1","","","11","4","","","","https://history.com/articles/history-of-the-soviet-union","초안"],
-    ["E1957-01","유럽","러시아","세계","스푸트니크 발사","1957","","10-04","확실","과학","소련이 처음으로 인공위성을 쏘아 올림","","","","","3","1","2","1","2","","","9","3","","","","https://history.com/articles/history-of-the-soviet-union","초안"],
-    ["E1961-01","유럽","러시아","세계","첫 우주 비행","1961","","","확실","과학","소련의 가가린이 사람으로는 처음 우주를 비행함","","","","","2","1","1","1","1","","","6","2","","","","https://history.com/articles/history-of-the-soviet-union","초안"],
-    ["E1991-01","유럽","러시아","세계","소련 해체","1991","","12-26","확실","나라","소련이 사라지고 러시아와 여러 나라로 나뉨","","","","","3","3","2","1","2","","","11","4","","","","https://www.worldhistory.org/timeline/Soviet_Union/","초안"],
-    ["E1095-01","유럽","여러 나라","세계","십자군 전쟁","1095","1291","","확실","전쟁","유럽 군대가 예루살렘을 차지하려고 여러 번 쳐들어감","","","","","3","2","2","2","1","","","10","4","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안"],
-    ["E1347-01","유럽","여러 나라","세계","흑사병","1347","1350","","확실","생활","무서운 전염병이 퍼져 유럽에서 아주 많은 사람이 목숨을 잃음","","","","","3","2","1","1","1","","","8","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안"],
-    ["E1993-01","유럽","여러 나라","세계","유럽 연합 출범","1993","","11-01","확실","나라","유럽 여러 나라가 함께 일을 정하는 모임을 만듦","","","","","2","2","2","0","3","","","9","3","","","","https://www.mapsofworld.com/amp/on-this-day/november-1-1993-ce-the-maastricht-treaty-takes-effect-creating-the-european-union/","초안"],
-    ["MB3100-01","중동","이집트","세계","이집트 통일","-3100","","","약","나라","나르메르왕이 나일강 위쪽과 아래쪽 나라를 하나로 합침","","","","","1","3","3","1","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1869-01","중동","이집트","세계","수에즈 운하 개통","1869","","11-17","확실","교류","지중해와 홍해를 잇는 뱃길이 뚫림","","","","","3","1","2","1","3","","","10","4","","","","https://www.pbs.org/wgbh/globalconnections/mideast/timeline/text/time1.html","초안"],
-    ["MB1750-01","중동","이라크·이란","세계","함무라비 법전","-1750","","","약","나라","바빌로니아의 왕이 법을 돌기둥에 새겨 모두가 보게 함","","","","","1","2","2","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["MB0550-01","중동","이라크·이란","세계","페르시아 제국 시작","-550","","","확실","나라","키루스왕이 여러 민족을 아우르는 큰 제국을 세움","","","","","2","2","2","2","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M0762-01","중동","이라크·이란","세계","바그다드 건설","762","","","확실","나라","이슬람 제국이 새 수도를 세움. 학문과 장사가 꽃핌","","","","","2","1","3","1","2","","","9","3","","","","https://smarthistory.org/baghdad","초안"],
-    ["M1979-01","중동","이라크·이란","세계","이란 혁명","1979","","","확실","나라","왕이 쫓겨나고 종교 지도자가 이끄는 나라가 됨","","","","","1","2","2","1","2","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1932-01","중동","사우디아라비아","세계","사우디아라비아 건국","1932","","","확실","나라","아라비아반도의 여러 지역이 한 나라로 합쳐짐","","","","","1","2","2","0","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M0330-01","중동","튀르키예","세계","콘스탄티노폴리스 천도","330","","","확실","나라","로마 황제가 수도를 지금의 이스탄불 자리로 옮김","","","","","2","2","3","1","1","","","9","3","","","","https://www.nationalgeographic.com/culture/article/constantine","초안"],
-    ["M1299-01","중동","튀르키예","세계","오스만 제국 시작","1299","","","약","나라","튀르크 사람들이 세운 나라. 600년 넘게 이어짐","","","","","2","2","3","1","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1453-01","중동","튀르키예","세계","비잔티움 제국 멸망","1453","","","확실","전쟁","오스만 제국이 콘스탄티노폴리스를 차지함","","","","","3","2","3","2","1","","","11","4","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1923-01","중동","튀르키예","세계","튀르키예 공화국","1923","","10-29","확실","나라","아타튀르크가 황제 없는 새 나라를 세움","","","","","1","2","2","0","3","","","8","3","","","","https://www.incirlik.af.mil/News/Article-Display/Article/3572269/modern-trkiye-celebrates-100-years/","초안"],
-    ["M1948-01","중동","여러 나라","세계","이스라엘 건국","1948","","","확실","나라","이스라엘이 세워지고 이웃 아랍 나라들과 전쟁이 일어남","","","","","2","2","2","2","2","","","10","4","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1973-01","중동","여러 나라","세계","석유 파동","1973","1974","","확실","생활","중동 나라들이 석유를 덜 팔아 온 세계의 물건값이 오름","","","","","3","1","1","1","1","","","7","3","","","","https://history.state.gov/milestones/1969-1976/oil-embargo","초안"],
-    ["M1991-01","중동","여러 나라","세계","걸프 전쟁","1991","","","확실","전쟁","이라크가 쿠웨이트를 차지하자 여러 나라 군대가 몰아냄","","","","","2","1","0","1","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["AB0551-01","아시아","중국","이웃 나라","공자의 탄생","-551","","","약","문화","어질고 바르게 사는 길을 가르친 유교의 스승이 태어남","","","","","2","2","3","2","2","","","11","4","","","","https://www.worldhistory.org/timeline/China/","초안"],
-    ["AB0138-01","아시아","중국","이웃 나라","비단길이 열림","-138","","","확실","교류","장건이 서쪽 나라로 떠나며 동서양을 잇는 길이 열림","","","","","3","2","3","2","1","","","11","4","","","","https://www.worldhistory.org/timeline/China/","초안"],
-    ["A0105-01","아시아","중국","이웃 나라","채륜의 종이","105","","","확실","과학","채륜이 쓰기 좋은 종이를 만드는 방법을 알아냄","","","","","3","2","3","2","3","","","13","5","","","","https://www.history.com/articles/china-timeline","초안"],
-    ["A0589-01","아시아","중국","이웃 나라","수나라의 중국 통일","589","","","확실","나라","오랫동안 나뉘어 있던 중국이 다시 하나가 됨","","","","","2","2","1","1","0","","","6","2","","","","https://afe.easia.columbia.edu/timelines/china_timeline.htm","초안"],
-    ["A0618-01","아시아","중국","이웃 나라","당나라 건국","618","","","확실","나라","수나라를 이어 세워진 나라. 문화가 크게 꽃핌","","","","","2","2","2","2","1","","","9","3","","","","https://www.worldhistory.org/timeline/China/","초안"],
-    ["A1368-01","아시아","중국","이웃 나라","명나라 건국","1368","","","확실","나라","주원장이 원나라를 몰아내고 새 나라를 세움","","","","","2","2","2","2","1","","","9","3","","","","https://www.worldhistory.org/timeline/China/","초안"],
-    ["A1405-01","아시아","중국","이웃 나라","정화의 항해","1405","1433","","확실","교류","명나라의 정화가 큰 배들을 이끌고 아프리카까지 다녀옴","","","","","3","1","1","0","1","","","6","2","","","","https://afe.easia.columbia.edu/special/china_1000ce_mingvoyages.htm","초안"],
-    ["A1911-01","아시아","중국","이웃 나라","신해혁명","1911","","","확실","나라","청나라가 무너지고 황제가 없는 나라가 들어섬","","","","","1","3","2","1","1","","","8","3","","","","https://www.history.com/articles/china-timeline","초안"],
-    ["A1949-01","아시아","중국","이웃 나라","중화 인민 공화국","1949","","10-01","확실","나라","마오쩌둥이 이끄는 공산당이 새 나라를 세움","","","","","2","3","2","2","3","","","12","4","","","","https://www.history.com/this-day-in-history/october-1/mao-zedong-proclaims-peoples-republic-of-china","초안"],
-    ["A1978-01","아시아","중국","이웃 나라","중국 개혁 개방","1978","","12-18","확실","나라","나라가 정하던 장사를 풀고 외국에 문을 열기 시작함","","","","","3","2","2","1","3","","","11","4","","","","https://www.aljazeera.com/features/2018/12/18/forty-years-of-chinas-reform-and-opening-up-a-personal-tale","초안"],
-    ["A0645-01","아시아","일본","이웃 나라","다이카 개신","645","","","확실","나라","왕을 중심으로 나라의 제도를 새로 바꿈","","","","","1","2","2","0","0","","","5","2","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1192-01","아시아","일본","이웃 나라","가마쿠라 막부","1192","1333","","확실","나라","무사들이 다스리는 정부가 들어섬","","","","","1","2","3","1","1","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1603-01","아시아","일본","이웃 나라","에도 막부 시작","1603","","","확실","나라","도쿠가와 이에야스가 지금의 도쿄에 정부를 세움","","","","","1","2","2","1","2","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1894-01","아시아","일본","이웃 나라","청일 전쟁","1894","1895","","확실","전쟁","일본이 조선을 두고 청나라와 싸워 이김","","","","","2","2","1","3","0","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1904-01","아시아","일본","이웃 나라","러일 전쟁","1904","1905","","확실","전쟁","일본이 러시아와 싸워 이기고 대한 제국을 넘봄","","","","","2","2","1","2","0","","","7","3","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1923-01","아시아","일본","이웃 나라","간토 대지진","1923","","09-01","확실","생활","도쿄 둘레에 큰 지진이 남. 헛소문 때문에 많은 조선 사람이 희생됨","","","","","1","1","0","1","1","","","4","2","","","","https://apjjf.org/2022/12/hasegawa","초안"],
-    ["A1945-01","아시아","일본","이웃 나라","원자 폭탄 투하","1945","","08-06","확실","전쟁","히로시마와 나가사키에 원자 폭탄이 떨어지고 일본이 항복함","","","","","2","2","2","2","2","","","10","4","","","","https://ahf.nuclearmuseum.org/ahf/history/hiroshima-and-nagasaki-bombing-timeline/","초안"],
-    ["A1964-01","아시아","일본","이웃 나라","도쿄 올림픽","1964","","","확실","문화","아시아에서 처음으로 올림픽이 열림","","","","","1","1","0","0","1","","","3","1","","","","https://olympics.com/en/olympic-games/tokyo-1964","초안"],
-    ["A2011-01","아시아","일본","이웃 나라","동일본 대지진","2011","","03-11","확실","생활","큰 지진과 해일이 덮쳐 원자력 발전소 사고까지 일어남","","","","","1","1","1","0","2","","","5","2","","","","https://www.ncei.noaa.gov/news/day-2011-japan-earthquake-and-tsunami","초안"],
-    ["A1271-01","아시아","몽골","이웃 나라","원나라 건국","1271","","","확실","나라","쿠빌라이 칸이 나라 이름을 원으로 정하고 중국을 다스림","","","","","2","2","1","2","0","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["A1911-02","아시아","몽골","이웃 나라","몽골 독립 선언","1911","","12-01","확실","나라","청나라가 흔들리자 몽골이 독립을 선언함","","","","","1","2","2","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["A1990-01","아시아","몽골","이웃 나라","몽골 민주화","1990","","","확실","나라","시민들이 광장에 모여 한 정당만 있던 정치를 바꿈","","","","","1","2","2","0","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["AB2500-01","아시아","인도","세계","인더스 문명","-2500","","","약","문화","인더스강 둘레에 벽돌로 지은 계획도시가 생김","","","","","2","3","3","1","1","","","10","4","","","","https://southasiaoutreach.wisc.edu/exploring-asia-in-the-classroom/timeline/","초안"],
-    ["AB0563-01","아시아","인도","세계","석가모니의 탄생","-563","","","약","문화","불교를 시작한 석가모니가 태어남","","","","","3","3","3","3","2","","","14","5","","","","https://worldhistory.org/timeline/india","초안"],
-    ["AB0268-01","아시아","인도","세계","아소카왕의 통치","-268","-232","","확실","나라","전쟁을 뉘우친 왕이 불교를 널리 퍼뜨림","","","","","2","2","1","2","1","","","8","3","","","","https://worldhistory.org/timeline/india","초안"],
-    ["A0628-01","아시아","인도","세계","숫자 0의 규칙","628","","","약","과학","브라마굽타가 0을 더하고 빼는 규칙을 책에 적음","","","","","3","2","3","1","3","","","12","4","","","","https://mathshistory.st-andrews.ac.uk/HistTopics/Zero/","초안"],
-    ["A1526-01","아시아","인도","세계","무굴 제국 시작","1526","","04-21","확실","나라","바부르가 인도에 큰 이슬람 제국을 세움","","","","","2","2","2","1","1","","","8","3","","","","https://worldhistory.org/timeline/india","초안"],
-    ["A1632-01","아시아","인도","세계","타지마할 공사 시작","1632","","","약","문화","황제가 왕비를 그리며 하얀 대리석 무덤을 짓기 시작함","","","","","0","1","2","0","2","","","5","2","","","","https://southasiaoutreach.wisc.edu/exploring-asia-in-the-classroom/timeline/","초안"],
-    ["A1858-01","아시아","인도","세계","영국의 인도 지배","1858","1947","","확실","나라","영국 왕실이 인도를 직접 다스리기 시작함","","","","","2","2","1","2","1","","","8","3","","","","https://southasiaoutreach.wisc.edu/exploring-asia-in-the-classroom/timeline/","초안"],
-    ["A1930-01","아시아","인도","세계","소금 행진","1930","","03-12","확실","나라","간디가 소금 세금에 맞서 폭력 없이 바다까지 걸음","","","","","1","1","0","1","1","","","4","2","","","","https://www.history.com/articles/salt-march","초안"],
-    ["A1947-01","아시아","인도","세계","인도 독립","1947","","08-15","확실","나라","영국에서 독립하며 인도와 파키스탄으로 나뉨","","","","","2","3","2","1","3","","","11","4","","","","https://www.history.com/this-day-in-history/india-and-pakistan-win-independence","초안"],
-    ["N1607-01","아메리카","미국","세계","제임스타운 건설","1607","","","확실","나라","영국 사람들이 북아메리카에 마을을 세우고 살기 시작함","","","","","1","2","1","1","1","","","6","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1776-01","아메리카","미국","세계","미국 독립 선언","1776","","07-04","확실","나라","영국의 식민지 열세 곳이 독립을 외침","","","","","3","3","2","3","3","","","14","5","","","","https://historycooperative.org/us-history/","초안"],
-    ["N1861-01","아메리카","미국","세계","남북 전쟁","1861","1865","","확실","전쟁","노예 제도를 두고 남쪽과 북쪽이 싸움","","","","","1","3","1","1","1","","","7","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1863-01","아메리카","미국","세계","노예 해방 선언","1863","","01-01","확실","나라","링컨 대통령이 남부의 노예를 풀어 준다고 선언함","","","","","1","2","2","1","2","","","8","3","","","","https://www.archives.gov/milestone-documents/emancipation-proclamation","초안"],
-    ["N1879-01","아메리카","미국","세계","에디슨 전구","1879","","","확실","과학","에디슨이 오래 켜지는 전구를 만듦","","","","","3","2","2","0","3","","","10","4","","","","https://www.census.gov/newsroom/stories/incandescent-light-bulb.html","초안"],
-    ["N1903-01","아메리카","미국","세계","라이트 형제 비행","1903","","12-17","확실","과학","엔진을 단 비행기가 사람을 태우고 처음 하늘을 남","","","","","3","2","2","1","3","","","11","4","","","","https://www.nasa.gov/history/wright-brothers-make-history-at-kitty-hawk/","초안"],
-    ["N1929-01","아메리카","미국","세계","세계 대공황","1929","","","확실","생활","주식값이 무너지고 온 세계에서 일자리가 사라짐","","","","","3","2","1","2","1","","","9","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1941-01","아메리카","미국","세계","진주만 공격","1941","","12-07","확실","전쟁","일본이 하와이를 공격해 미국이 전쟁에 뛰어듦","","","","","2","1","0","2","1","","","6","2","","","","https://historycooperative.org/us-history/","초안"],
-    ["N1963-01","아메리카","미국","세계","킹 목사의 연설","1963","","08-28","확실","나라","흑인도 똑같은 권리를 누려야 한다고 외침","","","","","1","2","1","0","2","","","6","2","","","","https://kinginstitute.stanford.edu/march-washington-jobs-and-freedom","초안"],
-    ["N1969-01","아메리카","미국","세계","인터넷의 시작","1969","","10-29","확실","과학","멀리 떨어진 컴퓨터끼리 처음으로 글자를 주고받음","","","","","3","3","2","1","3","","","12","4","","","","https://www.history.com/articles/invention-of-the-internet","초안"],
-    ["N2001-01","아메리카","미국","세계","9·11 테러","2001","","09-11","확실","전쟁","테러로 뉴욕의 높은 건물이 무너지고 많은 사람이 목숨을 잃음","","","","","2","1","1","1","1","","","6","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N0250-01","아메리카","중남미","세계","마야 문명의 전성기","250","900","","약","문화","밀림에 피라미드를 짓고 달력과 글자를 씀","","","","","2","2","3","0","1","","","8","3","","","","https://www.history.com/articles/mexico-timeline","초안"],
-    ["N1325-01","아메리카","중남미","세계","테노치티틀란 건설","1325","","","전해짐","나라","아스테카 사람들이 호수 위에 도시를 세움. 지금의 멕시코시티 자리","","","","","1","2","2","1","1","","","7","3","","","","https://www.history.com/articles/mexico-timeline","초안"],
-    ["N1438-01","아메리카","중남미","세계","잉카 제국의 성장","1438","1532","","확실","나라","파차쿠티왕이 안데스산맥에 큰 제국을 키우기 시작함","","","","","2","2","1","1","1","","","7","3","","","","https://www.worldhistory.org/timeline/Inca_Civilization/","초안"],
-    ["N1521-01","아메리카","중남미","세계","아스테카 멸망","1521","","08-13","확실","전쟁","스페인의 코르테스가 아스테카를 무너뜨림","","","","","2","3","2","1","1","","","9","3","","","","https://www.history.com/articles/mexico-timeline","초안"],
-    ["N1532-01","아메리카","중남미","세계","잉카 제국 정복","1532","1533","11-16","확실","전쟁","스페인의 피사로가 잉카 황제를 사로잡음","","","","","1","3","2","0","1","","","7","3","","","","https://www.worldhistory.org/timeline/Inca_Civilization/","초안"],
-    ["N1821-01","아메리카","중남미","세계","멕시코 독립","1821","","","확실","나라","멕시코가 스페인의 지배에서 벗어남","","","","","1","3","2","1","2","","","9","3","","","","https://www.history.com/articles/mexico-timeline","초안"],
-    ["N1914-01","아메리카","중남미","세계","파나마 운하 개통","1914","","","확실","교류","태평양과 대서양을 잇는 뱃길이 열림","","","","","3","1","2","0","3","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1962-01","아메리카","중남미","세계","쿠바 미사일 위기","1962","","","확실","전쟁","미국과 소련이 핵전쟁 바로 앞까지 갔다가 물러섬","","","","","3","1","0","1","1","","","6","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["KB0057-01","한국","한국","우리나라","신라 건국","-57","","","전해짐","나라","박혁거세가 경주에 신라를 세웠다고 전해짐","","","","","1","2","3","1","1","","","8","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안"],
-    ["KB0037-01","한국","한국","우리나라","고구려 건국","-37","","","전해짐","나라","주몽이 고구려를 세웠다고 전해짐","","","","","1","2","3","2","1","","","9","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안"],
-    ["KB0018-01","한국","한국","우리나라","백제 건국","-18","","","전해짐","나라","온조가 한강 가까이에 백제를 세웠다고 전해짐","","","","","1","2","3","1","1","","","8","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안"],
-    ["K0391-01","한국","한국","우리나라","광개토 대왕의 정복","391","413","","확실","전쟁","고구려의 광개토 대왕이 땅을 크게 넓힘","","","","","2","2","1","1","2","","","8","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안"],
-    ["K0612-01","한국","한국","우리나라","살수 대첩","612","","","확실","전쟁","을지문덕이 살수에서 수나라 군대를 크게 이김","","","","","2","1","0","2","1","","","6","2","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안"],
-    ["K0698-01","한국","한국","우리나라","발해 건국","698","","","확실","나라","고구려 장수였던 대조영이 발해를 세움","","","","","2","2","2","1","2","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K0828-01","한국","한국","우리나라","장보고의 청해진","828","","","확실","교류","장보고가 바다를 지키고 당, 일본과 장사하는 기지를 만듦","","","","","2","1","1","0","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1019-01","한국","한국","우리나라","귀주 대첩","1019","","","확실","전쟁","강감찬이 고려에 쳐들어온 거란군을 크게 이김","","","","","2","1","2","1","1","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0006043","초안"],
-    ["K1592-02","한국","한국","우리나라","한산도 대첩","1592","","","확실","전쟁","이순신이 한산도 앞바다에서 일본 수군을 크게 이김","","","","","2","1","0","2","2","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0061676","초안"],
-    ["K1610-01","한국","한국","우리나라","동의보감 완성","1610","","","확실","과학","허준이 병과 약을 한데 정리한 의학 책을 완성함","","","","","2","1","2","0","2","","","7","3","","","","https://dh.aks.ac.kr/Encyves/wiki/index.php/%EB%8F%99%EC%9D%98%EB%B3%B4%EA%B0%90","초안"],
-    ["K1818-01","한국","한국","우리나라","정약용의 목민심서","1818","","","확실","문화","정약용이 고을을 다스리는 관리가 지킬 일을 책으로 씀","","","","","1","1","1","0","2","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0018631","초안"],
-    ["K1860-01","한국","한국","우리나라","동학의 시작","1860","","","확실","문화","최제우가 사람은 모두 귀하다고 가르치는 동학을 만듦","","","","","1","2","2","2","1","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0016857","초안"],
-    ["K1861-01","한국","한국","우리나라","대동여지도","1861","","","확실","과학","김정호가 우리나라 전체를 담은 자세한 지도를 만듦","","","","","1","1","1","0","2","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0014245","초안"],
-    ["K1866-01","한국","한국","우리나라","병인양요","1866","","","확실","전쟁","프랑스 군대가 강화도에 쳐들어왔다가 물러감","","","","","2","1","1","2","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1871-01","한국","한국","우리나라","신미양요","1871","","","확실","전쟁","미국 군대가 강화도에 쳐들어왔다가 물러감","","","","","2","1","1","1","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1894-01","한국","한국","우리나라","동학 농민 운동","1894","","","확실","나라","농민들이 나쁜 관리와 외국 세력에 맞서 일어남","","","","","2","2","1","3","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1894-02","한국","한국","우리나라","갑오개혁","1894","","","확실","나라","신분 제도를 없애는 등 나라의 제도를 크게 바꿈","","","","","1","3","2","1","2","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1897-01","한국","한국","우리나라","대한 제국 선포","1897","","","확실","나라","고종이 황제가 되어 나라 이름을 대한 제국으로 바꿈","","","","","1","2","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1905-01","한국","한국","우리나라","을사늑약","1905","","","확실","나라","일본이 억지로 조약을 맺어 외교권을 빼앗음","","","","","1","3","1","2","1","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1909-01","한국","한국","우리나라","안중근 의거","1909","","","확실","나라","안중근이 침략에 앞장선 이토 히로부미를 쏨","","","","","2","1","0","1","2","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1920-01","한국","한국","우리나라","청산리 대첩","1920","","","확실","전쟁","김좌진 등이 이끈 독립군이 만주에서 일본군과 싸움","","","","","1","1","0","1","2","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1932-01","한국","한국","우리나라","윤봉길 의거","1932","","","확실","나라","윤봉길이 상하이에서 일본군 지휘관들에게 폭탄을 던짐","","","","","2","1","0","1","2","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1936-01","한국","한국","우리나라","손기정 마라톤 우승","1936","","08-09","확실","문화","나라를 빼앗긴 때, 손기정이 베를린 올림픽 마라톤에서 1등을 함","","","","","1","1","0","0","2","","","4","2","","","","https://theme.archives.go.kr/next/koreaOfRecord/marathone.do","초안"],
-    ["K1940-01","한국","한국","우리나라","한국광복군 창설","1940","","","확실","전쟁","임시정부가 나라를 되찾으려고 군대를 만듦","","","","","1","1","1","1","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1960-01","한국","한국","우리나라","4·19 혁명","1960","","04-19","확실","나라","학생과 시민이 부정 선거에 맞서 대통령을 물러나게 함","","","","","1","2","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1988-01","한국","한국","우리나라","서울 올림픽","1988","","","확실","문화","우리나라에서 처음으로 올림픽이 열림","","","","","2","1","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K1997-01","한국","한국","우리나라","외환 위기","1997","","","확실","생활","나라에 외국 돈이 모자라 회사가 문을 닫고 많은 사람이 일자리를 잃음","","","","","2","2","1","0","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["K2000-01","한국","한국","우리나라","남북 정상 회담","2000","","06-15","확실","나라","남과 북의 지도자가 처음 만나 함께 지킬 약속을 발표함","","","","","2","1","1","0","2","","","6","2","","","","https://encykorea.aks.ac.kr/Article/E0070107","초안"],
-    ["K2002-01","한국","한국","우리나라","한일 월드컵","2002","","","확실","문화","우리나라와 일본이 함께 월드컵을 열고 우리나라가 4강에 오름","","","","","2","1","1","0","2","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안"],
-    ["E1588-01","유럽","영국","세계","무적함대를 이김","1588","","08-08","확실","전쟁","영국 해군이 스페인의 큰 함대를 물리침","","","","","2","1","2","1","1","","","7","3","","","","https://www.history.com/this-day-in-history/august-8/spanish-armada-defeated","초안"],
-    ["E1598-01","유럽","프랑스","세계","낭트 칙령","1598","","04-13","확실","문화","종교 때문에 싸우던 프랑스에서 신교도 믿을 수 있게 허락함","","","","","1","2","2","1","1","","","7","3","","","","https://www.historytoday.com/archive/months-past/edict-nantes","초안"],
-    ["E1600-01","유럽","영국","세계","영국 동인도 회사","1600","","12-31","확실","교류","아시아와 장사할 회사를 엘리자베스 1세가 허락함","","","","","3","2","3","2","1","","","11","4","","","","https://www.history.com/this-day-in-history/december-31/charter-granted-to-the-east-india-company","초안"],
-    ["E1618-01","유럽","여러 나라","세계","30년 전쟁","1618","1648","","확실","전쟁","종교 다툼으로 시작해 유럽 여러 나라가 끼어든 긴 전쟁","","","","","2","3","2","2","1","","","10","4","","","","https://www.worldhistory.org/timeline/Thirty_Years'_War","초안"],
-    ["E1632-01","유럽","이탈리아","세계","갈릴레이의 책","1632","","02-22","확실","과학","갈릴레이가 지구가 태양 둘레를 돈다는 생각을 책으로 냄","","","","","2","2","3","1","2","","","10","4","","","","https://www.worldhistory.org/timeline/italy","초안"],
-    ["E1688-01","유럽","영국","세계","명예혁명","1688","","","확실","나라","큰 싸움 없이 왕을 바꾸고, 의회의 힘이 커짐","","","","","1","2","3","1","2","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_British_history","초안"],
-    ["E1807-01","유럽","영국","세계","노예 무역 금지","1807","","03-25","확실","나라","영국이 사람을 사고파는 노예 무역을 법으로 막음","","","","","3","2","2","1","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_British_history","초안"],
-    ["E1815-01","유럽","프랑스","세계","워털루 전투","1815","","06-18","확실","전쟁","나폴레옹이 여러 나라의 연합군에게 져서 물러남","","","","","2","2","1","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안"],
-    ["E1821-01","유럽","그리스","세계","그리스 독립 전쟁","1821","1832","","확실","전쟁","그리스가 오스만 제국에서 독립하려고 싸움","","","","","1","3","1","0","2","","","7","3","","","","https://ebsco.com/research-starters/history/greek-war-independence","초안"],
-    ["E1825-01","유럽","영국","세계","첫 여객 철도","1825","","09-27","확실","과학","스티븐슨이 만든 증기 기관차가 사람을 태우고 달림","","","","","3","2","3","1","3","","","12","4","","","","https://heritage.stockton.gov.uk/articles/stories/stockton-where-passenger-railways-began","초안"],
-    ["E1861-02","유럽","러시아","세계","러시아 농노 해방","1861","","","확실","나라","땅에 묶여 주인을 섬기던 농민들을 황제가 풀어 줌","","","","","1","3","2","2","1","","","9","3","","","","https://www.historytoday.com/archive/emancipation-russian-serfs-1861","초안"],
-    ["E1919-01","유럽","프랑스","세계","베르사유 조약","1919","","06-28","확실","나라","제1차 세계 대전을 끝내며 독일에 큰 책임을 물음","","","","","3","2","1","3","1","","","10","4","","","","https://blog.oup.com/2012/06/treaty-of-versailles-signed/","초안"],
-    ["E1928-01","유럽","영국","세계","페니실린 발견","1928","","","확실","과학","플레밍이 푸른곰팡이에서 세균을 죽이는 약을 찾아냄","","","","","3","3","2","0","3","","","11","4","","","","https://www.history.com/this-day-in-history/september-3/penicillin-discovered","초안"],
-    ["E1942-01","유럽","러시아","세계","스탈린그라드 전투","1942","1943","","확실","전쟁","소련군이 독일군을 막아 내 전쟁의 흐름을 바꿈","","","","","2","2","0","2","1","","","7","3","","","","https://history.com/articles/battle-of-stalingrad","초안"],
-    ["M1258-01","중동","이라크·이란","세계","바그다드 함락","1258","","","확실","전쟁","몽골군이 이슬람 세계의 큰 도시 바그다드를 무너뜨림","","","","","2","2","1","1","0","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1501-01","중동","이라크·이란","세계","사파비 왕조 시작","1501","","","확실","나라","지금의 이란 땅에 새 왕조가 들어서 230년 넘게 이어짐","","","","","1","2","2","1","2","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1598-01","중동","이라크·이란","세계","이스파한 천도","1598","","","약","나라","아바스 1세가 수도를 옮기고 아름다운 광장과 사원을 지음","","","","","1","1","2","0","1","","","5","2","","","","https://www.metmuseum.org/essays/shah-cabbas-and-the-arts-of-isfahan","초안"],
-    ["M1517-01","중동","이집트","세계","오스만의 이집트 정복","1517","","","확실","전쟁","오스만 제국이 카이로를 차지하고 이집트를 다스림","","","","","2","2","2","1","0","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1798-01","중동","이집트","세계","나폴레옹의 이집트 원정","1798","","","확실","전쟁","프랑스의 나폴레옹이 군대를 이끌고 이집트에 쳐들어감","","","","","2","1","1","1","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1916-01","중동","사우디아라비아","세계","아랍 반란","1916","1918","","확실","전쟁","아랍 사람들이 오스만 제국에 맞서 일어남","","","","","2","2","1","2","1","","","8","3","","","","https://nzhistory.govt.nz/war/ottoman-empire/arab-revolt","초안"],
-    ["M1952-01","중동","이집트","세계","이집트 혁명","1952","","","확실","나라","군인들이 왕을 몰아내고 이듬해 공화국을 세움","","","","","1","2","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["M1956-01","중동","이집트","세계","수에즈 위기","1956","","","확실","전쟁","수에즈 운하를 두고 이집트가 영국, 프랑스, 이스라엘과 다툼","","","","","3","1","1","0","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안"],
-    ["A1600-01","아시아","일본","이웃 나라","세키가하라 전투","1600","","","확실","전쟁","도쿠가와 이에야스가 이겨 일본을 다스릴 힘을 얻음","","","","","1","2","2","2","0","","","7","3","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1639-01","아시아","일본","이웃 나라","일본의 쇄국","1639","","","확실","나라","일본이 몇몇 나라만 빼고 외국과 오가는 것을 막음","","","","","1","2","2","1","0","","","6","2","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1872-01","아시아","일본","이웃 나라","일본의 첫 철도","1872","","","확실","과학","도쿄와 요코하마 사이에 기차가 다니기 시작함","","","","","1","2","1","0","1","","","5","2","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1931-01","아시아","일본","이웃 나라","만주 사변","1931","","","확실","전쟁","일본이 중국의 만주를 침략함","","","","","2","2","1","3","0","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안"],
-    ["A1616-01","아시아","중국","이웃 나라","후금 건국","1616","","","확실","나라","누르하치가 여진을 모아 나라를 세움. 뒤에 청나라가 됨","","","","","2","2","1","3","0","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_the_Qing_dynasty","초안"],
-    ["A1851-01","아시아","중국","이웃 나라","태평천국 운동","1851","1864","","확실","전쟁","청나라에 맞선 큰 난리로 아주 많은 사람이 목숨을 잃음","","","","","1","3","1","1","0","","","6","2","","","","https://www.history.com/articles/china-timeline","초안"],
-    ["A1919-01","아시아","중국","이웃 나라","5·4 운동","1919","","05-04","확실","나라","베이징 학생들이 일본에 이권을 넘기는 결정에 맞서 외침","","","","","1","2","2","2","1","","","8","3","","","","https://www.nationalarchives.gov.uk/education/resources/may-fourth-movement-1919/","초안"],
-    ["A1937-01","아시아","중국","이웃 나라","중일 전쟁","1937","1945","","확실","전쟁","일본이 중국을 침략해 긴 전쟁이 이어짐","","","","","2","3","1","3","1","","","10","4","","","","https://www.history.com/articles/china-timeline","초안"],
-    ["A1966-01","아시아","중국","이웃 나라","문화 대혁명","1966","1976","","확실","나라","마오쩌둥이 옛것을 없애자고 해 큰 혼란이 일어남","","","","","1","3","1","1","1","","","7","3","","","","https://www.history.com/articles/china-timeline","초안"],
-    ["A1857-01","아시아","인도","세계","세포이 항쟁","1857","","05-10","확실","전쟁","영국 회사에 속한 인도 병사들이 영국에 맞서 일어남","","","","","1","2","1","2","1","","","7","3","","","","https://worldhistory.org/timeline/india","초안"],
-    ["A1577-01","아시아","몽골","이웃 나라","달라이 라마라는 이름","1577","","","확실","문화","몽골의 알탄 칸이 티베트 스님에게 달라이 라마라는 이름을 줌","","","","","1","1","2","0","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["A1691-01","아시아","몽골","이웃 나라","몽골이 청에 들어감","1691","","","확실","나라","몽골의 귀족들이 청나라 황제를 따르기로 함","","","","","1","2","2","1","0","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["A1921-01","아시아","몽골","이웃 나라","몽골 혁명","1921","","07-11","확실","나라","소련군의 도움으로 새 정부가 들어섬","","","","","1","2","1","1","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["A1939-01","아시아","몽골","이웃 나라","할힌골 전투","1939","","","확실","전쟁","몽골과 소련이 국경에서 일본군을 물리침","","","","","2","1","0","1","0","","","4","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안"],
-    ["N1620-01","아메리카","미국","세계","메이플라워호 도착","1620","","","확실","나라","종교의 자유를 찾아 떠난 영국 사람들이 플리머스에 도착함","","","","","1","1","2","1","2","","","7","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1789-01","아메리카","미국","세계","첫 대통령 워싱턴","1789","","04-30","확실","나라","조지 워싱턴이 미국의 첫 대통령이 됨","","","","","1","2","2","1","2","","","8","3","","","","https://www.archives.gov/legislative/features/gw-inauguration","초안"],
-    ["N1803-01","아메리카","미국","세계","루이지애나 매입","1803","","","확실","나라","미국이 프랑스에서 넓은 땅을 사 나라 크기가 두 배쯤 됨","","","","","1","2","3","0","1","","","7","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1849-01","아메리카","미국","세계","골드러시","1849","","","확실","생활","금을 찾으려는 사람들이 캘리포니아로 몰려듦","","","","","2","1","1","0","1","","","5","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1865-01","아메리카","미국","세계","링컨 대통령 암살","1865","","","확실","나라","남북 전쟁이 끝난 해에 링컨 대통령이 목숨을 잃음","","","","","1","1","0","1","1","","","4","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1869-01","아메리카","미국","세계","대륙 횡단 철도","1869","","","확실","과학","미국의 동쪽과 서쪽이 철도로 이어짐","","","","","1","2","2","0","1","","","6","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1876-01","아메리카","미국","세계","전화기 발명","1876","","","확실","과학","벨이 멀리 있는 사람과 말할 수 있는 전화기를 만듦","","","","","3","2","2","1","3","","","11","4","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1920-01","아메리카","미국","세계","여성 투표권","1920","","","확실","나라","미국의 모든 주에서 여성도 투표할 수 있게 헌법을 고침","","","","","1","2","2","0","3","","","8","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안"],
-    ["N1804-01","아메리카","중남미","세계","아이티 독립","1804","","","확실","나라","노예였던 사람들이 싸워 이겨 프랑스에서 독립함","","","","","2","3","2","1","1","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1822-01","아메리카","중남미","세계","브라질 독립","1822","","","확실","나라","브라질이 포르투갈에서 독립함","","","","","1","3","2","0","2","","","8","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1824-01","아메리카","중남미","세계","남아메리카의 독립","1824","","","확실","전쟁","볼리바르가 이끈 군대가 스페인군을 이겨 여러 나라가 독립함","","","","","2","3","2","0","2","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1862-01","아메리카","중남미","세계","프랑스의 멕시코 침입","1862","","","확실","전쟁","프랑스군이 멕시코에 쳐들어가 황제를 세움","","","","","2","2","0","0","1","","","5","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1888-01","아메리카","중남미","세계","브라질 노예제 폐지","1888","","","확실","나라","브라질이 노예 제도를 없앰","","","","","1","2","1","0","1","","","5","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1910-01","아메리카","중남미","세계","멕시코 혁명","1910","","","확실","나라","오래 다스린 독재자에 맞서 농민과 시민이 일어남","","","","","1","3","2","0","1","","","7","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1959-01","아메리카","중남미","세계","쿠바 혁명","1959","","","확실","나라","카스트로가 이끈 사람들이 독재 정부를 무너뜨림","","","","","2","2","2","2","1","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
-    ["N1982-01","아메리카","중남미","세계","포클랜드 전쟁","1982","","","확실","전쟁","아르헨티나와 영국이 섬을 두고 싸워 영국이 이김","","","","","2","1","1","0","1","","","5","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안"],
+    ["번호","지역","나라","줄","제목","시작 연도","끝 연도","월일","연도 확실함","분야","한 줄 설명","왜","무슨 일","그래서","쉬운 설명","넓이","깊이","길이","이어짐","오늘","보정","보정한 까닭","합계","별","교과","그림","그림 출처","출처","상태","그림 설명","그림 이용 조건","설명 출처"],
+    ["WB3100-01","중동","이라크·이란","세계","문자 발명","-3100","","","약","문화","메소포타미아 사람들이 점토판에 글자를 새겨 기록을 남기기 시작함","기원전 3300년 무렵 메소포타미아의 우루크 같은 도시가 커지면서, 곡식과 가축을 누가 얼마나 냈는지 기억만으로는 챙기기 어려워졌어요. 처음에는 작은 진흙 조각으로 수를 세었고, 이것이 글자의 시작이 되었다고 보는 학자가 많아요. 다르게 보는 학자도 있어요.","사람들은 축축한 점토판에 갈대 펜으로 물건 그림과 수를 눌러 새겼어요. 그림은 점점 단순해져 쐐기 모양의 글자인 쐐기 문자가 되었고, 기원전 2800년 무렵에는 소리도 나타내기 시작했어요.","장부뿐 아니라 법과 편지, 이야기까지 남길 수 있게 되었어요. 쐐기 문자는 3천 년 가까이 여러 말을 적는 데 쓰였어요. 글로 쓴 기록이 남은 때부터를 역사 시대라고 불러요.","","3","3","3","3","3","","","15","5","","","","https://www.metmuseum.org/essays/the-origins-of-writing","초안","","","https://en.wikipedia.org/wiki/Cuneiform"],
+    ["WB2560-01","중동","이집트","세계","대피라미드","-2560","","","약","문화","이집트 사람들이 쿠푸왕의 무덤으로 거대한 돌 피라미드를 쌓음","고대 이집트 사람들은 왕(파라오)이 죽은 뒤에도 다른 세상에서 계속 산다고 믿었어요. 그래서 쿠푸왕의 몸과 보물을 지킬 튼튼하고 거대한 무덤이 필요했어요.","기자의 사막에 약 230만 개의 돌덩이를 쌓았고, 20년이 넘게 걸린 것으로 보여요. 처음 높이는 약 147미터였어요. 그 무거운 돌을 어떻게 올렸는지는 비탈길을 썼다는 등 여러 의견이 있고 아직 확실하지 않아요.","3700년 넘게 사람이 만든 가장 높은 건물이었어요. 고대 세계 7대 불가사의 가운데 지금까지 거의 그대로 남은 것은 대피라미드뿐이에요. 왕의 힘이 얼마나 컸는지, 많은 사람이 어떻게 힘을 모았는지 알려 줘요.","","1","1","1","0","2","","","5","2","","","","https://www.worldhistory.org/timeline/Great_Pyramid_of_Giza","초안","","","https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"],
+    ["KB2333-01","한국","한국","우리나라","고조선 건국","-2333","","","전해짐","나라","단군왕검이 세웠다고 전해지는 우리 역사의 첫 나라","청동기를 쓰고 농사를 지으며 마을이 커지자, 힘이 센 지배자가 여러 마을을 이끄는 나라가 생겨났어요. 고조선도 이런 변화 속에서 나타났어요.","『삼국유사』에는 하늘에서 내려온 환웅과 곰에서 사람이 된 웅녀 사이에서 태어난 단군왕검이 나라를 세웠다는 이야기가 실려 있어요. 기원전 2333년은 옛 책을 바탕으로 셈한 해예요. 학자들은 나라의 모습을 제대로 갖춘 때를 이보다 훨씬 뒤로 보고, 중심지가 어디였는지도 의견이 갈려요.","고조선은 우리 역사의 첫 나라로 여겨져요. 널리 사람을 이롭게 한다는 홍익인간의 뜻이 전해지고, 10월 3일 개천절은 이 건국 이야기를 기념하는 날이에요.","","1","2","3","2","2","","","10","4","","","","https://encykorea.aks.ac.kr/Article/E0003937","초안","","","https://encykorea.aks.ac.kr/Article/E0003937"],
+    ["AB0221-01","아시아","중국","이웃 나라","진시황의 중국 통일","-221","","","확실","나라","진나라 왕이 여러 나라를 하나로 합치고 첫 황제가 됨","중국에서는 500년 넘게 여러 나라가 다투었고, 마지막에는 힘센 일곱 나라가 남았어요. 그 가운데 진나라는 법을 엄하게 세우고 농사와 군대를 키워 가장 강해졌어요.","진나라 왕 영정은 먼 나라와는 사이좋게 지내고 가까운 나라부터 치는 방법을 썼어요. 기원전 230년부터 한, 조, 위, 초, 연을 차례로 무너뜨리고, 기원전 221년 마지막 제나라의 항복을 받았어요. 그리고 스스로를 첫 황제라는 뜻의 시황제라고 불렀어요.","나라를 36개 군으로 나누어 관리를 보내고, 글자와 돈, 길이와 무게의 단위를 하나로 맞췄어요. 하지만 힘든 공사와 엄한 법에 백성이 지쳐 진나라는 기원전 206년에 무너졌어요. 그래도 황제가 다스리는 방식은 2천 년 넘게 이어졌어요.","","2","3","3","2","2","","","12","4","","","","https://worldhistory.org/timeline/Qin_Dynasty","초안","","","https://en.wikipedia.org/wiki/Qin%27s_wars_of_unification"],
+    ["KB0108-01","한국","한국","우리나라","고조선 멸망","-108","","","확실","나라","한나라의 공격을 받아 고조선이 무너짐","기원전 194년 무렵 위만이 왕이 된 뒤 고조선은 철기를 쓰며 강해졌고, 중국 한나라와 다른 나라들 사이에서 무역으로 이익을 얻었어요. 한나라는 고조선이 북쪽의 흉노와 손잡을까 봐 걱정했고, 서로 이야기도 잘되지 않았어요.","기원전 109년 한나라 무제가 육군 5만 명과 수군 7천 명을 보냈어요. 고조선은 왕검성에서 1년 가까이 버텼지만, 안에서 항복하자는 사람들이 생기고 우거왕이 목숨을 잃었어요. 기원전 108년 왕검성이 함락되었어요.","한나라는 고조선 땅에 네 개의 군(한사군)을 두었어요. 많은 고조선 사람이 남쪽으로 내려가 삼한이 자라는 데 힘을 보탰어요. 뒤에 고구려가 한나라의 군과 맞서며 커 갔어요.","","1","2","1","1","0","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0003937","초안","","","https://encykorea.aks.ac.kr/Article/E0003937"],
+    ["WB0027-01","유럽","이탈리아","세계","로마 제국 시작","-27","","","확실","나라","아우구스투스가 첫 황제가 되어 로마가 제국이 됨","카이사르가 목숨을 잃은 뒤 로마는 오랜 내전(나라 안의 전쟁)에 지쳐 있었어요. 카이사르의 양아들 옥타비아누스가 마지막 경쟁자 안토니우스와 클레오파트라를 이기고 가장 큰 힘을 가지게 되었어요.","기원전 27년 1월 옥타비아누스는 권력을 원로원에 돌려준다고 말했어요. 그러자 원로원은 중요한 지방과 군대를 그에게 맡기고, 존엄한 사람이라는 뜻의 아우구스투스라는 이름을 주었어요. 스스로는 첫째 시민이라고 했지만 실제로는 황제였어요.","로마는 한 사람이 이끄는 제국이 되었고, 약 200년 동안 비교적 평화로운 때가 이어졌어요. 이때를 로마의 평화라고 불러요. 길과 법, 건축이 지중해 곳곳으로 퍼져 뒷날 유럽 문화의 바탕이 되었어요.","","3","2","3","2","2","","","12","4","","","","https://www.worldhistory.org/timeline/Roman_Empire","초안","","","https://en.wikipedia.org/wiki/Augustus"],
+    ["K0372-01","한국","한국","우리나라","불교 전래","372","","","확실","문화","중국 전진에서 온 순도가 고구려에 불상과 경전을 전함","고구려는 전쟁에서 고국원왕을 잃고 어려움을 겪었어요. 새로 왕이 된 소수림왕은 백성의 마음을 하나로 모으고 나라를 튼튼하게 할 새로운 생각이 필요했어요. 사이가 좋던 중국 전진도 고구려와 더 가까워지고 싶어 했어요.","372년 전진의 왕 부견이 스님 순도를 보내 불상과 불경을 전했어요. 소수림왕은 절을 지어 스님들이 머물게 했어요. 백제는 384년 중국 동진에서 온 스님 마라난타에게서, 신라는 527년 이차돈의 일을 계기로 불교를 받아들였어요.","세 나라에 절과 탑, 불상이 세워지고 그림과 건축이 크게 발전했어요. 백제는 일본에도 불교를 전해 주었어요. 지금 우리가 보는 많은 문화유산이 이때부터 싹텄어요.","","2","2","3","2","2","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0031880","초안","","","https://encykorea.aks.ac.kr/Article/E0031880"],
+    ["W0476-01","유럽","이탈리아","세계","서로마 멸망","476","","","확실","나라","게르만족 장군이 황제를 몰아내 서로마 제국이 끝남","로마는 너무 넓어 지키기 어려웠고, 395년 뒤로는 동쪽과 서쪽으로 나뉘었어요. 서로마는 내전과 전염병, 돈 부족으로 약해졌고, 훈족에게 밀린 게르만족이 국경을 넘어 들어왔어요. 무너진 까닭은 한 가지가 아니어서 학자들의 의견도 여러 가지예요.","410년에는 서고트족이 로마시를 약탈했어요. 476년 게르만 출신 장군 오도아케르가 어린 황제 로물루스 아우구스툴루스를 물러나게 하면서 서로마의 황제 자리가 사라졌어요.","서유럽에는 게르만족이 세운 여러 나라가 들어섰고, 흔히 이때부터를 중세라고 불러요. 동쪽의 로마(비잔티움 제국)는 1453년까지 약 천 년을 더 이어 갔어요. 로마의 말과 법, 크리스트교는 사라지지 않고 유럽에 남았어요.","","2","2","3","2","1","","","10","4","","","","https://www.worldhistory.org/timeline/Roman_Empire","초안","","","https://en.wikipedia.org/wiki/Fall_of_the_Western_Roman_Empire"],
+    ["W0622-01","중동","사우디아라비아","세계","이슬람교 시작","622","","","확실","문화","무함마드가 메카에서 메디나로 옮겨 이슬람 공동체를 세움","메카의 상인이던 무함마드는 신은 한 분이고 사람은 신 앞에 평등하다고 가르쳤어요. 여러 신을 섬기며 이익을 얻던 메카의 힘 있는 사람들은 이를 싫어해 신자들을 괴롭혔고, 무함마드의 목숨까지 노렸어요.","622년 무함마드는 친구 아부 바크르와 몰래 메카를 떠나 메디나로 옮겼어요. 이 일을 헤지라라고 해요. 메디나에서는 다투던 부족들이 함께 지킬 약속을 만들고 무함마드를 지도자로 삼았어요. 630년에는 메카도 차지했어요.","이슬람 달력은 622년을 첫해로 삼아요. 무함마드가 죽은 뒤 이슬람 세력은 100년쯤 만에 서아시아와 북아프리카, 스페인까지 뻗어 나갔어요. 지금 이슬람교는 세계에서 두 번째로 신자가 많은 종교예요.","","3","3","3","2","2","","","13","5","","","","https://www.worldhistory.org/timeline/islam/","초안","","","https://en.wikipedia.org/wiki/Hijrah"],
+    ["K0676-01","한국","한국","우리나라","신라의 삼국 통일","676","","","확실","나라","신라가 당나라 군대를 몰아내고 삼국 통일을 마무리함","고구려, 백제, 신라는 오래 다투었어요. 백제와 고구려의 공격으로 외톨이가 된 신라는 김춘추를 당나라에 보내 도움을 구했고, 고구려를 이기고 싶던 당나라와 손을 잡았어요.","660년 김유신이 이끄는 신라군과 당나라군이 백제를 무너뜨리고, 668년에는 고구려도 무너뜨렸어요. 그런데 당나라가 한반도 전체를 차지하려 하자 신라는 당나라와 싸웠어요. 675년 매소성, 676년 기벌포에서 이겨 당나라 군대를 몰아냈어요.","세 나라 사람들이 한 나라에서 살며 하나의 문화를 만들어 갔어요. 하지만 고구려의 넓은 북쪽 땅은 잃었고, 그곳에는 698년 발해가 세워졌어요. 다른 나라의 힘을 빌렸다는 점과 땅을 다 찾지 못한 점을 아쉬워하는 의견도 있어요.","","2","2","3","2","1","","","10","4","","","","https://encykorea.aks.ac.kr/Article/E0026483","초안","","","https://encykorea.aks.ac.kr/Article/E0026483"],
+    ["K0918-01","한국","한국","우리나라","고려 건국","918","","","확실","나라","왕건이 새 왕이 되어 고려를 세움","신라 끝 무렵 귀족들은 왕 자리를 두고 다투고, 백성은 무거운 세금에 시달렸어요. 곳곳에서 힘 있는 호족이 일어나 후백제와 후고구려가 생겼어요. 후고구려를 세운 궁예는 점점 거칠게 다스려 사람들의 마음을 잃었어요.","918년 신하들이 궁예를 몰아내고 송악(개성) 출신 장군 왕건을 왕으로 세웠어요. 왕건은 고구려를 잇는다는 뜻으로 나라 이름을 고려라 하고 송악에 도읍했어요. 935년 신라가 스스로 나라를 넘겼고, 936년 후백제까지 이겨 다시 하나로 만들었어요.","발해가 무너진 뒤 넘어온 발해 사람들도 받아들였어요. 고려는 474년 동안 이어지며 팔만대장경, 고려청자, 금속 활자 같은 문화유산을 남겼어요. 코리아라는 이름도 고려에서 왔어요.","","1","2","2","2","2","","","9","3","","","","https://encykorea.aks.ac.kr/Article/E0003424","초안","","","https://ko.wikipedia.org/wiki/고려"],
+    ["A1206-01","아시아","몽골","이웃 나라","몽골 제국","1206","1368","","확실","나라","칭기즈 칸이 초원의 부족들을 하나로 모아 세운 큰 제국","몽골 초원에는 여러 부족이 흩어져 서로 싸웠어요. 테무친은 태어난 집안보다 능력과 충성을 보고 사람을 뽑고, 군대를 10명, 100명, 1000명씩 묶어 잘 움직이게 했어요.","1206년 테무친은 부족들을 하나로 모아 칭기즈 칸이 되었어요. 빠른 말을 탄 군대는 중국 북쪽, 중앙아시아, 러시아, 이란까지 나아갔어요. 1200년대 끝에는 땅이 이어진 나라로는 역사에서 가장 큰 제국이 되었어요. 그러는 동안 수많은 도시가 부서지고 사람들이 목숨을 잃었어요.","제국은 너무 커져 네 나라로 나뉘었고, 중국을 다스리던 원나라는 1368년 명나라에 밀려났어요. 그래도 몽골이 길을 지켜 동양과 서양의 물건과 기술이 활발히 오갔어요. 마르코 폴로도 이 무렵 중국에 다녀왔다고 전해져요.","","3","3","2","3","1","","","12","4","","","","https://www.worldhistory.org/Mongol_Empire/","초안","","","https://en.wikipedia.org/wiki/Mongol_Empire"],
+    ["K1231-01","한국","한국","우리나라","몽골의 고려 침입","1231","1259","","확실","전쟁","몽골이 고려에 여러 차례 쳐들어와 약 30년 동안 이어진 전쟁","세계로 땅을 넓히던 몽골은 고려에 많은 물건을 바치라고 요구했어요. 1225년 고려에 왔던 몽골 사신이 돌아가는 길에 목숨을 잃자 두 나라 사이가 끊어졌고, 몽골은 이를 구실로 쳐들어왔어요.","1231년 몽골군이 압록강을 넘어왔어요. 이듬해 고려는 바다에 약한 몽골을 피해 강화도로 도읍을 옮겼어요. 몽골은 1259년까지 여섯 차례쯤 크게 쳐들어왔어요. 처인성에서는 스님 김윤후와 백성들이 몽골 장수 살리타를 쓰러뜨렸고, 충주성에서는 노비들도 힘을 모아 성을 지켰어요.","나라 곳곳이 황폐해지고 황룡사 9층 목탑 같은 문화유산이 불탔어요. 고려는 몽골과 화해해 나라를 지켰지만, 그 뒤 약 80년 동안 원나라의 간섭을 받았어요. 전쟁 중에 팔만대장경이 만들어졌고, 화해를 받아들이지 않은 삼별초는 끝까지 싸웠어요.","","1","2","2","2","1","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0003424","초안","","","https://en.wikipedia.org/wiki/Mongol_invasions_of_Korea"],
+    ["K1251-01","한국","한국","우리나라","팔만대장경 완성","1251","","","확실","문화","부처의 힘으로 몽골을 막으려고 8만 장이 넘는 나무판에 불경을 새김","몽골이 쳐들어와 1232년 부처의 말씀을 새긴 첫 대장경이 불탔어요. 강화도로 도읍을 옮긴 고려는 부처의 힘으로 몽골을 물리치고 사람들의 마음을 모으려고 대장경을 다시 만들기로 했어요.","1236년부터 1251년까지 16년에 걸쳐 나무판에 글자를 거꾸로 새겼어요. 그래야 종이에 찍었을 때 글자가 바로 보이거든요. 판은 8만 장이 넘어요. 글씨가 한 사람이 쓴 것처럼 고르고 틀린 글자도 아주 적어요.","몽골을 막지는 못했지만, 지금 남은 대장경 판 가운데 가장 오래되고 내용이 정확해 다른 나라의 불교 연구에도 쓰여요. 합천 해인사에 있고 2007년 유네스코 세계기록유산이 되었어요.","","1","1","3","0","2","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0003424","초안","","","https://ko.wikipedia.org/wiki/합천_해인사_대장경판"],
+    ["K1377-01","한국","한국","우리나라","직지 인쇄","1377","","","확실","과학","청주 흥덕사에서 금속 활자로 찍은 책. 남아 있는 금속 활자 책 가운데 가장 오래됨","백운 스님은 부처와 이름난 스님들의 가르침 가운데 마음을 깨닫는 데 도움이 되는 글을 골라 책으로 엮었어요. 그 가르침을 널리 나누려면 책을 여러 권 찍어야 했고, 고려에는 이미 금속으로 활자를 만드는 기술이 있었어요.","1377년 청주 흥덕사에서 금속 활자로 책을 찍었어요. 활자는 글자를 하나씩 따로 만든 것이라, 판을 새로 새기지 않고도 글자를 다시 짜서 여러 책을 찍을 수 있었어요. 독일 구텐베르크의 성서보다 70년 넘게 앞서요.","지금 남아 있는 금속 활자 책 가운데 세계에서 가장 오래되어 2001년 세계기록유산이 되었어요. 두 권 가운데 아래 권만 남아 프랑스 국립도서관에 있어요. 우리나라에 돌아오지 못한 문화유산이기도 해요.","","1","1","2","1","2","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0071845","초안","","","https://encykorea.aks.ac.kr/Article/E0071845"],
+    ["K1392-01","한국","한국","우리나라","조선 건국","1392","","","확실","나라","이성계가 고려를 무너뜨리고 새 나라 조선을 세움","고려 끝 무렵 힘센 집안이 넓은 땅을 차지해 백성이 살기 어려웠고, 홍건적과 왜구도 자주 쳐들어왔어요. 이들을 물리쳐 이름을 얻은 장군 이성계와 새로운 학자 정도전은 나라를 크게 바꾸어야 한다고 생각했어요.","1388년 요동을 치러 가던 이성계는 압록강의 섬 위화도에서 군대를 돌려 권력을 잡았어요. 이어 땅 제도를 고쳤고, 반대하던 정몽주가 목숨을 잃은 뒤 1392년 왕이 되었어요. 이듬해 나라 이름을 조선으로 정했어요.","조선은 유교를 나라의 바탕으로 삼고 518년 동안 이어졌어요. 첫 임금 이성계를 태조라고 불러요. 도읍을 한양으로 옮겨 지금 서울의 바탕을 만들었고, 세종 때는 훈민정음 같은 큰 문화가 꽃피었어요.","","1","3","3","2","2","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0051904","초안","","","https://encykorea.aks.ac.kr/Article/E0051904"],
+    ["K1394-01","한국","한국","우리나라","한양 천도","1394","","","확실","나라","도읍을 개경에서 한양, 지금의 서울로 옮김","새 나라를 세운 태조 이성계는 고려의 힘 있는 집안들이 남아 있는 개경을 떠나고 싶었어요. 한양은 나라의 가운데에 있고, 한강이 흘러 세금으로 걷은 곡식을 배로 나르기 좋았으며, 산으로 둘러싸여 지키기도 쉬웠어요.","1394년 도읍을 한양으로 옮기고 경복궁과 종묘, 사직단을 지었어요. 이어 산을 따라 성벽을 쌓고 사대문을 세웠어요. 정도전은 도시의 모습을 짜고 궁궐과 문의 이름을 지었어요. 정종 때 잠시 개경으로 돌아갔다가 태종 때 다시 한양으로 왔어요.","한양은 조선 500년 동안 정치와 문화의 중심이 되었어요. 지금도 서울은 대한민국의 수도이고, 경복궁과 숭례문, 한양 도성이 남아 그때의 모습을 보여 줘요.","","1","1","3","0","3","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0051904","초안","","","https://ko.wikipedia.org/wiki/한성부"],
+    ["K1443-01","한국","한국","우리나라","훈민정음 창제","1443","","","확실","문화","세종이 백성이 쉽게 배워 쓸 글자 스물여덟 자를 만듦","그때는 우리말을 적을 글자가 없어 중국 글자인 한자를 빌려 썼어요. 한자는 배우기 어려워 백성은 억울한 일을 당해도 글로 알리기 힘들었어요. 세종은 이를 안타깝게 여겼어요.","세종은 1443년 겨울에 스물여덟 글자를 만들었어요. 닿소리(자음)는 소리를 내는 입과 혀의 모양을, 홀소리(모음)는 하늘, 땅, 사람을 본떴어요. 최만리 같은 신하들이 반대했지만, 1446년 정인지, 신숙주, 성삼문 등과 함께 쓰는 법을 풀이한 『훈민정음』 해례본을 펴냈어요.","백성도 글을 읽고 쓰게 되어 편지와 소설, 농사 책이 퍼졌어요. 누가 언제 왜 만들었는지 알려진 글자는 세계에서 드물어요. 해례본은 1997년 세계기록유산이 되었고, 10월 9일을 한글날로 기념해요.","","1","3","3","1","3","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0065805","초안","","","https://encykorea.aks.ac.kr/Article/E0065805"],
+    ["W1455-01","유럽","독일","세계","구텐베르크 인쇄술","1455","","","약","과학","구텐베르크가 금속 활자와 인쇄기로 성서를 찍음. 책이 널리 퍼지기 시작함","유럽에서는 책을 손으로 베껴 써서 값이 아주 비쌌어요. 대학이 늘고 책을 읽으려는 사람이 많아지자 베껴 쓰기로는 모자랐어요.","독일 마인츠의 구텐베르크는 금속 활자와 기름 섞인 잉크, 나사로 눌러 찍는 인쇄기를 하나로 합쳤어요. 그리고 1455년 무렵 한 쪽이 42줄인 성서를 찍어 냈어요.","인쇄소가 유럽 곳곳에 생겨 1500년까지 2천만 권이 넘는 책이 나왔어요. 책값이 내려가고 지식이 빨리 퍼졌어요. 루터의 글도 인쇄된 덕분에 널리 읽혀 종교 개혁이 퍼지는 데 큰 힘이 되었어요.","","3","3","3","3","2","","","14","5","","","","https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html","초안","","","https://en.wikipedia.org/wiki/Printing_press"],
+    ["W1492-01","유럽","스페인·포르투갈","세계","콜럼버스 항해","1492","","","확실","교류","콜럼버스가 대서양을 건너 아메리카에 닿음","유럽 사람들은 향신료와 비단을 사러 아시아로 가는 새 길을 찾고 있었어요. 콜럼버스는 지구가 둥그니 서쪽으로 가도 아시아에 닿는다고 생각했어요. 다만 지구를 실제보다 훨씬 작게 셈했어요. 스페인 왕실이 돈을 대 주었어요.","1492년 8월 3일 배 세 척으로 떠나 10월 12일 지금의 바하마에 닿았어요. 이어 쿠바와 히스파니올라섬도 둘러보았어요. 콜럼버스는 그곳을 아시아라고 믿어 사람들을 인도 사람이라는 뜻의 인디오라고 불렀어요.","유럽과 아메리카가 이어져 감자, 옥수수, 토마토가 유럽으로, 말과 밀이 아메리카로 건너갔어요. 하지만 원래 살던 사람들은 땅을 빼앗기고 억지로 일했으며, 유럽에서 온 병으로 아주 많이 목숨을 잃었어요. 그래서 발견이라는 말이 맞는지 다시 생각하는 사람이 많아요.","","3","3","3","3","2","","","14","5","","","","https://education.nationalgeographic.org/resource/columbus-makes-landfall-caribbean","초안","","","https://en.wikipedia.org/wiki/Voyages_of_Christopher_Columbus"],
+    ["A1543-01","아시아","일본","이웃 나라","조총 전래","1543","","","확실","교류","포르투갈 사람들이 탄 배가 일본에 닿아 총이 전해짐","포르투갈 상인들은 아시아에서 장사할 곳을 찾아 바다를 다녔어요. 그 무렵 일본은 여러 영주가 싸우던 전국 시대라, 새로운 무기에 관심이 컸어요.","1543년 포르투갈 사람들이 탄 배가 일본 남쪽 다네가시마섬에 닿았어요. 섬의 영주는 총을 사들여 대장장이에게 똑같이 만들게 했어요. 총은 금세 일본 곳곳으로 퍼졌고, 걸어서 싸우는 병사들이 쓰게 되었어요.","1575년 오다 노부나가는 나가시노 전투에서 총을 잘 써서 크게 이겼고, 이는 일본 통일을 앞당겼어요. 그리고 1592년 임진왜란 때 일본군은 이 총(조총)을 앞세워 조선에 쳐들어왔어요.","","2","1","1","2","0","","","6","2","","","","https://www.pbs.org/empires/japan/timeline_1500.html","초안","","","https://en.wikipedia.org/wiki/Tanegashima_(gun)"],
+    ["A1590-01","아시아","일본","이웃 나라","일본 통일","1590","","","확실","나라","도요토미 히데요시가 오랜 전쟁을 끝내고 일본을 통일함","일본은 100년 넘게 영주들이 서로 싸우는 전국 시대였어요. 통일을 앞두었던 오다 노부나가가 1582년 부하의 배신으로 목숨을 잃자, 농민 집안 출신 장수 도요토미 히데요시가 그 뒤를 이었어요.","히데요시는 시코쿠(1585년)와 규슈(1587년)를 차례로 차지하고, 1590년 오다와라성을 둘러싸 호조 집안의 항복을 받았어요. 동쪽과 북쪽 영주들도 따르면서 일본이 하나로 합쳐졌어요.","농민의 칼을 거두고 땅과 곡식을 조사해 나라를 안정시켰어요. 하지만 영주들의 힘을 밖으로 돌리고 대륙까지 차지하려고 1592년 조선을 침략했어요. 일본의 통일이 우리에게는 큰 전쟁으로 이어진 거예요.","","1","2","2","2","1","","","8","3","","","","https://www.worldhistory.org/Toyotomi_Hideyoshi/","초안","","","https://en.wikipedia.org/wiki/Toyotomi_Hideyoshi"],
+    ["K1592-01","한국","한국","우리나라","임진왜란","1592","1598","","확실","전쟁","일본이 조선에 쳐들어와 7년 동안 이어진 전쟁","일본을 통일한 도요토미 히데요시는 영주들의 힘을 나라 밖으로 돌리고 명나라까지 차지하려 했어요. 조선에는 명나라로 가는 길을 빌려 달라고 요구했지요. 조선은 200년 가까이 큰 전쟁이 없어 대비가 부족했고, 일본을 다녀온 사신들의 말도 서로 달랐어요.","1592년 4월(음력) 일본군이 부산에 들어와 스무 날쯤 만에 한양을 차지했고, 선조는 북쪽으로 피했어요. 하지만 바다에서는 이순신이 거듭 이겼고, 곽재우 같은 의병과 스님들이 곳곳에서 일어났어요. 명나라 군대도 와서 1593년 평양을 되찾았어요. 평화 이야기가 깨지자 1597년 일본이 다시 쳐들어왔고(정유재란), 1598년 히데요시가 죽자 물러갔어요.","수많은 사람이 죽거나 끌려갔고, 경복궁과 불국사 같은 문화유산이 불탔어요. 일본은 끌고 간 도공 덕분에 도자기가 발전했어요. 명나라는 힘이 약해졌고, 그 틈에 여진이 자라 뒷날 청나라가 되었어요. 한 전쟁이 동아시아 전체를 바꾼 거예요.","","2","2","2","3","2","","","11","4","","","","https://encykorea.aks.ac.kr/Article/E0047674","초안","","","https://encykorea.aks.ac.kr/Article/E0047674"],
+    ["K1593-01","한국","한국","우리나라","행주 대첩","1593","","","확실","전쟁","권율과 백성들이 행주산성에서 일본군을 크게 물리침","명나라와 조선 군대가 평양을 되찾은 뒤 명나라군이 벽제관에서 져서 물러났어요. 권율은 한양을 되찾으려고 가까운 행주산성에 들어가 나무 울타리를 두르고 버틸 준비를 했어요.","1593년 2월 12일(음력) 일본군 약 3만 명이 여러 차례 몰려왔어요. 권율의 군사는 2천 명 남짓이었지만 화차와 대포, 화살로 맞섰고, 무기가 떨어지자 돌을 던지며 싸웠어요. 여자들이 치마로 돌을 날랐다는 이야기도 전해지지만, 앞치마를 뜻하는 행주치마라는 말은 그 전부터 있었어요.","일본군은 큰 피해를 입고 한양으로 물러났고, 두 달쯤 뒤 한양을 떠나 남쪽으로 내려갔어요. 한산도 대첩, 진주 대첩과 함께 임진왜란의 3대 대첩으로 꼽혀요.","","0","0","0","1","1","","","2","1","","","","https://encykorea.aks.ac.kr/Article/E0047674","초안","","","https://encykorea.aks.ac.kr/Article/E0047674"],
+    ["K1597-01","한국","한국","우리나라","정유재란","1597","1598","","확실","전쟁","평화 협상이 깨지자 일본이 다시 쳐들어온 전쟁","명나라와 일본이 전쟁을 끝내려고 이야기했지만, 도요토미 히데요시가 받아들일 수 없는 요구를 했어요. 이야기가 깨지자 히데요시는 1597년 다시 군대를 보냈어요.","일본군 14만여 명이 쳐들어왔어요. 이순신이 누명을 쓰고 물러난 사이 조선 수군은 칠천량에서 크게 졌어요. 다시 돌아온 이순신은 남은 배 열세 척쯤으로 명량에서 훨씬 많은 일본 배를 막았어요. 1598년 히데요시가 죽자 일본군이 물러가기 시작했고, 이순신은 노량에서 이기고 숨을 거두었어요.","7년에 걸친 전쟁이 끝났어요. 남원 같은 남쪽 지방이 특히 크게 부서졌고, 많은 사람이 일본으로 끌려갔어요. 류성룡은 이 전쟁의 잘못을 되풀이하지 말자는 뜻으로 『징비록』을 썼어요.","","2","1","0","1","0","","","4","2","","","","https://encykorea.aks.ac.kr/Article/E0047674","초안","","","https://encykorea.aks.ac.kr/Article/E0047674"],
+    ["K1627-01","한국","한국","우리나라","정묘호란","1627","","","확실","전쟁","후금이 조선에 쳐들어왔다가 형제 관계를 맺고 물러남","광해군은 명나라와 후금 사이에서 어느 쪽에도 치우치지 않으려 했어요. 그런데 1623년 인조가 왕이 된 뒤 조선은 명나라 편에 섰어요. 후금은 명나라를 치기 전에 뒤에 있는 조선을 눌러 두려고 했어요.","1627년 후금의 아민이 군사 3만 명을 이끌고 압록강을 넘어 의주와 평양을 지나 내려왔어요. 인조는 강화도로 피했어요. 정봉수와 이립 같은 의병이 후금군을 괴롭히자, 오래 싸우기 어려웠던 후금이 평화를 제안했어요.","조선은 후금과 형제 나라가 되기로 하고 후금군은 물러갔어요. 하지만 조선 안에는 후금을 싫어하는 마음이 여전했고, 후금은 더 강해졌어요. 결국 9년 뒤 더 큰 전쟁인 병자호란이 일어났어요.","","1","0","0","1","0","","","2","1","","","","https://encykorea.aks.ac.kr/Article/E0023151","초안","","","https://ko.wikipedia.org/wiki/정묘호란"],
+    ["K1636-01","한국","한국","우리나라","병자호란","1636","1637","","확실","전쟁","청나라가 쳐들어와 인조가 남한산성에서 버티다 항복함","후금은 1636년 나라 이름을 청으로 바꾸고, 조선에 형제가 아니라 임금으로 섬기라고 요구했어요. 조선에서는 싸우자는 사람과 평화롭게 풀자는 사람이 나뉘었고, 결국 요구를 거절했어요.","1636년 12월(음력) 청 태종이 큰 군대를 이끌고 빠르게 내려왔어요. 강화도로 갈 길이 막힌 인조는 남한산성에 들어가 추위와 배고픔 속에 한 달 반쯤 버텼어요. 구하러 오던 군대가 지고 강화도까지 함락되자, 1637년 1월 30일(음력) 인조는 삼전도에서 청 태종에게 절하며 항복했어요.","조선은 청나라를 임금의 나라로 섬기게 되었고, 소현 세자와 봉림 대군을 비롯해 수많은 사람이 청나라로 끌려갔어요. 뒤에 왕이 된 봉림 대군(효종)은 청나라를 치려고 준비했지만 이루지 못했어요. 나중에는 청나라의 앞선 기술을 배우자는 학자들도 나왔어요.","","2","1","2","1","2","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0023151","초안","","","https://encykorea.aks.ac.kr/Article/E0023151"],
+    ["A1644-01","아시아","중국","이웃 나라","청의 중국 지배","1644","","","확실","나라","명나라가 무너진 뒤 청나라가 베이징을 차지함","명나라는 오랜 전쟁으로 돈이 모자라 세금을 올렸고, 흉년까지 겹쳐 굶주린 농민들이 곳곳에서 들고일어났어요. 북쪽에서는 만주족이 세운 청나라가 힘을 키우고 있었어요.","1644년 4월 농민군을 이끈 이자성이 베이징을 차지했고, 명나라의 마지막 황제가 목숨을 잃었어요. 국경을 지키던 장군 오삼계는 청나라와 손잡았어요. 청나라군은 이자성을 물리치고 6월 베이징에 들어갔어요.","청나라는 1683년까지 남은 세력을 누르고 중국 전체를 다스렸어요. 만주족의 머리 모양을 하게 했지만, 한족의 제도와 학문도 받아들였어요. 1912년까지 이어진 중국의 마지막 왕조예요.","","2","2","2","1","1","","","8","3","","","","https://courses.lumenlearning.com/suny-worldhistory/chapter/the-last-chinese-dynasty/","초안","","","https://en.wikipedia.org/wiki/Transition_from_Ming_to_Qing"],
+    ["W1760-01","유럽","영국","세계","산업 혁명","1760","1840","","약","과학","영국에서 기계와 공장으로 물건을 많이 만들기 시작함","영국은 석탄과 철이 많고 강과 바다로 물건을 나르기 쉬웠어요. 농사 방법이 좋아져 적은 사람으로도 식량을 만들 수 있었고, 남은 일손이 도시로 모였어요. 정치가 안정되고 공장에 돈을 대는 사람도 많았어요.","1760년 무렵부터 실을 뽑고 천을 짜는 기계가 잇따라 나왔고, 와트가 고친 증기 기관이 기계를 돌렸어요. 사람들은 집이 아니라 공장에 모여 일하게 되었고, 증기 기관차와 증기선이 물건을 날랐어요. 언제 시작해 언제 끝났는지는 학자마다 조금씩 달라요.","물건이 싸고 많아졌고 도시가 빠르게 커졌어요. 하지만 어린이까지 오랜 시간 위험한 일을 했고, 좁고 더러운 집에서 고생하는 사람이 많았어요. 그래서 일하는 사람을 지키는 법이 생겼어요. 산업이 앞선 나라들은 원료와 시장을 찾아 다른 나라를 식민지로 삼기도 했어요.","","3","3","2","3","3","","","14","5","","","","https://www.worldhistory.org/timeline/British_Industrial_Revolution/","초안","","","https://en.wikipedia.org/wiki/Industrial_Revolution"],
+    ["W1769-01","유럽","영국","세계","와트 증기 기관","1769","","","확실","과학","와트가 연료를 덜 쓰는 증기 기관으로 특허를 받음","광산의 물을 퍼내던 뉴커먼의 증기 기관은 움직일 때마다 뜨거운 통을 식혔다가 다시 데워서 석탄을 너무 많이 썼어요. 와트는 버려지는 열을 줄일 방법을 고민했어요.","1765년 와트는 증기를 식히는 통을 따로 떼어 두는 방법을 떠올렸고, 1769년 특허를 받았어요. 사업가 볼턴과 손을 잡고 1775년부터 기계를 만들어 팔았어요.","같은 일을 하는 데 드는 석탄이 4분의 1쯤으로 줄었어요. 뒤에는 바퀴를 돌리는 기계로도 발전해 강가가 아니어도 공장을 세울 수 있었어요. 전기의 힘을 재는 단위 와트(W)는 이 사람의 이름에서 왔어요.","","2","1","1","1","1","","","6","2","","","","https://www.worldhistory.org/timeline/British_Industrial_Revolution/","초안","","","https://en.wikipedia.org/wiki/Watt_steam_engine"],
+    ["W1789-01","유럽","프랑스","세계","프랑스 혁명","1789","1799","07-14","확실","나라","시민들이 왕의 지배에 맞서 자유와 평등을 외침","프랑스에서는 성직자와 귀족이 특별한 대우를 받고, 평민이 무거운 세금을 냈어요. 나라는 빚이 많았고 흉년으로 빵값이 크게 올랐어요. 사람은 모두 자유롭고 평등하다는 생각과 미국 독립 소식도 퍼졌어요.","1789년 7월 14일 파리 시민들이 바스티유 감옥을 공격했고, 8월에는 「인간과 시민의 권리 선언」이 나왔어요. 1792년 왕이 없는 공화국이 되었고, 이듬해 루이 16세가 처형되었어요. 로베스피에르가 반대하는 사람을 마구 벌준 공포 정치도 있었어요. 1799년 나폴레옹이 권력을 잡으며 혁명은 끝났어요.","태어난 신분에 따라 특별한 대우를 받던 제도가 무너졌어요. 자유와 평등, 국민이 나라의 주인이라는 생각이 유럽과 아메리카로 퍼져 오늘날 민주주의의 바탕이 되었어요. 하지만 많은 희생과 긴 전쟁도 뒤따랐어요.","","3","3","2","3","2","","","13","5","","","","https://www.worldhistory.org/timeline/French_Revolution/","초안","","","https://en.wikipedia.org/wiki/French_Revolution"],
+    ["K1796-01","한국","한국","우리나라","수원 화성 완공","1796","","","확실","과학","정조가 거중기 같은 새 기구를 써서 쌓은 성이 완성됨","정조는 억울하게 세상을 떠난 아버지 사도 세자의 무덤을 수원의 화산으로 옮겼어요. 그리고 가까운 팔달산 아래에 새 도시를 만들어, 왕의 힘을 키우고 장사가 잘되는 곳으로 가꾸려 했어요.","1794년에 공사를 시작해 1796년에 완성했어요. 정약용이 설계에 참여했고, 무거운 돌을 작은 힘으로 들어 올리는 거중기를 썼어요. 성벽 둘레는 약 5.4km이고, 일한 사람들에게는 품삯을 주었어요.","군사 시설과 아름다움을 함께 갖춘 성으로 이름났어요. 공사 과정을 자세히 적은 『화성성역의궤』가 남아 있어, 전쟁으로 부서진 곳을 제 모습대로 고칠 수 있었어요. 1997년 유네스코 세계문화유산이 되었어요.","","0","1","2","0","2","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0064671","초안","","","https://encykorea.aks.ac.kr/Article/E0064671"],
+    ["A1840-01","아시아","중국","이웃 나라","아편 전쟁","1840","1842","","확실","전쟁","아편 무역을 막은 청나라를 영국이 공격해 이김","영국은 중국의 차를 많이 사면서 은을 잔뜩 내야 했어요. 이를 되찾으려고 인도에서 만든 아편(몸과 마음을 망치는 마약)을 중국에 팔았어요. 청나라는 중독된 사람이 늘고 은이 빠져나가자 아편을 막기로 했어요.","1839년 관리 임칙서가 광저우에서 영국 상인의 아편을 빼앗아 없앴어요. 영국은 이를 구실로 1840년 군함을 보냈고, 앞선 배와 대포로 청나라군을 눌렀어요. 1842년 난징 조약을 맺으며 전쟁이 끝났어요.","청나라는 홍콩섬을 넘기고 항구 다섯 곳을 열고 큰돈을 물어 주었어요. 홍콩은 1997년에야 중국에 돌아갔어요. 강한 줄 알았던 청나라가 지자 조선과 일본도 크게 놀랐고, 서양 나라들은 동아시아에 더 거세게 밀려왔어요.","","2","2","2","2","1","","","9","3","","","","https://chiculture.org.hk/en/china-five-thousand-years/1912","초안","","","https://en.wikipedia.org/wiki/First_Opium_War"],
+    ["A1854-01","아시아","일본","이웃 나라","일본 개항","1854","","","확실","교류","미국 페리 함대의 요구로 일본이 항구를 엶","일본은 200년 넘게 네덜란드 등 몇몇 나라하고만 오갔어요. 미국은 중국과 장사하러 가는 증기선이 석탄을 얻고, 고래잡이배의 선원들이 도움을 받을 항구가 필요했어요.","1853년 미국의 페리 제독이 시커먼 증기선을 이끌고 도쿄 앞바다에 나타나 문을 열라고 요구했어요. 이듬해 다시 오자 막부는 1854년 조약을 맺고 시모다와 하코다테 두 항구를 열었어요. 1858년에는 장사를 하는 조약도 맺었어요.","일본에서는 막부에 화가 난 사람이 늘어 다툼이 커졌고, 1868년 막부가 무너졌어요. 그 뒤 일본은 서양 기술을 서둘러 배웠어요. 그리고 비슷한 방법으로 1876년 조선에 문을 열라고 요구했어요.","","1","2","2","2","0","","","7","3","","","","https://history.state.gov/milestones/1830-1860/opening-to-japan","초안","","","https://history.state.gov/milestones/1830-1860/opening-to-japan"],
+    ["A1868-01","아시아","일본","이웃 나라","메이지 유신","1868","","","확실","나라","일본이 천황 중심의 새 정부를 세우고 서양식으로 나라를 바꿈","서양 나라들과 불평등한 조약을 맺은 뒤 막부를 향한 불만이 커졌어요. 사쓰마와 조슈 같은 지방의 무사들은 힘센 서양에 맞서려면 천황을 중심으로 나라를 새로 세워야 한다고 생각했어요.","1868년 1월 새 정부는 천황이 다스린다고 선언했고, 막부 편 군대와 싸워 이겼어요. 지방 영주의 땅을 없애 나라에서 직접 다스리고, 무사 신분도 없앴어요. 학교를 세우고, 군대에 갈 의무를 만들고, 공장과 철도를 지었어요.","일본은 아시아에서 가장 먼저 공업이 발달한 나라가 되었어요. 하지만 강해진 힘으로 이웃을 침략했어요. 조선에 강화도 조약을 강요하고 청일 전쟁과 러일 전쟁을 벌인 뒤 우리나라를 식민지로 삼았어요.","","2","3","2","3","1","","","11","4","","","","https://history.state.gov/milestones/1830-1860/opening-to-japan","초안","","","https://en.wikipedia.org/wiki/Meiji_Restoration"],
+    ["K1876-01","한국","한국","우리나라","강화도 조약","1876","","","확실","교류","일본의 요구로 항구를 열며 맺은 불평등한 조약","메이지 유신 뒤 일본은 조선에 새로운 외교를 요구했지만, 조선은 문서에 쓴 말이 예의에 어긋난다며 받지 않았어요. 일본은 힘으로 문을 열게 하려 했어요. 조선에서도 흥선 대원군이 물러난 뒤 문을 열자는 의견이 나오고 있었어요.","1875년 일본 군함 운요호가 강화도 앞바다에 함부로 들어와 조선군과 싸움이 났어요. 일본은 이를 구실로 군대를 이끌고 왔고, 1876년 2월 강화도에서 신헌과 구로다 기요타카가 조약을 맺었어요.","부산에 이어 원산과 인천 항구를 열게 되었어요. 우리나라가 외국과 맺은 첫 근대 조약이에요. 하지만 일본이 우리 바다를 마음대로 재고, 일본 사람이 죄를 지어도 우리 법으로 벌줄 수 없는 불평등한 조약이어서 일본 침략의 시작점이 되었어요.","","1","2","2","3","1","","","9","3","","","","https://encykorea.aks.ac.kr/Article/E0001508","초안","","","https://encykorea.aks.ac.kr/Article/E0001508"],
+    ["K1910-01","한국","한국","우리나라","국권 피탈","1910","","08-29","확실","나라","일본에 나라의 주권을 빼앗겨 식민지가 됨","청일 전쟁과 러일 전쟁에서 이긴 일본은 한반도를 차지하려 했어요. 1905년 을사늑약으로 외교권을 빼앗고, 1907년에는 고종을 물러나게 하고 군대도 흩어지게 했어요. 의병이 곳곳에서 맞섰지만 일본군의 힘을 막기 어려웠어요.","1910년 8월 22일 총리대신 이완용과 일본의 데라우치가 나라를 넘긴다는 조약에 도장을 찍었고, 8월 29일에 세상에 알려졌어요. 순종 황제가 서명하지 않았고 군대로 위협하며 맺은 것이라, 우리나라는 이 조약이 처음부터 무효라고 봐요.","35년 동안 일본의 식민지가 되었어요. 일본은 조선 총독부를 두고 땅과 곡식, 자원을 빼앗고, 나중에는 우리말과 우리 이름까지 쓰지 못하게 했어요. 하지만 나라 안과 밖에서 독립운동이 계속되었어요. 이날을 나라의 치욕이라는 뜻으로 경술국치라고 불러요.","","1","3","2","3","1","","","10","4","","","","https://encykorea.aks.ac.kr/Article/E0051904","초안","","","https://en.wikipedia.org/wiki/Japan%E2%80%93Korea_Treaty_of_1910"],
+    ["W1914-01","유럽","여러 나라","세계","제1차 세계 대전","1914","1918","07-28","확실","전쟁","유럽에서 시작해 여러 대륙의 나라들이 함께 싸운 전쟁","유럽의 강한 나라들은 식민지와 무기를 두고 다투며 두 편으로 나뉘어 있었어요. 1914년 6월 사라예보에서 오스트리아·헝가리 제국의 황태자가 세르비아계 청년에게 목숨을 잃자, 쌓여 있던 다툼이 한꺼번에 터졌어요.","7월 28일 오스트리아·헝가리가 세르비아에 전쟁을 선포하자, 서로 돕기로 약속한 나라들이 줄줄이 끼어들었어요. 병사들은 땅을 길게 판 참호에서 몇 년을 버텼고, 탱크와 비행기, 독가스가 쓰였어요. 1917년 미국이 연합국 편에 섰고, 1918년 11월 11일 독일이 싸움을 멈추기로 하며 끝났어요.","1500만 명이 넘는 사람이 목숨을 잃었어요. 독일, 오스트리아·헝가리, 오스만, 러시아 제국이 무너지고 새 나라들이 생겼어요. 독일에 큰 책임을 물은 베르사유 조약은 뒷날 제2차 세계 대전의 씨앗이 되었다고 보는 사람이 많아요.","","3","3","2","3","1","","","12","4","","","","https://www.iwm.org.uk/history/timeline-of-20th-and-21st-century-wars","초안","","","https://en.wikipedia.org/wiki/World_War_I"],
+    ["W1918-01","아메리카","미국","세계","민족 자결주의","1918","","01-08","확실","나라","미국 윌슨 대통령이 민족의 앞날은 스스로 정해야 한다고 말함","제1차 세계 대전이 길어지자 미국 윌슨 대통령은 전쟁 뒤 어떤 세계를 만들지 밝히고 싶었어요. 러시아에 새로 들어선 정부가 나라들의 비밀 조약을 세상에 알린 것도 영향을 주었어요.","1918년 1월 8일 윌슨은 의회에서 14개조 평화 원칙을 발표했어요. 비밀 조약을 없애고, 무기를 줄이고, 여러 민족이 스스로 앞날을 정하게 하고, 평화를 지킬 나라들의 모임을 만들자는 내용이에요.","유럽에서는 폴란드 같은 나라가 독립했지만, 이긴 나라들의 식민지에는 이 원칙이 지켜지지 않았어요. 그래도 한국, 중국, 이집트에서 독립을 바라는 사람들에게 용기를 주어 1919년 3·1 운동이 일어나는 계기 가운데 하나가 되었어요.","","3","1","1","2","1","","","8","3","","","","https://www.archives.gov/milestone-documents/president-woodrow-wilsons-14-points","초안","","","https://en.wikipedia.org/wiki/Fourteen_Points"],
+    ["K1919-01","한국","한국","우리나라","3·1 운동","1919","","03-01","확실","나라","온 나라 사람들이 태극기를 들고 대한 독립 만세를 외침","일본은 헌병을 앞세워 총칼로 다스리고 땅과 자유를 빼앗았어요. 그런데 민족의 앞날은 스스로 정한다는 민족 자결주의가 알려지고, 일본 도쿄에서 유학생들이 2·8 독립 선언을 했어요. 고종이 갑자기 세상을 떠나자 슬픔과 분노가 더 커졌어요.","1919년 3월 1일 민족 대표 33인의 이름으로 독립 선언서가 발표되었고, 서울 탑골 공원에 모인 학생과 시민이 대한 독립 만세를 외치며 거리로 나왔어요. 만세 소리는 전국과 해외로 퍼졌고, 참가한 사람이 200만 명이 넘는다고 보기도 해요. 천안에서는 유관순이 앞장섰어요. 일본이 총칼로 막아 많은 사람이 목숨을 잃었어요.","독립을 이루지는 못했지만 온 세계에 우리의 뜻을 알렸어요. 한 달 뒤 대한민국 임시정부가 세워졌고, 일본은 다스리는 방법을 겉으로나마 바꾸었어요. 우리 헌법은 대한민국이 3·1 운동으로 세워진 임시정부를 잇는다고 밝히고 있어요.","","1","2","2","2","2","","","9","3","","","","https://encykorea.aks.ac.kr/Article/E0026772","초안","","","https://encykorea.aks.ac.kr/Article/E0026772"],
+    ["K1919-02","한국","한국","우리나라","임시정부 수립","1919","","04-11","확실","나라","독립운동가들이 중국 상하이에 대한민국 임시정부를 세움","3·1 운동으로 독립의 뜻을 하나로 모은 사람들은 운동을 이끌 정부가 필요하다고 생각했어요. 나라 안과 밖 여러 곳에서 임시정부를 만들자는 움직임이 일어났어요.","1919년 4월 중국 상하이에 모인 독립운동가들은 의회인 임시의정원을 만들고, 4월 11일 대한민국 임시정부를 세웠어요. 왕이 아닌 국민이 주인인 민주 공화국이라고 정했어요. 9월에는 여러 곳의 임시정부를 하나로 합쳤어요.","몰래 국내와 연락하며 독립운동 돈을 모으고 외교 활동을 했어요. 김구가 만든 한인애국단의 이봉창과 윤봉길이 의거를 일으켰고, 1940년에는 한국광복군을 만들었어요. 광복까지 27년 동안 독립운동의 중심이 되었어요.","","1","2","2","1","2","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0015017","초안","","","https://encykorea.aks.ac.kr/Article/E0015017"],
+    ["W1939-01","유럽","여러 나라","세계","제2차 세계 대전","1939","1945","09-01","확실","전쟁","독일이 폴란드를 침략하며 시작된, 역사에서 가장 큰 전쟁","독일은 제1차 세계 대전에서 진 뒤 큰 배상금과 대공황으로 어려웠고, 히틀러가 이런 불만을 이용해 권력을 잡았어요. 이탈리아와 일본도 군대의 힘으로 남의 땅을 빼앗으려 했어요.","1939년 9월 1일 독일이 폴란드를 침략하자 영국과 프랑스가 맞섰어요. 1941년 독일은 소련을, 일본은 미국 진주만을 공격해 전쟁이 온 세계로 번졌어요. 미드웨이, 스탈린그라드, 노르망디에서 연합국이 흐름을 바꾸었고, 1945년 5월 독일이, 8월 일본이 항복했어요.","6천만 명이 넘는 사람이 목숨을 잃었고, 그 가운데 군인이 아닌 사람이 더 많았어요. 나치는 유대인 약 600만 명을 죽이는 끔찍한 범죄(홀로코스트)를 저질렀어요. 전쟁 뒤 유엔이 만들어졌고 우리나라는 광복을 맞았어요. 하지만 미국과 소련이 맞서는 냉전이 시작되었어요.","","3","3","2","3","3","","","14","5","","","","https://www.iwm.org.uk/history/timeline-of-20th-and-21st-century-wars","초안","","","https://en.wikipedia.org/wiki/World_War_II"],
+    ["K1945-01","한국","한국","우리나라","8·15 광복","1945","","08-15","확실","나라","일본이 전쟁에서 지면서 우리나라가 주권을 되찾음","나라 안과 밖에서 독립운동이 끊이지 않았고, 연합국도 1943년 카이로 선언에서 한국을 독립시키겠다고 밝혔어요. 일본은 태평양 전쟁에서 계속 밀렸고, 원자 폭탄과 소련의 참전으로 더 버틸 수 없었어요.","1945년 8월 15일 일본 천황이 라디오로 항복을 알렸어요. 사람들은 태극기를 들고 거리로 나와 만세를 불렀어요. 감옥에 갇혔던 독립운동가들도 풀려났어요.","35년의 식민 지배가 끝나고 우리말과 우리 이름을 되찾았어요. 하지만 북위 38도선 남쪽에는 미군이, 북쪽에는 소련군이 들어왔고, 이것이 남북 분단으로 이어졌어요. 8월 15일은 광복절이에요.","","1","3","2","3","3","","","12","4","","","","https://encykorea.aks.ac.kr/Article/E0059769","초안","","","https://encykorea.aks.ac.kr/Article/E0059769"],
+    ["K1948-01","한국","한국","우리나라","정부 수립","1948","","08-15","확실","나라","첫 선거로 국회를 만들고 대한민국 정부를 세움","광복 뒤 남쪽에는 미군, 북쪽에는 소련군이 있었어요. 하나의 정부를 세우려고 미국과 소련이 만났지만 뜻이 맞지 않아 문제가 유엔으로 넘어갔어요. 유엔은 남북이 함께 선거를 하라고 했지만 북쪽에서는 할 수 없었어요.","1948년 5월 10일 남쪽에서 우리 역사의 첫 민주 선거가 치러졌어요. 뽑힌 국회의원들은 7월 17일 헌법을 알렸고 이승만을 대통령으로 뽑았어요. 8월 15일 대한민국 정부가 세워진 것을 온 세상에 알렸어요. 김구처럼 나라가 둘로 나뉠 것을 걱정해 반대한 사람도 있었어요.","국민이 대표를 뽑는 민주 공화국이 시작되었어요. 하지만 9월에 북쪽에도 다른 정부가 들어서 분단이 굳어졌고, 2년 뒤 6·25 전쟁이 일어났어요. 7월 17일 제헌절은 헌법을 알린 날을 기념해요.","","1","2","2","1","3","","","9","3","","","","https://encykorea.aks.ac.kr/Contents/Item/E0015002","초안","","","https://ko.wikipedia.org/wiki/대한민국_정부_수립"],
+    ["K1950-01","한국","한국","우리나라","6·25 전쟁","1950","1953","06-25","확실","전쟁","북한군이 남한에 쳐들어와 3년 동안 이어진 전쟁","남과 북에 서로 다른 정부가 들어서고, 38도선 근처에서 자주 싸움이 났어요. 북한의 김일성은 군대를 키우고 소련의 도움을 받아 무력으로 통일하려고 전쟁을 준비했어요.","1950년 6월 25일 새벽 북한군이 쳐들어와 사흘 만에 서울을 차지하고 낙동강까지 내려왔어요. 유엔군이 도우러 왔고, 9월 15일 인천 상륙 작전으로 서울을 되찾아 압록강 가까이까지 올라갔어요. 하지만 중국군이 끼어들어 1951년 1월 다시 서울을 내주었어요. 그 뒤 38도선 둘레에서 싸움이 이어지다 1953년 7월 27일 멈추었어요.","수백만 명이 죽거나 다치고, 집과 공장, 학교가 부서졌어요. 가족과 헤어진 이산가족과 부모를 잃은 어린이도 많았어요. 전쟁은 완전히 끝난 것이 아니라 멈춘 상태라서, 지금도 남과 북은 휴전선을 두고 나뉘어 있어요.","","3","3","2","2","3","","","13","5","","","","https://encykorea.aks.ac.kr/Article/E0042143","초안","","","https://encykorea.aks.ac.kr/Article/E0042143"],
+    ["K1950-02","한국","한국","우리나라","인천 상륙 작전","1950","","09-15","확실","전쟁","국군과 유엔군이 인천으로 들어가 전쟁의 흐름을 바꿈","국군과 유엔군은 부산 둘레의 낙동강 방어선까지 밀려 있었어요. 유엔군 사령관 맥아더는 북한군 뒤쪽에 들어가 먹을 것과 무기를 나르는 길을 끊으면 흐름을 바꿀 수 있다고 보았어요.","인천은 밀물과 썰물의 차이가 커서 배가 들어오기 어려운 곳이었어요. 그래서 물이 들어오는 때를 잘 맞추어야 했어요. 몰래 들어간 대원들이 팔미도 등대를 켜서 길을 밝혔고, 9월 15일 배 260척쯤과 약 7만 5천 명이 나선 상륙 작전이 시작되었어요.","북한군의 길이 끊겨 전쟁의 흐름이 바뀌었고, 9월 28일 서울을 되찾았어요. 국군과 유엔군은 38도선을 넘어 북쪽으로 나아갔어요. 하지만 그 뒤 중국군이 끼어들면서 전쟁은 더 길어졌어요.","","1","0","0","1","1","","","3","1","","","","https://encykorea.aks.ac.kr/Article/E0042143","초안","","","https://en.wikipedia.org/wiki/Battle_of_Inchon"],
+    ["K1953-01","한국","한국","우리나라","정전 협정","1953","","07-27","확실","전쟁","싸움을 멈추기로 약속하고 휴전선이 생김","1951년 봄부터 38도선 둘레에서 서로 밀고 밀렸지만 어느 쪽도 이기기 어려웠어요. 죽고 다치는 사람만 늘자 싸움을 멈추자는 이야기가 나왔어요.","1951년 7월 개성에서 회담이 시작되어 판문점으로 옮겨 2년 동안 이어졌어요. 포로를 어떻게 돌려보낼지가 가장 큰 다툼거리였어요. 1953년 7월 27일 유엔군과 북한군, 중국군 쪽 대표가 협정에 서명했어요. 통일을 바라던 이승만 정부는 휴전에 반대해 서명하지 않았어요.","싸우던 자리를 따라 휴전선이 그어지고, 양쪽으로 2km씩 군대를 두지 않는 비무장 지대가 생겼어요. 평화 조약이 아니어서 전쟁은 아직 완전히 끝나지 않았어요. 사람이 드나들지 않은 비무장 지대는 여러 동식물의 보금자리가 되었어요.","","1","2","2","0","3","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0042143","초안","","","https://en.wikipedia.org/wiki/Korean_Armistice_Agreement"],
+    ["W1969-01","아메리카","미국","세계","달 착륙","1969","","07-20","확실","과학","아폴로 11호를 탄 우주인이 처음으로 달에 발을 디딤","미국과 소련은 누가 더 앞선 과학 기술을 가졌는지 우주에서 겨루었어요. 소련이 첫 인공위성과 첫 우주인을 먼저 보내자, 1961년 케네디 대통령은 1960년대가 끝나기 전에 사람을 달에 보내겠다고 약속했어요.","1969년 7월 16일 아폴로 11호가 떠났어요. 7월 20일 암스트롱과 올드린이 탄 착륙선 이글호가 고요의 바다라는 곳에 내렸고, 콜린스는 달 둘레를 도는 우주선에서 기다렸어요. 두 사람은 두 시간 반쯤 달 위를 걸으며 돌과 흙 21.5kg을 모았어요.","약 6억 명이 텔레비전으로 지켜보았어요. 가져온 돌로 달이 어떻게 생겼는지 더 잘 알게 되었고, 1972년까지 모두 12명이 달을 걸었어요. 이때 발전한 컴퓨터와 여러 기술은 우리 생활에도 쓰이고 있어요.","","3","1","2","0","1","","","7","3","","","","https://www.nasa.gov/image-article/explorers-on-the-moon-apollo-11-landing/","초안","","","https://en.wikipedia.org/wiki/Apollo_11"],
+    ["K1987-01","한국","한국","우리나라","6월 민주 항쟁","1987","","06-10","확실","나라","시민들이 대통령을 직접 뽑을 권리를 되찾음","전두환 정부는 군대의 힘으로 권력을 잡았고, 국민은 대통령을 직접 뽑을 수 없었어요. 1987년 1월 대학생 박종철이 경찰의 고문으로 목숨을 잃었는데 정부가 이를 숨기려 했어요. 게다가 4월에는 헌법을 고치지 않겠다고 해 분노가 커졌어요.","6월 9일 대학생 이한열이 최루탄에 맞아 쓰러졌고, 6월 10일 전국에서 큰 시위가 일어났어요. 학생뿐 아니라 회사원과 상인까지 스무 날 가까이 거리로 나와 대통령을 직접 뽑게 해 달라고 외쳤어요. 6월 29일 여당의 노태우 대표가 국민의 요구를 받아들이겠다고 발표했어요.","헌법을 고쳐 국민이 대통령을 직접 뽑고, 대통령은 5년 동안 한 번만 하게 되었어요. 이 헌법이 지금까지 쓰여요. 노동자와 시민의 목소리가 커지면서 우리나라 민주주의가 한 걸음 나아갔어요.","","1","2","2","1","2","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0068343","초안","","","https://encykorea.aks.ac.kr/Article/E0068343"],
+    ["W1989-01","유럽","독일","세계","베를린 장벽 붕괴","1989","","11-09","확실","나라","동독과 서독을 가르던 장벽이 무너짐","1961년 동독은 사람들이 서독으로 빠져나가지 못하게 베를린에 장벽을 세웠어요. 1980년대 끝 소련이 개혁을 시작하자 동유럽에도 변화가 일었어요. 이웃 나라를 거쳐 떠나는 사람이 늘고 동독 안에서도 큰 시위가 이어졌어요.","1989년 11월 9일 동독 정부의 샤보프스키가 기자들 앞에서 여행을 자유롭게 하는 새 규칙을 알렸어요. 언제부터냐는 물음에 지금 바로라고 잘못 말했고, 소식을 들은 사람들이 장벽으로 몰려들었어요. 경비병들은 그날 밤 문을 열었고, 사람들은 얼싸안고 기뻐하며 벽을 깨뜨렸어요.","28년 동안 갈라져 있던 도시가 이어졌고, 1990년 10월 3일 독일은 통일되었어요. 동유럽의 여러 나라에서도 공산당 정부가 물러났어요. 냉전이 끝나 간다는 상징이 되었어요.","","3","2","2","1","1","","","9","3","","","","https://history.state.gov/milestones/1989-1992/fall-of-communism","초안","","","https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall"],
+    ["EB0776-01","유럽","그리스","세계","첫 고대 올림픽","-776","","","확실","문화","그리스 올림피아에서 열린 올림픽이 처음으로 기록에 남음","고대 그리스는 여러 도시 국가로 나뉘어 있었지만 같은 말을 쓰고 같은 신을 믿었어요. 올림피아에서는 으뜸 신 제우스를 기리는 큰 제사가 열렸고, 그때 운동 경기도 함께 했어요.","기원전 776년의 달리기 우승자가 기록에 남아 이해를 첫 올림픽으로 봐요. 실제로는 더 전부터 열렸다고 보는 사람도 있어요. 4년마다 열렸고 레슬링, 권투, 전차 경주가 더해졌어요. 경기 동안에는 오가는 사람을 해치지 않기로 약속했어요. 자유로운 남자만 나갈 수 있었어요.","흩어져 살던 그리스 사람들이 서로 한 겨레라고 느끼게 해 주었어요. 393년 무렵까지 천 년 넘게 이어지다 사라졌고, 1896년 아테네에서 근대 올림픽으로 다시 태어났어요.","","1","1","3","1","3","","","9","3","","","","https://www.history.com/topics/ancient-history/olympic-games","초안","","","https://en.wikipedia.org/wiki/Ancient_Olympic_Games"],
+    ["EB0508-01","유럽","그리스","세계","아테네 민주 정치","-508","","","확실","나라","클레이스테네스가 시민이 나랏일에 참여하는 길을 넓힘","아테네에서는 귀족과 독재자가 나랏일을 마음대로 했어요. 기원전 510년 독재자 히피아스가 쫓겨난 뒤 귀족들이 권력을 두고 다투자, 클레이스테네스는 평범한 시민들과 손을 잡았어요.","기원전 508년 클레이스테네스는 핏줄이 아니라 사는 곳에 따라 시민을 열 부족으로 새로 나누었어요. 부족마다 50명씩 제비로 뽑아 500명이 모이는 회의를 만들고, 시민들이 함께 나랏일을 정하게 했어요. 독재자가 될 위험이 있는 사람을 내보내는 도편 추방제도 이때 만들었다고 전해져요.","시민이 직접 토론하고 결정하는 민주 정치가 자라났어요. 영어로 민주주의를 뜻하는 말도 그리스 말에서 왔어요. 하지만 여자와 노예, 다른 곳에서 온 사람은 참여할 수 없어서 지금의 민주주의와는 달랐어요.","","1","2","2","1","3","","","9","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안","","","https://en.wikipedia.org/wiki/Cleisthenes"],
+    ["EB0490-01","유럽","그리스","세계","페르시아 전쟁","-490","-479","","확실","전쟁","그리스 도시 국가들이 힘을 합쳐 페르시아를 막아 냄","페르시아는 서아시아를 거의 다 차지한 큰 제국이었어요. 페르시아 땅에 살던 그리스 사람들이 반란을 일으키자 아테네가 도왔고, 화가 난 다리우스왕은 그리스를 벌하려고 군대를 보냈어요.","기원전 490년 아테네군은 마라톤 들판에서 페르시아군을 이겼어요. 기원전 480년 더 큰 군대가 쳐들어오자 스파르타의 레오니다스왕과 군사들이 테르모필레의 좁은 길에서 끝까지 싸웠어요. 이어 그리스 배들이 좁은 살라미스 바다에서 이겼고, 이듬해 플라타이아이에서 전쟁의 흐름이 정해졌어요.","작은 도시 국가들이 힘을 합쳐 큰 제국을 막아 냈어요. 아테네는 바다의 강자가 되어 민주 정치와 연극, 건축을 꽃피웠어요. 마라톤 경기의 이름도 이 전쟁의 이야기에서 왔어요.","","2","1","1","2","1","","","7","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안","","","https://en.wikipedia.org/wiki/Greco-Persian_Wars"],
+    ["EB0334-01","유럽","그리스","세계","알렉산드로스 원정","-334","-323","","확실","전쟁","마케도니아의 왕이 페르시아를 무너뜨리고 인도까지 나아감","그리스 북쪽 마케도니아의 필리포스 2세는 그리스를 하나로 묶고 페르시아를 치려 했어요. 그가 죽자 스무 살에 왕이 된 아들 알렉산드로스가 그 뜻을 이어받았어요.","기원전 334년 바다를 건너 이소스와 가우가멜라에서 페르시아의 다리우스 3세를 크게 이겼어요. 이집트와 페르시아를 차지하고 인도 서북쪽까지 나아갔지만, 지친 군사들이 더 가지 않겠다고 해 돌아왔어요. 기원전 323년 바빌론에서 서른두 살에 병으로 세상을 떠났어요.","제국은 장군들이 나누어 가졌어요. 하지만 그리스 문화와 동쪽의 문화가 섞인 헬레니즘 문화가 생겼어요. 인도의 간다라에서는 그리스 조각의 영향을 받은 불상이 만들어졌고, 이 흐름은 뒤에 중국과 우리나라에도 닿았어요.","","3","2","2","2","1","","","10","4","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안","","","https://en.wikipedia.org/wiki/Alexander_the_Great"],
+    ["E1896-01","유럽","그리스","세계","첫 근대 올림픽","1896","","","확실","문화","아테네에서 여러 나라가 모인 올림픽이 다시 시작됨","프랑스의 쿠베르탱은 운동으로 젊은이의 몸과 마음을 키우고 여러 나라가 사이좋게 지내기를 바랐어요. 그래서 1500년쯤 전에 사라진 올림픽을 되살리자고 했고, 1894년 국제 올림픽 위원회가 만들어졌어요.","1896년 4월 6일부터 15일까지 그리스 아테네에서 열렸어요. 14개 나라의 선수 241명이 43개 경기에서 겨루었는데 모두 남자였어요. 마라톤에서는 그리스의 루이스가 우승해 온 나라가 기뻐했어요.","그때까지 열린 국제 운동 경기 가운데 가장 컸고, 4년마다 여러 도시에서 이어지게 되었어요. 1900년부터는 여자 선수도 나왔어요. 우리나라는 1948년 런던 올림픽에 처음으로 대한민국 이름으로 나갔고, 1988년에는 서울에서 올림픽을 열었어요.","","2","1","2","1","3","","","9","3","","","","https://www.history.com/topics/ancient-history/olympic-games","초안","","","https://en.wikipedia.org/wiki/1896_Summer_Olympics"],
+    ["EB0753-01","유럽","이탈리아","세계","로마 건국","-753","","","전해짐","나라","로물루스가 로마를 세웠다고 전해짐","이탈리아 가운데를 흐르는 테베레강가의 언덕은 물을 얻고 적을 막기 좋았어요. 사람들은 청동기 시대부터 이 언덕들에 마을을 이루고 살았어요.","전설에서는 전쟁의 신 마르스의 쌍둥이 아들 로물루스와 레무스가 늑대의 젖을 먹고 자랐고, 기원전 753년 로물루스가 도시를 세웠다고 해요. 실제로는 언덕 위의 여러 마을이 기원전 700년대에 하나로 합쳐지며 도시가 된 것으로 보여요.","작은 도시였던 로마는 왕이 다스리다가 기원전 509년 무렵 시민의 대표가 이끄는 공화정이 되었어요. 그 뒤 지중해 전체를 다스리는 큰 나라로 자랐어요. 늑대와 쌍둥이는 지금도 로마시의 상징이에요.","","1","2","3","1","2","","","9","3","","","","https://www.worldhistory.org/timeline/italy","초안","","","https://en.wikipedia.org/wiki/Founding_of_Rome"],
+    ["E0079-01","유럽","이탈리아","세계","폼페이 화산 폭발","79","","","확실","생활","베수비오 화산이 터져 도시 폼페이가 화산재에 묻힘","베수비오산은 땅속 깊은 곳의 뜨거운 마그마가 모인 화산이에요. 사람들은 오랫동안 조용하던 이 산이 화산인 줄 몰랐고, 기름진 산기슭에 도시를 이루고 살았어요. 17년 전 큰 지진이 있었지만 그 뜻을 알지 못했어요.","79년 화산이 터져 돌과 재가 하늘 높이 솟았어요. 이틀 동안 재가 쌓이고 뜨거운 가스와 재가 산비탈을 덮쳐 폼페이와 헤르쿨라네움이 묻혔어요. 소 플리니우스가 본 것을 편지로 남겼어요. 날짜는 8월로 알려졌지만 가을이었다는 증거도 나왔어요.","수천 명으로 보이는 사람이 목숨을 잃고 도시가 통째로 사라졌어요. 1700년대부터 발굴이 시작되어 집과 가게, 벽화와 빵까지 그대로 나왔고, 로마 사람들이 어떻게 살았는지 알려 주고 있어요. 지금은 세계문화유산이에요.","","0","1","0","0","2","","","3","1","","","","https://archive.blogs.harvard.edu/wheredisasterstrikes/volcano/vesuvius-79-c-e","초안","","","https://en.wikipedia.org/wiki/Eruption_of_Mount_Vesuvius_in_79_AD"],
+    ["E0313-01","유럽","이탈리아","세계","밀라노 칙령","313","","","확실","문화","로마 황제가 크리스트교를 믿어도 된다고 허락함","크리스트교를 믿는 사람들은 로마 황제를 신으로 받들지 않아 오랫동안 벌을 받았어요. 그래도 믿는 사람이 계속 늘었어요. 콘스탄티누스 황제는 전쟁에서 이긴 것이 크리스트교 신의 도움이라고 여겼다고 전해져요.","313년 서쪽의 황제 콘스탄티누스와 동쪽의 황제 리키니우스가 밀라노에서 만났어요. 두 사람은 누구나 자기가 고른 종교를 믿을 수 있게 하고, 빼앗았던 교회의 땅과 건물을 돌려주기로 했어요.","숨어서 믿던 사람들이 자유롭게 모이고 교회를 지었어요. 380년에는 크리스트교가 로마의 나라 종교가 되었어요. 크리스트교는 그 뒤 유럽의 문화와 생활에 큰 영향을 주었어요.","","3","2","3","2","2","","","12","4","","","","https://www.nationalgeographic.com/culture/article/constantine","초안","","","https://en.wikipedia.org/wiki/Edict_of_Milan"],
+    ["E1861-01","유럽","이탈리아","세계","이탈리아 통일","1861","","","확실","나라","여러 나라로 나뉘어 있던 이탈리아가 하나가 됨","이탈리아는 오랫동안 여러 나라로 갈라져 있었고, 북쪽은 오스트리아가 힘을 미쳤어요. 프랑스 혁명과 나폴레옹의 영향으로 같은 말을 쓰는 사람들이 한 나라를 이루자는 생각이 커졌어요.","사르데냐 왕국의 총리 카보우르가 프랑스의 도움을 얻어 북쪽을 합쳤어요. 1860년 가리발디가 붉은 셔츠를 입은 의용군과 함께 남쪽을 차지해 왕에게 넘겨주었어요. 1861년 이탈리아 왕국이 세워졌고, 1870년 로마까지 차지해 이듬해 수도로 삼았어요.","로마 제국이 무너진 뒤 처음으로 이탈리아가 거의 하나가 되었어요. 하지만 공업이 발달한 북쪽과 농사를 짓는 남쪽의 차이는 오래 남았어요. 10년 뒤 독일도 통일되어 유럽의 힘의 균형이 바뀌었어요.","","1","2","2","1","2","","","8","3","","","","https://www.worldhistory.org/timeline/italy","초안","","","https://en.wikipedia.org/wiki/Unification_of_Italy"],
+    ["E1215-01","유럽","영국","세계","대헌장","1215","","06-15","확실","나라","왕도 법을 지켜야 한다고 약속한 문서를 만듦","영국의 존왕은 프랑스와의 전쟁에서 져서 땅을 잃고도 무거운 세금을 걷었어요. 재판도 마음대로 했어요. 화가 난 귀족들이 왕에게 맞서 런던을 차지했어요.","1215년 6월 15일 템스강가의 러니미드 들판에서 존왕은 귀족들의 요구를 담은 문서에 도장을 찍었어요. 특별한 세금은 함부로 걷지 않고, 법에 따른 재판 없이 자유로운 사람을 가두지 않는다는 약속이 들어 있어요.","왕이 곧 약속을 어겨 다시 싸움이 났지만, 대헌장은 뒤에 여러 번 다시 발표되었어요. 처음에는 귀족의 권리를 지키는 문서였지만, 왕도 법을 지켜야 한다는 생각이 자라 영국 의회와 미국 헌법에도 영향을 주었어요.","","1","2","3","1","2","","","9","3","","","","https://www.smithsonianmag.com/history/mad-king-magna-carta-180955745/","초안","","","https://en.wikipedia.org/wiki/Magna_Carta"],
+    ["E1796-01","유럽","영국","세계","제너의 종두법","1796","","05-14","확실","과학","제너가 무서운 병 천연두를 막는 예방 접종을 시작함","천연두는 온몸에 물집이 생기고 많은 사람이 목숨을 잃는 무서운 전염병이었어요. 영국의 의사 제너는 소젖을 짜다 가벼운 병인 우두에 걸린 사람은 천연두에 걸리지 않는다는 이야기에 관심을 가졌어요.","1796년 5월 14일 제너는 소젖 짜는 사람의 우두 물집에서 얻은 고름을 여덟 살 제임스 핍스의 팔에 조금 넣었어요. 나중에 천연두를 접종해도 아이는 병에 걸리지 않았어요. 지금은 이렇게 사람에게 함부로 실험할 수 없게 엄격한 규칙을 지켜요.","우두를 이용한 예방 접종이 세계로 퍼졌어요. 조선에서는 지석영이 1879년부터 종두법을 널리 알렸어요. 1980년 세계 보건 기구는 천연두가 지구에서 사라졌다고 발표했어요. 백신이라는 말도 암소를 뜻하는 라틴어에서 왔어요.","","3","2","2","1","3","","","11","4","","","","https://www.ebsco.com/research-starters/history/jenner-develops-smallpox-vaccination","초안","","","https://en.wikipedia.org/wiki/Edward_Jenner"],
+    ["E1859-01","유럽","영국","세계","다윈의 종의 기원","1859","","11-24","확실","과학","다윈이 생물은 오랜 세월에 걸쳐 변해 왔다고 설명한 책을 냄","젊은 다윈은 1831년부터 5년 동안 비글호를 타고 세계를 돌며 동물과 식물, 화석을 살폈어요. 갈라파고스 제도에서는 섬마다 새들이 조금씩 다른 것을 보고 생물이 변하는 것은 아닐까 생각했어요.","다윈은 20년 넘게 증거를 모았어요. 월리스라는 학자가 비슷한 생각을 편지로 보내오자 서둘러 1859년 11월 24일 책을 냈어요. 환경에 알맞은 것이 살아남아 자손을 남기고, 이런 일이 오래 쌓여 새로운 종이 생긴다는 내용이에요. 이를 자연 선택이라고 해요.","첫 책은 나오자마자 다 팔렸고, 종교와 과학 사이에 큰 논쟁이 일어났어요. 지금은 생물학의 바탕이 되는 이론이에요. 하지만 강한 나라가 약한 나라를 지배해도 된다는 잘못된 주장에 이용되기도 했어요.","","3","2","2","1","2","","","10","4","","","","https://history.com/this-day-in-history/origin-of-species-is-published","초안","","","https://en.wikipedia.org/wiki/On_the_Origin_of_Species"],
+    ["E0800-01","유럽","프랑스","세계","카롤루스 대관식","800","","12-25","확실","나라","프랑크 왕국의 왕이 로마 교황에게서 황제의 관을 받음","프랑크 왕국의 카롤루스는 전쟁을 거듭해 서유럽의 많은 땅을 하나로 모았어요. 로마 교황 레오 3세는 799년 로마에서 공격을 받아 자신을 지켜 줄 힘 있는 왕이 필요했어요.","800년 12월 25일 로마의 성 베드로 대성당에서 교황이 카롤루스의 머리에 황제의 관을 씌웠어요. 476년 서로마가 무너진 뒤 서유럽에 다시 황제가 나온 거예요. 카롤루스가 이 일을 미리 알았는지는 의견이 갈려요.","로마 문화와 크리스트교, 게르만족의 전통이 합쳐진 서유럽의 모습이 갖춰졌어요. 그가 죽은 뒤 나라는 843년 셋으로 나뉘어 지금의 프랑스, 독일, 이탈리아의 바탕이 되었어요. 프랑스에서는 샤를마뉴라고 불러요.","","2","1","2","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안","","","https://en.wikipedia.org/wiki/Charlemagne"],
+    ["E1337-01","유럽","프랑스","세계","백년 전쟁","1337","1453","","확실","전쟁","프랑스와 영국이 100년 넘게 싸움. 잔 다르크가 활약함","영국 왕은 프랑스 안에도 땅을 가지고 있어 두 나라가 자주 다투었어요. 1328년 프랑스 왕이 아들 없이 죽자 영국의 에드워드 3세는 자기도 프랑스 왕이 될 권리가 있다고 주장했어요.","1337년에 시작해 싸우고 쉬기를 되풀이하며 1453년까지 이어졌어요. 처음에는 긴 활을 쓴 영국이 자주 이겼어요. 1429년 농민의 딸 잔 다르크가 프랑스군을 이끌어 오를레앙을 구하면서 흐름이 바뀌었어요. 잔 다르크는 붙잡혀 1431년 목숨을 잃었지만, 결국 프랑스가 이겼어요.","영국은 칼레만 빼고 프랑스 땅을 거의 모두 잃었어요. 두 나라 사람들은 자기 나라라는 마음이 커졌고, 기사 대신 왕의 군대와 대포가 중요해졌어요. 프랑스 왕의 힘은 더 세졌어요.","","2","2","2","1","1","","","8","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안","","","https://en.wikipedia.org/wiki/Hundred_Years%27_War"],
+    ["E1804-01","유럽","프랑스","세계","나폴레옹 황제 즉위","1804","","12-02","확실","나라","나폴레옹이 황제가 되어 유럽 여러 나라와 전쟁을 벌임","프랑스 혁명 뒤 나라가 어지러울 때 나폴레옹은 전쟁에서 잇따라 이겨 인기를 얻었어요. 1799년 권력을 잡은 그는 법과 학교를 정비했고, 자기 집안이 대를 이어 다스리는 나라를 만들고 싶어 했어요.","국민 투표를 거쳐 1804년 12월 2일 파리 노트르담 대성당에서 대관식을 열었어요. 교황이 와 있었지만 나폴레옹은 스스로 관을 쓰고, 아내 조세핀에게도 관을 씌웠어요. 자기 힘으로 황제가 되었다는 뜻을 보여 준 거예요.","왕을 몰아낸 혁명의 나라에 다시 황제가 나왔어요. 그가 만든 나폴레옹 법전은 법 앞의 평등을 담아 여러 나라 법의 본보기가 되었어요. 하지만 유럽을 전쟁으로 몰아넣었고, 1812년 러시아 원정에서 크게 진 뒤 무너졌어요.","","2","2","1","2","1","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안","","","https://en.wikipedia.org/wiki/Coronation_of_Napoleon"],
+    ["E1889-01","유럽","프랑스","세계","에펠탑 개장","1889","","05-15","확실","과학","파리에 철로 만든 높은 탑이 문을 엶","프랑스는 혁명 100주년을 맞아 1889년 파리에서 만국 박람회를 열기로 했어요. 프랑스의 앞선 기술을 세계에 자랑할 높은 탑을 세우려고 했고, 에펠의 회사가 뽑혔어요.","1887년 1월에 공사를 시작해 2년 2개월 만에 뼈대를 완성했어요. 쇠 부품 1만 8천여 개를 못 250만 개로 이었어요. 이름난 예술가들은 파리를 망치는 흉한 탑이라며 반대했지만, 1889년 5월 박람회 손님들에게 문을 열자 큰 인기를 끌었어요.","1930년까지 세계에서 가장 높은 건축물이었어요. 20년 뒤 헐 계획이었지만 무선 통신에 쓸모가 있어 살아남았어요. 돌이 아니라 철로 높은 건물을 짓는 시대가 왔음을 보여 주었고, 지금은 파리의 상징이에요.","","0","1","2","0","2","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안","","","https://en.wikipedia.org/wiki/Eiffel_Tower"],
+    ["E1944-01","유럽","프랑스","세계","노르망디 상륙","1944","","06-06","확실","전쟁","연합군이 프랑스 바닷가로 들어가 독일군을 밀어내기 시작함","1940년 프랑스가 독일에 진 뒤 서유럽은 독일 차지였고, 소련이 동쪽에서 독일군과 힘겹게 싸우고 있었어요. 연합군은 서쪽에서도 싸움을 벌여 독일을 양쪽에서 누르기로 했어요.","1944년 6월 6일 새벽 낙하산 부대가 먼저 내리고, 미국과 영국, 캐나다 등의 군인 약 15만 6천 명이 배를 타고 노르망디의 다섯 바닷가로 들어갔어요. 오마하 바닷가에서는 독일군의 공격이 거세 희생이 특히 컸어요. 이날을 디데이라고 불러요.","연합군은 8월 파리를 되찾았고 독일은 동쪽과 서쪽에서 밀렸어요. 1945년 5월 독일이 항복해 유럽의 전쟁이 끝났어요. 노르망디에는 지금도 많은 군인의 묘지가 있어 전쟁의 아픔을 전해요.","","2","1","0","2","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안","","","https://en.wikipedia.org/wiki/Normandy_landings"],
+    ["E1517-01","유럽","독일","세계","종교 개혁","1517","","","확실","문화","루터가 교회의 잘못을 비판하며 새로운 교회가 생겨남","그때 교회는 돈을 내면 벌을 줄여 준다는 면벌부를 팔아 큰 성당을 지을 돈을 모았어요. 독일의 신학 교수 루터는 구원은 돈이 아니라 믿음으로 얻는다고 생각했어요.","1517년 루터는 면벌부를 비판하는 95개조 글을 발표했어요. 교회 문에 붙였다는 이야기가 유명하지만 정말 그랬는지는 확실하지 않아요. 글은 인쇄기로 찍혀 빠르게 퍼졌어요. 교회에서 쫓겨난 루터는 성서를 독일 말로 옮겨 누구나 읽게 했어요.","크리스트교는 가톨릭과 개신교로 나뉘었고, 스위스의 칼뱅 등이 개혁을 이어 갔어요. 가톨릭 교회도 스스로를 고치려고 애썼어요. 하지만 종교를 둘러싼 전쟁이 100년 넘게 유럽 곳곳에서 일어나 많은 사람이 희생되었어요.","","3","2","3","2","2","","","12","4","","","","https://softschools.com/timelines/german_history_timeline/319/","초안","","","https://en.wikipedia.org/wiki/Reformation"],
+    ["E1871-01","유럽","독일","세계","독일 제국 성립","1871","","01-18","확실","나라","프로이센이 여러 나라를 모아 독일 제국을 세움","독일 사람들은 같은 말을 썼지만 수십 개의 나라로 나뉘어 있었어요. 산업이 발달하면서 하나로 합치자는 목소리가 커졌고, 프로이센과 오스트리아가 누가 중심이 될지 겨루었어요.","프로이센의 총리 비스마르크는 쇠와 피, 곧 무기와 전쟁으로 통일을 이루겠다고 했어요. 덴마크(1864년), 오스트리아(1866년), 프랑스(1870~1871년)와 차례로 싸워 이겼어요. 1871년 1월 18일 프랑스 베르사유 궁전에서 빌헬름 1세가 독일 황제가 되었어요.","강한 독일이 생겨 유럽의 힘의 균형이 바뀌었어요. 땅을 빼앗긴 프랑스는 독일을 미워하게 되었고, 이 다툼은 뒷날 제1차 세계 대전으로 이어졌어요. 메이지 시대의 일본은 독일의 헌법과 군대를 본받았어요.","","2","2","1","2","1","","","8","3","","","","https://softschools.com/timelines/german_history_timeline/319/","초안","","","https://en.wikipedia.org/wiki/Unification_of_Germany"],
+    ["E1933-01","유럽","독일","세계","히틀러 집권","1933","","01-30","확실","나라","나치당의 히틀러가 총리가 되어 독재를 시작함","제1차 세계 대전에서 진 독일은 많은 배상금과 물가 폭등으로 힘들었고, 1929년 대공황으로 일자리를 잃은 사람이 수백만 명이나 되었어요. 히틀러는 이런 분노를 이용해 유대인과 다른 나라를 탓하며 독일을 다시 강하게 만들겠다고 외쳤어요.","나치당은 선거에서 가장 큰 정당이 되었고, 1933년 1월 30일 히틀러가 총리가 되었어요. 2월 의회 건물에 불이 나자 이를 구실로 국민의 자유를 막았고, 3월에는 의회 없이 법을 만들 수 있는 법을 통과시켰어요. 7월에는 다른 정당을 모두 없앴어요.","민주주의가 몇 달 만에 무너지고 독재가 시작되었어요. 나치는 유대인을 괴롭히다가 전쟁 중에는 약 600만 명을 죽였고, 제2차 세계 대전을 일으켰어요. 오늘날 독일은 이 잘못을 학교에서 가르치고 되풀이하지 않으려고 애써요.","","2","2","1","2","1","","","8","3","","","","https://softschools.com/timelines/german_history_timeline/319/","초안","","","https://en.wikipedia.org/wiki/Adolf_Hitler%27s_rise_to_power"],
+    ["E1990-01","유럽","독일","세계","동독과 서독 통일","1990","","10-03","확실","나라","갈라져 있던 동독과 서독이 다시 하나가 됨","1980년대 끝 동독은 경제가 어려웠고 자유가 없었어요. 1989년 헝가리가 국경을 열자 많은 사람이 떠났고, 동독 곳곳에서 평화로운 시위가 일어나 베를린 장벽이 무너졌어요. 소련도 군대를 보내 막지 않았어요.","1990년 3월 동독의 첫 자유 선거에서 빨리 통일하자는 쪽이 이겼어요. 7월부터 서독 돈을 함께 썼고, 9월에는 미국, 소련, 영국, 프랑스가 통일을 인정하는 조약에 서명했어요. 10월 3일 동독이 서독에 합쳐지며 45년 만에 하나가 되었어요.","동독을 다시 세우는 데 아주 많은 돈이 들었고, 문을 닫은 공장이 많아 동쪽 사람들이 힘들어했어요. 지금도 두 지역의 차이가 조금 남아 있어요. 아직 나뉘어 있는 우리나라가 통일을 준비할 때 살펴보는 본보기예요.","","1","2","2","1","2","","","8","3","","","","https://softschools.com/timelines/german_history_timeline/319/","초안","","","https://en.wikipedia.org/wiki/German_reunification"],
+    ["E1498-01","유럽","스페인·포르투갈","세계","인도로 가는 바닷길","1498","","","확실","교류","바스쿠 다 가마가 아프리카를 돌아 인도에 닿음","","","","","3","2","2","2","1","","","10","4","","","","https://courses.lumenlearning.com/suny-worldhistory/chapter/19-2-2-portuguese-explorers/","초안","","",""],
+    ["E1519-01","유럽","스페인·포르투갈","세계","마젤란 세계 일주","1519","1522","09-20","확실","교류","마젤란이 이끌고 떠난 배가 처음으로 지구를 한 바퀴 돎","","","","","3","1","1","1","1","","","7","3","","","","https://origins.osu.edu/milestones/magellan-circumnavigation-earth","초안","","",""],
+    ["E1703-01","유럽","러시아","세계","상트페테르부르크 건설","1703","","05-27","확실","나라","표트르 황제가 서양을 본받아 새 도시를 세움","","","","","1","1","2","0","1","","","5","2","","","","https://history.com/this-day-in-history/st-petersburg-founded-by-peter-the-great","초안","","",""],
+    ["E1917-01","유럽","러시아","세계","러시아 혁명","1917","","","확실","나라","황제가 물러나고 노동자의 나라를 만들겠다는 정부가 들어섬","","","","","3","3","1","3","1","","","11","4","","","","https://history.com/articles/history-of-the-soviet-union","초안","","",""],
+    ["E1957-01","유럽","러시아","세계","스푸트니크 발사","1957","","10-04","확실","과학","소련이 처음으로 인공위성을 쏘아 올림","","","","","3","1","2","1","2","","","9","3","","","","https://history.com/articles/history-of-the-soviet-union","초안","","",""],
+    ["E1961-01","유럽","러시아","세계","첫 우주 비행","1961","","","확실","과학","소련의 가가린이 사람으로는 처음 우주를 비행함","","","","","2","1","1","1","1","","","6","2","","","","https://history.com/articles/history-of-the-soviet-union","초안","","",""],
+    ["E1991-01","유럽","러시아","세계","소련 해체","1991","","12-26","확실","나라","소련이 사라지고 러시아와 여러 나라로 나뉨","","","","","3","3","2","1","2","","","11","4","","","","https://www.worldhistory.org/timeline/Soviet_Union/","초안","","",""],
+    ["E1095-01","유럽","여러 나라","세계","십자군 전쟁","1095","1291","","확실","전쟁","유럽 군대가 예루살렘을 차지하려고 여러 번 쳐들어감","","","","","3","2","2","2","1","","","10","4","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안","","",""],
+    ["E1347-01","유럽","여러 나라","세계","흑사병","1347","1350","","확실","생활","무서운 전염병이 퍼져 유럽에서 아주 많은 사람이 목숨을 잃음","","","","","3","2","1","1","1","","","8","3","","","","https://wwnorton.com/college/history/ralph/referenc/eurotime.htm","초안","","",""],
+    ["E1993-01","유럽","여러 나라","세계","유럽 연합 출범","1993","","11-01","확실","나라","유럽 여러 나라가 함께 일을 정하는 모임을 만듦","","","","","2","2","2","0","3","","","9","3","","","","https://www.mapsofworld.com/amp/on-this-day/november-1-1993-ce-the-maastricht-treaty-takes-effect-creating-the-european-union/","초안","","",""],
+    ["MB3100-01","중동","이집트","세계","이집트 통일","-3100","","","약","나라","나르메르왕이 나일강 위쪽과 아래쪽 나라를 하나로 합침","","","","","1","3","3","1","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1869-01","중동","이집트","세계","수에즈 운하 개통","1869","","11-17","확실","교류","지중해와 홍해를 잇는 뱃길이 뚫림","","","","","3","1","2","1","3","","","10","4","","","","https://www.pbs.org/wgbh/globalconnections/mideast/timeline/text/time1.html","초안","","",""],
+    ["MB1750-01","중동","이라크·이란","세계","함무라비 법전","-1750","","","약","나라","바빌로니아의 왕이 법을 돌기둥에 새겨 모두가 보게 함","","","","","1","2","2","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["MB0550-01","중동","이라크·이란","세계","페르시아 제국 시작","-550","","","확실","나라","키루스왕이 여러 민족을 아우르는 큰 제국을 세움","","","","","2","2","2","2","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M0762-01","중동","이라크·이란","세계","바그다드 건설","762","","","확실","나라","이슬람 제국이 새 수도를 세움. 학문과 장사가 꽃핌","","","","","2","1","3","1","2","","","9","3","","","","https://smarthistory.org/baghdad","초안","","",""],
+    ["M1979-01","중동","이라크·이란","세계","이란 혁명","1979","","","확실","나라","왕이 쫓겨나고 종교 지도자가 이끄는 나라가 됨","","","","","1","2","2","1","2","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1932-01","중동","사우디아라비아","세계","사우디아라비아 건국","1932","","","확실","나라","아라비아반도의 여러 지역이 한 나라로 합쳐짐","","","","","1","2","2","0","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M0330-01","중동","튀르키예","세계","콘스탄티노폴리스 천도","330","","","확실","나라","로마 황제가 수도를 지금의 이스탄불 자리로 옮김","","","","","2","2","3","1","1","","","9","3","","","","https://www.nationalgeographic.com/culture/article/constantine","초안","","",""],
+    ["M1299-01","중동","튀르키예","세계","오스만 제국 시작","1299","","","약","나라","튀르크 사람들이 세운 나라. 600년 넘게 이어짐","","","","","2","2","3","1","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1453-01","중동","튀르키예","세계","비잔티움 제국 멸망","1453","","","확실","전쟁","오스만 제국이 콘스탄티노폴리스를 차지함","","","","","3","2","3","2","1","","","11","4","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1923-01","중동","튀르키예","세계","튀르키예 공화국","1923","","10-29","확실","나라","아타튀르크가 황제 없는 새 나라를 세움","","","","","1","2","2","0","3","","","8","3","","","","https://www.incirlik.af.mil/News/Article-Display/Article/3572269/modern-trkiye-celebrates-100-years/","초안","","",""],
+    ["M1948-01","중동","여러 나라","세계","이스라엘 건국","1948","","","확실","나라","이스라엘이 세워지고 이웃 아랍 나라들과 전쟁이 일어남","","","","","2","2","2","2","2","","","10","4","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1973-01","중동","여러 나라","세계","석유 파동","1973","1974","","확실","생활","중동 나라들이 석유를 덜 팔아 온 세계의 물건값이 오름","","","","","3","1","1","1","1","","","7","3","","","","https://history.state.gov/milestones/1969-1976/oil-embargo","초안","","",""],
+    ["M1991-01","중동","여러 나라","세계","걸프 전쟁","1991","","","확실","전쟁","이라크가 쿠웨이트를 차지하자 여러 나라 군대가 몰아냄","","","","","2","1","0","1","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["AB0551-01","아시아","중국","이웃 나라","공자의 탄생","-551","","","약","문화","어질고 바르게 사는 길을 가르친 유교의 스승이 태어남","","","","","2","2","3","2","2","","","11","4","","","","https://www.worldhistory.org/timeline/China/","초안","","",""],
+    ["AB0138-01","아시아","중국","이웃 나라","비단길이 열림","-138","","","확실","교류","장건이 서쪽 나라로 떠나며 동서양을 잇는 길이 열림","","","","","3","2","3","2","1","","","11","4","","","","https://www.worldhistory.org/timeline/China/","초안","","",""],
+    ["A0105-01","아시아","중국","이웃 나라","채륜의 종이","105","","","확실","과학","채륜이 쓰기 좋은 종이를 만드는 방법을 알아냄","","","","","3","2","3","2","3","","","13","5","","","","https://www.history.com/articles/china-timeline","초안","","",""],
+    ["A0589-01","아시아","중국","이웃 나라","수나라의 중국 통일","589","","","확실","나라","오랫동안 나뉘어 있던 중국이 다시 하나가 됨","","","","","2","2","1","1","0","","","6","2","","","","https://afe.easia.columbia.edu/timelines/china_timeline.htm","초안","","",""],
+    ["A0618-01","아시아","중국","이웃 나라","당나라 건국","618","","","확실","나라","수나라를 이어 세워진 나라. 문화가 크게 꽃핌","","","","","2","2","2","2","1","","","9","3","","","","https://www.worldhistory.org/timeline/China/","초안","","",""],
+    ["A1368-01","아시아","중국","이웃 나라","명나라 건국","1368","","","확실","나라","주원장이 원나라를 몰아내고 새 나라를 세움","","","","","2","2","2","2","1","","","9","3","","","","https://www.worldhistory.org/timeline/China/","초안","","",""],
+    ["A1405-01","아시아","중국","이웃 나라","정화의 항해","1405","1433","","확실","교류","명나라의 정화가 큰 배들을 이끌고 아프리카까지 다녀옴","","","","","3","1","1","0","1","","","6","2","","","","https://afe.easia.columbia.edu/special/china_1000ce_mingvoyages.htm","초안","","",""],
+    ["A1911-01","아시아","중국","이웃 나라","신해혁명","1911","","","확실","나라","청나라가 무너지고 황제가 없는 나라가 들어섬","","","","","1","3","2","1","1","","","8","3","","","","https://www.history.com/articles/china-timeline","초안","","",""],
+    ["A1949-01","아시아","중국","이웃 나라","중화 인민 공화국","1949","","10-01","확실","나라","마오쩌둥이 이끄는 공산당이 새 나라를 세움","","","","","2","3","2","2","3","","","12","4","","","","https://www.history.com/this-day-in-history/october-1/mao-zedong-proclaims-peoples-republic-of-china","초안","","",""],
+    ["A1978-01","아시아","중국","이웃 나라","중국 개혁 개방","1978","","12-18","확실","나라","나라가 정하던 장사를 풀고 외국에 문을 열기 시작함","","","","","3","2","2","1","3","","","11","4","","","","https://www.aljazeera.com/features/2018/12/18/forty-years-of-chinas-reform-and-opening-up-a-personal-tale","초안","","",""],
+    ["A0645-01","아시아","일본","이웃 나라","다이카 개신","645","","","확실","나라","왕을 중심으로 나라의 제도를 새로 바꿈","","","","","1","2","2","0","0","","","5","2","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1192-01","아시아","일본","이웃 나라","가마쿠라 막부","1192","1333","","확실","나라","무사들이 다스리는 정부가 들어섬","","","","","1","2","3","1","1","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1603-01","아시아","일본","이웃 나라","에도 막부 시작","1603","","","확실","나라","도쿠가와 이에야스가 지금의 도쿄에 정부를 세움","","","","","1","2","2","1","2","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1894-01","아시아","일본","이웃 나라","청일 전쟁","1894","1895","","확실","전쟁","일본이 조선을 두고 청나라와 싸워 이김","","","","","2","2","1","3","0","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1904-01","아시아","일본","이웃 나라","러일 전쟁","1904","1905","","확실","전쟁","일본이 러시아와 싸워 이기고 대한 제국을 넘봄","","","","","2","2","1","2","0","","","7","3","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1923-01","아시아","일본","이웃 나라","간토 대지진","1923","","09-01","확실","생활","도쿄 둘레에 큰 지진이 남. 헛소문 때문에 많은 조선 사람이 희생됨","","","","","1","1","0","1","1","","","4","2","","","","https://apjjf.org/2022/12/hasegawa","초안","","",""],
+    ["A1945-01","아시아","일본","이웃 나라","원자 폭탄 투하","1945","","08-06","확실","전쟁","히로시마와 나가사키에 원자 폭탄이 떨어지고 일본이 항복함","","","","","2","2","2","2","2","","","10","4","","","","https://ahf.nuclearmuseum.org/ahf/history/hiroshima-and-nagasaki-bombing-timeline/","초안","","",""],
+    ["A1964-01","아시아","일본","이웃 나라","도쿄 올림픽","1964","","","확실","문화","아시아에서 처음으로 올림픽이 열림","","","","","1","1","0","0","1","","","3","1","","","","https://olympics.com/en/olympic-games/tokyo-1964","초안","","",""],
+    ["A2011-01","아시아","일본","이웃 나라","동일본 대지진","2011","","03-11","확실","생활","큰 지진과 해일이 덮쳐 원자력 발전소 사고까지 일어남","","","","","1","1","1","0","2","","","5","2","","","","https://www.ncei.noaa.gov/news/day-2011-japan-earthquake-and-tsunami","초안","","",""],
+    ["A1271-01","아시아","몽골","이웃 나라","원나라 건국","1271","","","확실","나라","쿠빌라이 칸이 나라 이름을 원으로 정하고 중국을 다스림","","","","","2","2","1","2","0","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["A1911-02","아시아","몽골","이웃 나라","몽골 독립 선언","1911","","12-01","확실","나라","청나라가 흔들리자 몽골이 독립을 선언함","","","","","1","2","2","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["A1990-01","아시아","몽골","이웃 나라","몽골 민주화","1990","","","확실","나라","시민들이 광장에 모여 한 정당만 있던 정치를 바꿈","","","","","1","2","2","0","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["AB2500-01","아시아","인도","세계","인더스 문명","-2500","","","약","문화","인더스강 둘레에 벽돌로 지은 계획도시가 생김","","","","","2","3","3","1","1","","","10","4","","","","https://southasiaoutreach.wisc.edu/exploring-asia-in-the-classroom/timeline/","초안","","",""],
+    ["AB0563-01","아시아","인도","세계","석가모니의 탄생","-563","","","약","문화","불교를 시작한 석가모니가 태어남","","","","","3","3","3","3","2","","","14","5","","","","https://worldhistory.org/timeline/india","초안","","",""],
+    ["AB0268-01","아시아","인도","세계","아소카왕의 통치","-268","-232","","확실","나라","전쟁을 뉘우친 왕이 불교를 널리 퍼뜨림","","","","","2","2","1","2","1","","","8","3","","","","https://worldhistory.org/timeline/india","초안","","",""],
+    ["A0628-01","아시아","인도","세계","숫자 0의 규칙","628","","","약","과학","브라마굽타가 0을 더하고 빼는 규칙을 책에 적음","","","","","3","2","3","1","3","","","12","4","","","","https://mathshistory.st-andrews.ac.uk/HistTopics/Zero/","초안","","",""],
+    ["A1526-01","아시아","인도","세계","무굴 제국 시작","1526","","04-21","확실","나라","바부르가 인도에 큰 이슬람 제국을 세움","","","","","2","2","2","1","1","","","8","3","","","","https://worldhistory.org/timeline/india","초안","","",""],
+    ["A1632-01","아시아","인도","세계","타지마할 공사 시작","1632","","","약","문화","황제가 왕비를 그리며 하얀 대리석 무덤을 짓기 시작함","","","","","0","1","2","0","2","","","5","2","","","","https://southasiaoutreach.wisc.edu/exploring-asia-in-the-classroom/timeline/","초안","","",""],
+    ["A1858-01","아시아","인도","세계","영국의 인도 지배","1858","1947","","확실","나라","영국 왕실이 인도를 직접 다스리기 시작함","","","","","2","2","1","2","1","","","8","3","","","","https://southasiaoutreach.wisc.edu/exploring-asia-in-the-classroom/timeline/","초안","","",""],
+    ["A1930-01","아시아","인도","세계","소금 행진","1930","","03-12","확실","나라","간디가 소금 세금에 맞서 폭력 없이 바다까지 걸음","","","","","1","1","0","1","1","","","4","2","","","","https://www.history.com/articles/salt-march","초안","","",""],
+    ["A1947-01","아시아","인도","세계","인도 독립","1947","","08-15","확실","나라","영국에서 독립하며 인도와 파키스탄으로 나뉨","","","","","2","3","2","1","3","","","11","4","","","","https://www.history.com/this-day-in-history/india-and-pakistan-win-independence","초안","","",""],
+    ["N1607-01","아메리카","미국","세계","제임스타운 건설","1607","","","확실","나라","영국 사람들이 북아메리카에 마을을 세우고 살기 시작함","","","","","1","2","1","1","1","","","6","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1776-01","아메리카","미국","세계","미국 독립 선언","1776","","07-04","확실","나라","영국의 식민지 열세 곳이 독립을 외침","","","","","3","3","2","3","3","","","14","5","","","","https://historycooperative.org/us-history/","초안","","",""],
+    ["N1861-01","아메리카","미국","세계","남북 전쟁","1861","1865","","확실","전쟁","노예 제도를 두고 남쪽과 북쪽이 싸움","","","","","1","3","1","1","1","","","7","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1863-01","아메리카","미국","세계","노예 해방 선언","1863","","01-01","확실","나라","링컨 대통령이 남부의 노예를 풀어 준다고 선언함","","","","","1","2","2","1","2","","","8","3","","","","https://www.archives.gov/milestone-documents/emancipation-proclamation","초안","","",""],
+    ["N1879-01","아메리카","미국","세계","에디슨 전구","1879","","","확실","과학","에디슨이 오래 켜지는 전구를 만듦","","","","","3","2","2","0","3","","","10","4","","","","https://www.census.gov/newsroom/stories/incandescent-light-bulb.html","초안","","",""],
+    ["N1903-01","아메리카","미국","세계","라이트 형제 비행","1903","","12-17","확실","과학","엔진을 단 비행기가 사람을 태우고 처음 하늘을 남","","","","","3","2","2","1","3","","","11","4","","","","https://www.nasa.gov/history/wright-brothers-make-history-at-kitty-hawk/","초안","","",""],
+    ["N1929-01","아메리카","미국","세계","세계 대공황","1929","","","확실","생활","주식값이 무너지고 온 세계에서 일자리가 사라짐","","","","","3","2","1","2","1","","","9","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1941-01","아메리카","미국","세계","진주만 공격","1941","","12-07","확실","전쟁","일본이 하와이를 공격해 미국이 전쟁에 뛰어듦","","","","","2","1","0","2","1","","","6","2","","","","https://historycooperative.org/us-history/","초안","","",""],
+    ["N1963-01","아메리카","미국","세계","킹 목사의 연설","1963","","08-28","확실","나라","흑인도 똑같은 권리를 누려야 한다고 외침","","","","","1","2","1","0","2","","","6","2","","","","https://kinginstitute.stanford.edu/march-washington-jobs-and-freedom","초안","","",""],
+    ["N1969-01","아메리카","미국","세계","인터넷의 시작","1969","","10-29","확실","과학","멀리 떨어진 컴퓨터끼리 처음으로 글자를 주고받음","","","","","3","3","2","1","3","","","12","4","","","","https://www.history.com/articles/invention-of-the-internet","초안","","",""],
+    ["N2001-01","아메리카","미국","세계","9·11 테러","2001","","09-11","확실","전쟁","테러로 뉴욕의 높은 건물이 무너지고 많은 사람이 목숨을 잃음","","","","","2","1","1","1","1","","","6","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N0250-01","아메리카","중남미","세계","마야 문명의 전성기","250","900","","약","문화","밀림에 피라미드를 짓고 달력과 글자를 씀","","","","","2","2","3","0","1","","","8","3","","","","https://www.history.com/articles/mexico-timeline","초안","","",""],
+    ["N1325-01","아메리카","중남미","세계","테노치티틀란 건설","1325","","","전해짐","나라","아스테카 사람들이 호수 위에 도시를 세움. 지금의 멕시코시티 자리","","","","","1","2","2","1","1","","","7","3","","","","https://www.history.com/articles/mexico-timeline","초안","","",""],
+    ["N1438-01","아메리카","중남미","세계","잉카 제국의 성장","1438","1532","","확실","나라","파차쿠티왕이 안데스산맥에 큰 제국을 키우기 시작함","","","","","2","2","1","1","1","","","7","3","","","","https://www.worldhistory.org/timeline/Inca_Civilization/","초안","","",""],
+    ["N1521-01","아메리카","중남미","세계","아스테카 멸망","1521","","08-13","확실","전쟁","스페인의 코르테스가 아스테카를 무너뜨림","","","","","2","3","2","1","1","","","9","3","","","","https://www.history.com/articles/mexico-timeline","초안","","",""],
+    ["N1532-01","아메리카","중남미","세계","잉카 제국 정복","1532","1533","11-16","확실","전쟁","스페인의 피사로가 잉카 황제를 사로잡음","","","","","1","3","2","0","1","","","7","3","","","","https://www.worldhistory.org/timeline/Inca_Civilization/","초안","","",""],
+    ["N1821-01","아메리카","중남미","세계","멕시코 독립","1821","","","확실","나라","멕시코가 스페인의 지배에서 벗어남","","","","","1","3","2","1","2","","","9","3","","","","https://www.history.com/articles/mexico-timeline","초안","","",""],
+    ["N1914-01","아메리카","중남미","세계","파나마 운하 개통","1914","","","확실","교류","태평양과 대서양을 잇는 뱃길이 열림","","","","","3","1","2","0","3","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1962-01","아메리카","중남미","세계","쿠바 미사일 위기","1962","","","확실","전쟁","미국과 소련이 핵전쟁 바로 앞까지 갔다가 물러섬","","","","","3","1","0","1","1","","","6","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["KB0057-01","한국","한국","우리나라","신라 건국","-57","","","전해짐","나라","박혁거세가 경주에 신라를 세웠다고 전해짐","","","","","1","2","3","1","1","","","8","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안","","",""],
+    ["KB0037-01","한국","한국","우리나라","고구려 건국","-37","","","전해짐","나라","주몽이 고구려를 세웠다고 전해짐","","","","","1","2","3","2","1","","","9","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안","","",""],
+    ["KB0018-01","한국","한국","우리나라","백제 건국","-18","","","전해짐","나라","온조가 한강 가까이에 백제를 세웠다고 전해짐","","","","","1","2","3","1","1","","","8","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안","","",""],
+    ["K0391-01","한국","한국","우리나라","광개토 대왕의 정복","391","413","","확실","전쟁","고구려의 광개토 대왕이 땅을 크게 넓힘","","","","","2","2","1","1","2","","","8","3","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안","","",""],
+    ["K0612-01","한국","한국","우리나라","살수 대첩","612","","","확실","전쟁","을지문덕이 살수에서 수나라 군대를 크게 이김","","","","","2","1","0","2","1","","","6","2","","","","https://www.worldhistory.org/timeline/Three_Kingdoms_Period_in_Korea/","초안","","",""],
+    ["K0698-01","한국","한국","우리나라","발해 건국","698","","","확실","나라","고구려 장수였던 대조영이 발해를 세움","","","","","2","2","2","1","2","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K0828-01","한국","한국","우리나라","장보고의 청해진","828","","","확실","교류","장보고가 바다를 지키고 당, 일본과 장사하는 기지를 만듦","","","","","2","1","1","0","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1019-01","한국","한국","우리나라","귀주 대첩","1019","","","확실","전쟁","강감찬이 고려에 쳐들어온 거란군을 크게 이김","","","","","2","1","2","1","1","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0006043","초안","","",""],
+    ["K1592-02","한국","한국","우리나라","한산도 대첩","1592","","","확실","전쟁","이순신이 한산도 앞바다에서 일본 수군을 크게 이김","","","","","2","1","0","2","2","","","7","3","","","","https://encykorea.aks.ac.kr/Article/E0061676","초안","","",""],
+    ["K1610-01","한국","한국","우리나라","동의보감 완성","1610","","","확실","과학","허준이 병과 약을 한데 정리한 의학 책을 완성함","","","","","2","1","2","0","2","","","7","3","","","","https://dh.aks.ac.kr/Encyves/wiki/index.php/%EB%8F%99%EC%9D%98%EB%B3%B4%EA%B0%90","초안","","",""],
+    ["K1818-01","한국","한국","우리나라","정약용의 목민심서","1818","","","확실","문화","정약용이 고을을 다스리는 관리가 지킬 일을 책으로 씀","","","","","1","1","1","0","2","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0018631","초안","","",""],
+    ["K1860-01","한국","한국","우리나라","동학의 시작","1860","","","확실","문화","최제우가 사람은 모두 귀하다고 가르치는 동학을 만듦","","","","","1","2","2","2","1","","","8","3","","","","https://encykorea.aks.ac.kr/Article/E0016857","초안","","",""],
+    ["K1861-01","한국","한국","우리나라","대동여지도","1861","","","확실","과학","김정호가 우리나라 전체를 담은 자세한 지도를 만듦","","","","","1","1","1","0","2","","","5","2","","","","https://encykorea.aks.ac.kr/Article/E0014245","초안","","",""],
+    ["K1866-01","한국","한국","우리나라","병인양요","1866","","","확실","전쟁","프랑스 군대가 강화도에 쳐들어왔다가 물러감","","","","","2","1","1","2","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1871-01","한국","한국","우리나라","신미양요","1871","","","확실","전쟁","미국 군대가 강화도에 쳐들어왔다가 물러감","","","","","2","1","1","1","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1894-01","한국","한국","우리나라","동학 농민 운동","1894","","","확실","나라","농민들이 나쁜 관리와 외국 세력에 맞서 일어남","","","","","2","2","1","3","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1894-02","한국","한국","우리나라","갑오개혁","1894","","","확실","나라","신분 제도를 없애는 등 나라의 제도를 크게 바꿈","","","","","1","3","2","1","2","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1897-01","한국","한국","우리나라","대한 제국 선포","1897","","","확실","나라","고종이 황제가 되어 나라 이름을 대한 제국으로 바꿈","","","","","1","2","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1905-01","한국","한국","우리나라","을사늑약","1905","","","확실","나라","일본이 억지로 조약을 맺어 외교권을 빼앗음","","","","","1","3","1","2","1","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1909-01","한국","한국","우리나라","안중근 의거","1909","","","확실","나라","안중근이 침략에 앞장선 이토 히로부미를 쏨","","","","","2","1","0","1","2","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1920-01","한국","한국","우리나라","청산리 대첩","1920","","","확실","전쟁","김좌진 등이 이끈 독립군이 만주에서 일본군과 싸움","","","","","1","1","0","1","2","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1932-01","한국","한국","우리나라","윤봉길 의거","1932","","","확실","나라","윤봉길이 상하이에서 일본군 지휘관들에게 폭탄을 던짐","","","","","2","1","0","1","2","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1936-01","한국","한국","우리나라","손기정 마라톤 우승","1936","","08-09","확실","문화","나라를 빼앗긴 때, 손기정이 베를린 올림픽 마라톤에서 1등을 함","","","","","1","1","0","0","2","","","4","2","","","","https://theme.archives.go.kr/next/koreaOfRecord/marathone.do","초안","","",""],
+    ["K1940-01","한국","한국","우리나라","한국광복군 창설","1940","","","확실","전쟁","임시정부가 나라를 되찾으려고 군대를 만듦","","","","","1","1","1","1","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1960-01","한국","한국","우리나라","4·19 혁명","1960","","04-19","확실","나라","학생과 시민이 부정 선거에 맞서 대통령을 물러나게 함","","","","","1","2","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1988-01","한국","한국","우리나라","서울 올림픽","1988","","","확실","문화","우리나라에서 처음으로 올림픽이 열림","","","","","2","1","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K1997-01","한국","한국","우리나라","외환 위기","1997","","","확실","생활","나라에 외국 돈이 모자라 회사가 문을 닫고 많은 사람이 일자리를 잃음","","","","","2","2","1","0","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["K2000-01","한국","한국","우리나라","남북 정상 회담","2000","","06-15","확실","나라","남과 북의 지도자가 처음 만나 함께 지킬 약속을 발표함","","","","","2","1","1","0","2","","","6","2","","","","https://encykorea.aks.ac.kr/Article/E0070107","초안","","",""],
+    ["K2002-01","한국","한국","우리나라","한일 월드컵","2002","","","확실","문화","우리나라와 일본이 함께 월드컵을 열고 우리나라가 4강에 오름","","","","","2","1","1","0","2","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Korean_history","초안","","",""],
+    ["E1588-01","유럽","영국","세계","무적함대를 이김","1588","","08-08","확실","전쟁","영국 해군이 스페인의 큰 함대를 물리침","","","","","2","1","2","1","1","","","7","3","","","","https://www.history.com/this-day-in-history/august-8/spanish-armada-defeated","초안","","",""],
+    ["E1598-01","유럽","프랑스","세계","낭트 칙령","1598","","04-13","확실","문화","종교 때문에 싸우던 프랑스에서 신교도 믿을 수 있게 허락함","","","","","1","2","2","1","1","","","7","3","","","","https://www.historytoday.com/archive/months-past/edict-nantes","초안","","",""],
+    ["E1600-01","유럽","영국","세계","영국 동인도 회사","1600","","12-31","확실","교류","아시아와 장사할 회사를 엘리자베스 1세가 허락함","","","","","3","2","3","2","1","","","11","4","","","","https://www.history.com/this-day-in-history/december-31/charter-granted-to-the-east-india-company","초안","","",""],
+    ["E1618-01","유럽","여러 나라","세계","30년 전쟁","1618","1648","","확실","전쟁","종교 다툼으로 시작해 유럽 여러 나라가 끼어든 긴 전쟁","","","","","2","3","2","2","1","","","10","4","","","","https://www.worldhistory.org/timeline/Thirty_Years'_War","초안","","",""],
+    ["E1632-01","유럽","이탈리아","세계","갈릴레이의 책","1632","","02-22","확실","과학","갈릴레이가 지구가 태양 둘레를 돈다는 생각을 책으로 냄","","","","","2","2","3","1","2","","","10","4","","","","https://www.worldhistory.org/timeline/italy","초안","","",""],
+    ["E1688-01","유럽","영국","세계","명예혁명","1688","","","확실","나라","큰 싸움 없이 왕을 바꾸고, 의회의 힘이 커짐","","","","","1","2","3","1","2","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_British_history","초안","","",""],
+    ["E1807-01","유럽","영국","세계","노예 무역 금지","1807","","03-25","확실","나라","영국이 사람을 사고파는 노예 무역을 법으로 막음","","","","","3","2","2","1","1","","","9","3","","","","https://en.wikipedia.org/wiki/Timeline_of_British_history","초안","","",""],
+    ["E1815-01","유럽","프랑스","세계","워털루 전투","1815","","06-18","확실","전쟁","나폴레옹이 여러 나라의 연합군에게 져서 물러남","","","","","2","2","1","1","1","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_France_history","초안","","",""],
+    ["E1821-01","유럽","그리스","세계","그리스 독립 전쟁","1821","1832","","확실","전쟁","그리스가 오스만 제국에서 독립하려고 싸움","","","","","1","3","1","0","2","","","7","3","","","","https://ebsco.com/research-starters/history/greek-war-independence","초안","","",""],
+    ["E1825-01","유럽","영국","세계","첫 여객 철도","1825","","09-27","확실","과학","스티븐슨이 만든 증기 기관차가 사람을 태우고 달림","","","","","3","2","3","1","3","","","12","4","","","","https://heritage.stockton.gov.uk/articles/stories/stockton-where-passenger-railways-began","초안","","",""],
+    ["E1861-02","유럽","러시아","세계","러시아 농노 해방","1861","","","확실","나라","땅에 묶여 주인을 섬기던 농민들을 황제가 풀어 줌","","","","","1","3","2","2","1","","","9","3","","","","https://www.historytoday.com/archive/emancipation-russian-serfs-1861","초안","","",""],
+    ["E1919-01","유럽","프랑스","세계","베르사유 조약","1919","","06-28","확실","나라","제1차 세계 대전을 끝내며 독일에 큰 책임을 물음","","","","","3","2","1","3","1","","","10","4","","","","https://blog.oup.com/2012/06/treaty-of-versailles-signed/","초안","","",""],
+    ["E1928-01","유럽","영국","세계","페니실린 발견","1928","","","확실","과학","플레밍이 푸른곰팡이에서 세균을 죽이는 약을 찾아냄","","","","","3","3","2","0","3","","","11","4","","","","https://www.history.com/this-day-in-history/september-3/penicillin-discovered","초안","","",""],
+    ["E1942-01","유럽","러시아","세계","스탈린그라드 전투","1942","1943","","확실","전쟁","소련군이 독일군을 막아 내 전쟁의 흐름을 바꿈","","","","","2","2","0","2","1","","","7","3","","","","https://history.com/articles/battle-of-stalingrad","초안","","",""],
+    ["M1258-01","중동","이라크·이란","세계","바그다드 함락","1258","","","확실","전쟁","몽골군이 이슬람 세계의 큰 도시 바그다드를 무너뜨림","","","","","2","2","1","1","0","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1501-01","중동","이라크·이란","세계","사파비 왕조 시작","1501","","","확실","나라","지금의 이란 땅에 새 왕조가 들어서 230년 넘게 이어짐","","","","","1","2","2","1","2","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1598-01","중동","이라크·이란","세계","이스파한 천도","1598","","","약","나라","아바스 1세가 수도를 옮기고 아름다운 광장과 사원을 지음","","","","","1","1","2","0","1","","","5","2","","","","https://www.metmuseum.org/essays/shah-cabbas-and-the-arts-of-isfahan","초안","","",""],
+    ["M1517-01","중동","이집트","세계","오스만의 이집트 정복","1517","","","확실","전쟁","오스만 제국이 카이로를 차지하고 이집트를 다스림","","","","","2","2","2","1","0","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1798-01","중동","이집트","세계","나폴레옹의 이집트 원정","1798","","","확실","전쟁","프랑스의 나폴레옹이 군대를 이끌고 이집트에 쳐들어감","","","","","2","1","1","1","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1916-01","중동","사우디아라비아","세계","아랍 반란","1916","1918","","확실","전쟁","아랍 사람들이 오스만 제국에 맞서 일어남","","","","","2","2","1","2","1","","","8","3","","","","https://nzhistory.govt.nz/war/ottoman-empire/arab-revolt","초안","","",""],
+    ["M1952-01","중동","이집트","세계","이집트 혁명","1952","","","확실","나라","군인들이 왕을 몰아내고 이듬해 공화국을 세움","","","","","1","2","1","1","2","","","7","3","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["M1956-01","중동","이집트","세계","수에즈 위기","1956","","","확실","전쟁","수에즈 운하를 두고 이집트가 영국, 프랑스, 이스라엘과 다툼","","","","","3","1","1","0","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","","",""],
+    ["A1600-01","아시아","일본","이웃 나라","세키가하라 전투","1600","","","확실","전쟁","도쿠가와 이에야스가 이겨 일본을 다스릴 힘을 얻음","","","","","1","2","2","2","0","","","7","3","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1639-01","아시아","일본","이웃 나라","일본의 쇄국","1639","","","확실","나라","일본이 몇몇 나라만 빼고 외국과 오가는 것을 막음","","","","","1","2","2","1","0","","","6","2","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1872-01","아시아","일본","이웃 나라","일본의 첫 철도","1872","","","확실","과학","도쿄와 요코하마 사이에 기차가 다니기 시작함","","","","","1","2","1","0","1","","","5","2","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1931-01","아시아","일본","이웃 나라","만주 사변","1931","","","확실","전쟁","일본이 중국의 만주를 침략함","","","","","2","2","1","3","0","","","8","3","","","","https://www.japan-guide.com/e/e2126.html","초안","","",""],
+    ["A1616-01","아시아","중국","이웃 나라","후금 건국","1616","","","확실","나라","누르하치가 여진을 모아 나라를 세움. 뒤에 청나라가 됨","","","","","2","2","1","3","0","","","8","3","","","","https://en.wikipedia.org/wiki/Timeline_of_the_Qing_dynasty","초안","","",""],
+    ["A1851-01","아시아","중국","이웃 나라","태평천국 운동","1851","1864","","확실","전쟁","청나라에 맞선 큰 난리로 아주 많은 사람이 목숨을 잃음","","","","","1","3","1","1","0","","","6","2","","","","https://www.history.com/articles/china-timeline","초안","","",""],
+    ["A1919-01","아시아","중국","이웃 나라","5·4 운동","1919","","05-04","확실","나라","베이징 학생들이 일본에 이권을 넘기는 결정에 맞서 외침","","","","","1","2","2","2","1","","","8","3","","","","https://www.nationalarchives.gov.uk/education/resources/may-fourth-movement-1919/","초안","","",""],
+    ["A1937-01","아시아","중국","이웃 나라","중일 전쟁","1937","1945","","확실","전쟁","일본이 중국을 침략해 긴 전쟁이 이어짐","","","","","2","3","1","3","1","","","10","4","","","","https://www.history.com/articles/china-timeline","초안","","",""],
+    ["A1966-01","아시아","중국","이웃 나라","문화 대혁명","1966","1976","","확실","나라","마오쩌둥이 옛것을 없애자고 해 큰 혼란이 일어남","","","","","1","3","1","1","1","","","7","3","","","","https://www.history.com/articles/china-timeline","초안","","",""],
+    ["A1857-01","아시아","인도","세계","세포이 항쟁","1857","","05-10","확실","전쟁","영국 회사에 속한 인도 병사들이 영국에 맞서 일어남","","","","","1","2","1","2","1","","","7","3","","","","https://worldhistory.org/timeline/india","초안","","",""],
+    ["A1577-01","아시아","몽골","이웃 나라","달라이 라마라는 이름","1577","","","확실","문화","몽골의 알탄 칸이 티베트 스님에게 달라이 라마라는 이름을 줌","","","","","1","1","2","0","1","","","5","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["A1691-01","아시아","몽골","이웃 나라","몽골이 청에 들어감","1691","","","확실","나라","몽골의 귀족들이 청나라 황제를 따르기로 함","","","","","1","2","2","1","0","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["A1921-01","아시아","몽골","이웃 나라","몽골 혁명","1921","","07-11","확실","나라","소련군의 도움으로 새 정부가 들어섬","","","","","1","2","1","1","1","","","6","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["A1939-01","아시아","몽골","이웃 나라","할힌골 전투","1939","","","확실","전쟁","몽골과 소련이 국경에서 일본군을 물리침","","","","","2","1","0","1","0","","","4","2","","","","https://en.wikipedia.org/wiki/Timeline_of_Mongolian_history","초안","","",""],
+    ["N1620-01","아메리카","미국","세계","메이플라워호 도착","1620","","","확실","나라","종교의 자유를 찾아 떠난 영국 사람들이 플리머스에 도착함","","","","","1","1","2","1","2","","","7","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1789-01","아메리카","미국","세계","첫 대통령 워싱턴","1789","","04-30","확실","나라","조지 워싱턴이 미국의 첫 대통령이 됨","","","","","1","2","2","1","2","","","8","3","","","","https://www.archives.gov/legislative/features/gw-inauguration","초안","","",""],
+    ["N1803-01","아메리카","미국","세계","루이지애나 매입","1803","","","확실","나라","미국이 프랑스에서 넓은 땅을 사 나라 크기가 두 배쯤 됨","","","","","1","2","3","0","1","","","7","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1849-01","아메리카","미국","세계","골드러시","1849","","","확실","생활","금을 찾으려는 사람들이 캘리포니아로 몰려듦","","","","","2","1","1","0","1","","","5","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1865-01","아메리카","미국","세계","링컨 대통령 암살","1865","","","확실","나라","남북 전쟁이 끝난 해에 링컨 대통령이 목숨을 잃음","","","","","1","1","0","1","1","","","4","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1869-01","아메리카","미국","세계","대륙 횡단 철도","1869","","","확실","과학","미국의 동쪽과 서쪽이 철도로 이어짐","","","","","1","2","2","0","1","","","6","2","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1876-01","아메리카","미국","세계","전화기 발명","1876","","","확실","과학","벨이 멀리 있는 사람과 말할 수 있는 전화기를 만듦","","","","","3","2","2","1","3","","","11","4","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1920-01","아메리카","미국","세계","여성 투표권","1920","","","확실","나라","미국의 모든 주에서 여성도 투표할 수 있게 헌법을 고침","","","","","1","2","2","0","3","","","8","3","","","","https://mail.ducksters.com/geography/country/united_states_history_timeline.php","초안","","",""],
+    ["N1804-01","아메리카","중남미","세계","아이티 독립","1804","","","확실","나라","노예였던 사람들이 싸워 이겨 프랑스에서 독립함","","","","","2","3","2","1","1","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1822-01","아메리카","중남미","세계","브라질 독립","1822","","","확실","나라","브라질이 포르투갈에서 독립함","","","","","1","3","2","0","2","","","8","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1824-01","아메리카","중남미","세계","남아메리카의 독립","1824","","","확실","전쟁","볼리바르가 이끈 군대가 스페인군을 이겨 여러 나라가 독립함","","","","","2","3","2","0","2","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1862-01","아메리카","중남미","세계","프랑스의 멕시코 침입","1862","","","확실","전쟁","프랑스군이 멕시코에 쳐들어가 황제를 세움","","","","","2","2","0","0","1","","","5","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1888-01","아메리카","중남미","세계","브라질 노예제 폐지","1888","","","확실","나라","브라질이 노예 제도를 없앰","","","","","1","2","1","0","1","","","5","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1910-01","아메리카","중남미","세계","멕시코 혁명","1910","","","확실","나라","오래 다스린 독재자에 맞서 농민과 시민이 일어남","","","","","1","3","2","0","1","","","7","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1959-01","아메리카","중남미","세계","쿠바 혁명","1959","","","확실","나라","카스트로가 이끈 사람들이 독재 정부를 무너뜨림","","","","","2","2","2","2","1","","","9","3","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
+    ["N1982-01","아메리카","중남미","세계","포클랜드 전쟁","1982","","","확실","전쟁","아르헨티나와 영국이 섬을 두고 싸워 영국이 이김","","","","","2","1","1","0","1","","","5","2","","","","https://www.yachana.org/teaching/resources/chron.html","초안","","",""],
   ],
   "시대": [
     ["번호","지역","나라","줄","이름","시작 연도","끝 연도","색","상태"],
@@ -1082,8 +1131,8 @@ const Bubble = (() => {
 const Panel = (() => {
   const $ = id => document.getElementById(id), add = Bubble.add;
   const picker = $('picker'), box = $('find'), found = $('found'), world = $('world'), places = $('places');
-  const on = { pick() {}, card() {}, close() {} }; // app.js가 채운다
-  let data = { lands: [], events: [], eras: [], shortcuts: [] };
+  const on = { pick() {}, card() {}, close() {}, choose() {} }; // app.js가 채운다
+  let data = { lands: [], events: [], eras: [], shortcuts: [], entries: [], chosen: null }, shown = null, others = false; // others: 고르지 않은 나라까지 모음에 보이기
 
   function item(parent, name, when, press) {
     const el = add(parent, 'button', 'item');
@@ -1115,7 +1164,13 @@ const Panel = (() => {
   function show(p) {
     $('picked').textContent = p.name + (p.item.region ? ` ${Table.when(p.item)}` : '');
     places.replaceChildren();
-    for (const l of World.world(p, data)) {
+    shown = p;
+    if (data.chosen) {
+      const more = add(places, 'button', 'more', others ? '고른 나라만 보기' : '다른 나라까지 보기');
+      more.type = 'button';
+      more.addEventListener('click', () => { others = !others; show(shown); places.querySelector('.more').focus(); });
+    }
+    for (const l of World.world(p, data, others ? null : only())) {
       const part = add(places, 'section', l.kind === 'land' ? 'country' : 'region');
       part.style.setProperty('--c', Layout.strong(l.color));
       const head = add(part, l.kind === 'land' ? 'h4' : 'h3', '', l.name);
@@ -1132,9 +1187,55 @@ const Panel = (() => {
   }
   $('shut').addEventListener('click', () => on.close());
 
+  /* ---------- 나라 고르기 ---------- */
+  // 아무것도 고르지 않은 것이 "모두 보기"다. 그래서 하나도 안 보이는 때는 없다.
+  const only = () => data.chosen && ((region, land) => data.chosen.includes(`${region}/${land}`));
+  const chooser = $('chooser');
+  function check(parent, cls, text, on, half, press) {
+    const label = add(parent, 'label', cls), input = add(label, 'input');
+    input.type = 'checkbox';
+    input.checked = on;
+    input.indeterminate = half;
+    label.append(text);
+    input.addEventListener('change', () => press(text));
+    return label;
+  }
+  function choices(focus) {
+    const { entries, chosen } = data, at = chooser.scrollTop, set = new Set(chosen || []);
+    const flip = keys => {
+      const off = keys.every(k => set.has(k));
+      keys.forEach(k => off ? set.delete(k) : set.add(k));
+      on.choose(set.size && set.size < entries.length ? entries.map(e => e.key).filter(k => set.has(k)) : null);
+    };
+    chooser.replaceChildren();
+    const head = add(chooser, 'header');
+    add(head, 'p', '', chosen ? $('choose').textContent : '지금은 모두 보여요. 보고 싶은 나라를 누르면 그 나라만 남아요.');
+    if (chosen) {
+      const all = add(head, 'button', 'more', '모두 보기');
+      all.type = 'button';
+      all.addEventListener('click', () => on.choose(null));
+    }
+    for (const region of new Set(entries.map(e => e.region))) {
+      const mine = entries.filter(e => e.region === region), keys = mine.map(e => e.key), n = keys.filter(k => set.has(k)).length;
+      const box = add(chooser, 'fieldset');
+      box.style.setProperty('--c', Layout.strong(mine[0].color));
+      check(box, 'check region', region, n === keys.length, n > 0 && n < keys.length, () => { flip(keys); choices(region); });
+      if (mine.length > 1) for (const e of mine) check(box, 'check', e.name, set.has(e.key), false, () => { flip([e.key]); choices(e.key); }).dataset.key = e.key;
+      box.firstChild.dataset.key = region;
+    }
+    chooser.scrollTop = at;
+    if (focus) [...chooser.querySelectorAll('label')].find(l => l.dataset.key === focus)?.firstChild.focus({ preventScroll: true });
+  }
+  chooser.addEventListener('beforetoggle', e => { if (e.newState === 'open') choices(); });
+
   return {
     on, show,
-    use(next) { data = next; if (picker.matches(':popover-open')) fill(); },
+    use(next) {
+      data = { ...data, ...next };
+      if (!data.chosen) others = false;
+      if (picker.matches(':popover-open')) fill();
+      if (chooser.matches(':popover-open')) choices();
+    },
     top() { places.scrollTop = 0; world.focus({ preventScroll: true }); },
     hide() { world.hidden = true; },
   };
@@ -1150,21 +1251,25 @@ const Panel = (() => {
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
 
-  let all = { lands: [], events: [], eras: [], shortcuts: [] }, lands = [], events = [], eras = [];
+  let all = { lands: [], events: [], eras: [], shortcuts: [] }, lands = [], events = [], eras = [], entries = [];
   let lanes = [], W = 0, H = 0, homeH = 0, restH = 0, longH = 0, small = false;
   let zoom = 1, left = 0, mid = 0.5, top = 0, real = false, frame = 0, glide = 0;
   let picked = null, seek = null; // 고른 시기(World.period), 모음에서 누른 사건. 둘은 묶이지 않고 늘 카드로 보인다.
   const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
+  let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
   try {
     const v = JSON.parse(localStorage.getItem(VIEW));
     if (v) ({ zoom, mid, top, real, closed } = v);
+    if (Array.isArray(v?.chosen)) chosen = v.chosen;
   } catch { /* 저장이 막힌 브라우저 */ }
   const isClosed = region => closed[region] ?? Math.min(innerWidth, innerHeight) < 600;
 
   /* ---------- 요소 만들기 ---------- */
   const home = add(stage, 'div', 'home'), rest = add(stage, 'div', 'rest'), long = add(rest, 'div', 'long');
   const whole = add(add(stage, 'div', 'whole'), 'i'), axis = add(stage, 'div', 'axis'), span = add(axis, 'div', 'span');
+  const note = add(stage, 'p', 'note');
+  note.setAttribute('role', 'status');
   const cards = new Map(), ticks = new Map();
 
   // 표가 바뀌거나 "확인 전 사건도 보기"를 바꿨을 때
@@ -1175,7 +1280,14 @@ const Panel = (() => {
     events = all.events.filter(placed).sort((a, b) => a.t - b.t);
     eras = all.eras.filter(placed);
     const shortcuts = all.shortcuts.filter(s => show(s) && (events.includes(s.item) || eras.includes(s.item))).sort((a, b) => a.order - b.order);
-    Panel.use({ lands, events, eras, shortcuts });
+    // 고를 수 있는 나라. '나라' 장에 없어도 "여러 나라"로 적힌 것이 있으면 그 지역 끝에 더한다.
+    const loose = new Map([...events, ...eras].filter(x => !x.land && !lands.some(l => l.region === x.region && l.name === HT.MANY)).map(x => [x.region, lands.find(l => l.region === x.region)]));
+    const inHome = lands.length ? [...lands].sort((a, b) => a.order - b.order)[0].region : '';
+    entries = [...lands].sort((a, b) => a.order - b.order).concat([...loose.values()].filter(l => l.region !== inHome).map(l => ({ ...l, name: HT.MANY })))
+      .map(({ region, name, color }) => ({ region, name, color, key: `${region}/${name}` }));
+    chosen = chosen?.filter(k => entries.some(e => e.key === k)) || null;
+    if (!chosen?.length) chosen = null;
+    Panel.use({ lands, events, eras, shortcuts, entries, chosen });
     cards.forEach(c => c.el.remove());
     cards.clear();
     for (const e of events) {
@@ -1209,13 +1321,13 @@ const Panel = (() => {
   // 줄을 다시 만든다. 지역을 접거나 폈을 때도 부른다.
   function fold() {
     lanes.forEach(l => l.el.remove());
-    lanes = Layout.lanesOf(lands, isClosed).map(l => {
+    lanes = Layout.lanesOf(lands, isClosed, chosen && ((region, land) => chosen.includes(`${region}/${land}`))).map(l => {
       const el = add(l.kind === 'home' ? home : long, 'section', `lane ${l.kind}`);
       el.setAttribute('aria-label', l.name);
       el.style.setProperty('--c', Layout.strong(l.color));
       const bands = add(el, 'div', 'bands'), items = add(el, 'div', 'items');
-      const name = add(el, l.land ? 'h2' : 'button', 'name', l.name);
-      if (!l.land) {
+      const name = add(el, l.land || chosen ? 'h2' : 'button', 'name', l.name); // 나라를 고른 동안에는 접지 않는다
+      if (name.type) {
         name.type = 'button';
         name.setAttribute('aria-expanded', l.kind === 'open');
         name.addEventListener('click', () => turn({ [l.region]: l.kind === 'open' }, l.region));
@@ -1232,12 +1344,20 @@ const Panel = (() => {
     for (const era of eras) {
       const l = lanes[Layout.laneFor(lanes, era)];
       if (!l) continue;
-      const el = add(l.bands, 'div', 'band');
+      const el = add(l.bands, 'button', 'band');
+      el.type = 'button';
+      el.tabIndex = -1;
       el.style.background = era.color;
+      el.setAttribute('aria-label', `${era.name} ${Table.when(era)}, 이 시대로 확대`);
       l.eras.push({ ...era, el, label: add(el, 'span', '', era.name) });
     }
     for (const l of lanes) l.span = add(l.bands, 'div', 'span');
     $('fold').textContent = lanes.some(l => l.kind === 'closed') ? '모두 펴기' : '모두 접기';
+    const real = (chosen || []).filter(k => !k.endsWith('/' + HT.MANY)).length;
+    $('choose').textContent = !chosen ? '나라 고르기' : real ? `나라 ${real}곳만 보는 중` : '여러 나라만 보는 중';
+    $('choose').classList.toggle('on', !!chosen);
+    $('fold').hidden = !!chosen;
+    $('everyone').hidden = !chosen;
     arrange();
   }
 
@@ -1339,6 +1459,46 @@ const Panel = (() => {
     }, done);
   }
 
+  /* ---------- 전체 보기, 나라 고르기, 시대로 가기 ---------- */
+  const tell = text => {
+    note.textContent = text;
+    note.classList.add('on');
+    clearTimeout(tell.wait);
+    tell.wait = setTimeout(() => note.classList.remove('on'), 2600);
+  };
+  $('back').addEventListener('click', () => { Bubble.close(); fly(1, 0.5, 0); }); // 고른 나라는 그대로 둔다
+
+  function choose(next) {
+    Bubble.close();
+    chosen = next;
+    top = 0;
+    Panel.use({ chosen });
+    fold();
+    if (picked) Panel.show(picked);
+  }
+  $('everyone').addEventListener('click', () => { choose(null); $('choose').focus(); });
+  // 숨긴 나라의 것으로 가려면 그 나라를 켠다.
+  function reveal(item) {
+    const e = entries.find(e => e.key === `${item.region}/${item.land || HT.MANY}`);
+    if (!chosen || !e || chosen.includes(e.key)) return;
+    const next = [...chosen, e.key];
+    chosen = next.length < entries.length ? next : null;
+    Panel.use({ chosen });
+    tell(`${e.name === HT.MANY ? `${e.region} ${HT.MANY}` : e.name} 줄도 켰어요`);
+  }
+
+  const today = new Date(), NOW = Layout.time(today.getFullYear(), [today.getMonth() + 1, today.getDate()]);
+  // 그 시대의 처음과 끝이 화면 너비를 채우게. 양 끝에 4%씩 여유를 둔다. 이어지는 시대는 오늘까지.
+  function toEra(era) {
+    const [a, b] = [era.from, era.open ? Math.min(NOW, era.to) : era.to].map(t => Layout.place(t, real));
+    Bubble.close();
+    lanes.forEach(l => l.eras.forEach(e => e.el.classList.toggle('lit', e === era)));
+    clearTimeout(toEra.wait);
+    toEra.wait = setTimeout(() => era.el.classList.remove('lit'), 2600);
+    tell(`${era.name} ${(Table.when(era) + (era.open ? ' 오늘까지' : '')).replace(/ /g, '\u00a0')}`);
+    fly(0.92 / (b - a), (a + b) / 2, top);
+  }
+
   /* ---------- 시기 고르기 ---------- */
   // 그 줄이 다 보이게 하는 세로 자리. 이미 보이면 지금 그대로.
   const topOf = l => !l || l.kind === 'home' || (l.y >= top && l.y + l.h <= top + restH) ? top : l.y - Math.max(0, restH - l.h) / 2;
@@ -1351,6 +1511,7 @@ const Panel = (() => {
   }
   function pick(p) {
     Bubble.close();
+    reveal(p.item);
     picked = p;
     seek = null;
     Panel.show(p);
@@ -1366,11 +1527,13 @@ const Panel = (() => {
   // 모음에서 누른 사건의 카드로 간다.
   function visit(e) {
     Bubble.close();
+    reveal(e);
     seek = e;
     fold();
+    if (picked) Panel.show(picked);
     fly(zoom, Layout.place(e.t, real), topOf(lanes.find(l => l.events.includes(e))), () => Bubble.event(e, cards.get(e.id).el.getBoundingClientRect()));
   }
-  Object.assign(Panel.on, { pick, close: unpick, card: visit });
+  Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
   Bubble.world = e => pick(World.period(e));
 
   /* ---------- 그리기 ---------- */
@@ -1465,6 +1628,13 @@ const Panel = (() => {
       label.style.left = x - from + 'px';
       label.style.visibility = x + w + 4 <= Math.min(b, W) ? '' : 'hidden';
     }
+    // 자판으로는 줄마다 한 번만 멈추고, 그 안에서 화살표로 시대를 옮긴다.
+    const tab = l.eras.find(era => era === l.tab && !era.el.hidden) || l.eras.find(era => !era.el.hidden);
+    if (tab !== l.tab) {
+      if (l.tab) l.tab.el.tabIndex = -1;
+      if (tab) tab.el.tabIndex = 0;
+      l.tab = tab;
+    }
   }
 
   // 눈금 숫자. 구간마다 글자가 겹치지 않는 가장 촘촘한 간격을 고른다.
@@ -1493,7 +1663,7 @@ const Panel = (() => {
 
   /* ---------- 손과 마우스 ---------- */
   const touches = new Map();
-  let moved = false;
+  let moved = false, shut = false; // 끌었는지, 떠 있던 창을 닫으려고 누른 것인지
   const atX = x => x - stage.getBoundingClientRect().right + W;
 
   stage.addEventListener('wheel', e => {
@@ -1509,7 +1679,7 @@ const Panel = (() => {
   stage.addEventListener('pointerdown', e => {
     if (e.button) return;
     stop();
-    if (!touches.size) moved = false;
+    if (!touches.size) { moved = false; shut = !!document.querySelector(':popover-open'); }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   });
   addEventListener('pointermove', e => {
@@ -1532,10 +1702,33 @@ const Panel = (() => {
   // 끌고 나서 손을 뗀 것은 누른 것이 아니다.
   stage.addEventListener('click', e => { if (moved && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);
 
+  // 카드가 없는 곳을 누르면 그 시대로 간다.
+  stage.addEventListener('click', e => {
+    if (e.target.closest('.card, .chip, .name')) return;
+    const l = lanes.find(l => l.el === e.target.closest('.lane'));
+    if (!l || (e.detail && shut)) return;
+    const spanOf = era => [era.from, era.to].map(t => Layout.place(t, real) * W * zoom - left);
+    const era = e.detail ? Layout.eraAt(l.eras, atX(e.clientX), spanOf) : l.eras.find(x => x.el === e.target);
+    if (era) toEra(era);
+  });
+  // 시대에 멈춰 있을 때 왼쪽, 오른쪽 화살표는 앞뒤 시대로
+  function step(el, way) {
+    const l = lanes.find(l => l.el === el.closest('.lane')), next = l.eras[l.eras.findIndex(x => x.el === el) + way];
+    if (!next) return;
+    const [a, b] = [next.from, next.to].map(t => Layout.place(t, real) * W * zoom);
+    if (b < left + 20 || a > left + W - 20) go(zoom, (a + b) / 2 - W / 2);
+    l.tab.el.tabIndex = -1;
+    l.tab = next;
+    next.el.hidden = false;
+    next.el.tabIndex = 0;
+    next.el.focus({ preventScroll: true });
+  }
+
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && picked && !document.querySelector(':popover-open')) return unpick();
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way || e.target === slider || e.target.closest('[popover], #world')) return;
+    if (way[0] && e.target.matches('.band')) { e.preventDefault(); return step(e.target, way[0]); }
     stop();
     Bubble.close();
     go(zoom, left + way[0] * W / 4, top + way[1] * 80);
@@ -1555,7 +1748,7 @@ const Panel = (() => {
   });
   // 넘긴 자리와 접은 상태를 기기에 기억한다.
   function remember() {
-    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, top, real, closed })); } catch { /* 저장이 막힌 브라우저 */ }
+    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, top, real, closed, chosen })); } catch { /* 저장이 막힌 브라우저 */ }
   }
   addEventListener('pagehide', remember);
   let seen = '';

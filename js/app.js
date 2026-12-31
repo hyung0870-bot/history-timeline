@@ -6,21 +6,25 @@
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
 
-  let all = { lands: [], events: [], eras: [], shortcuts: [] }, lands = [], events = [], eras = [];
+  let all = { lands: [], events: [], eras: [], shortcuts: [] }, lands = [], events = [], eras = [], entries = [];
   let lanes = [], W = 0, H = 0, homeH = 0, restH = 0, longH = 0, small = false;
   let zoom = 1, left = 0, mid = 0.5, top = 0, real = false, frame = 0, glide = 0;
   let picked = null, seek = null; // 고른 시기(World.period), 모음에서 누른 사건. 둘은 묶이지 않고 늘 카드로 보인다.
   const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
+  let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
   try {
     const v = JSON.parse(localStorage.getItem(VIEW));
     if (v) ({ zoom, mid, top, real, closed } = v);
+    if (Array.isArray(v?.chosen)) chosen = v.chosen;
   } catch { /* 저장이 막힌 브라우저 */ }
   const isClosed = region => closed[region] ?? Math.min(innerWidth, innerHeight) < 600;
 
   /* ---------- 요소 만들기 ---------- */
   const home = add(stage, 'div', 'home'), rest = add(stage, 'div', 'rest'), long = add(rest, 'div', 'long');
   const whole = add(add(stage, 'div', 'whole'), 'i'), axis = add(stage, 'div', 'axis'), span = add(axis, 'div', 'span');
+  const note = add(stage, 'p', 'note');
+  note.setAttribute('role', 'status');
   const cards = new Map(), ticks = new Map();
 
   // 표가 바뀌거나 "확인 전 사건도 보기"를 바꿨을 때
@@ -31,7 +35,14 @@
     events = all.events.filter(placed).sort((a, b) => a.t - b.t);
     eras = all.eras.filter(placed);
     const shortcuts = all.shortcuts.filter(s => show(s) && (events.includes(s.item) || eras.includes(s.item))).sort((a, b) => a.order - b.order);
-    Panel.use({ lands, events, eras, shortcuts });
+    // 고를 수 있는 나라. '나라' 장에 없어도 "여러 나라"로 적힌 것이 있으면 그 지역 끝에 더한다.
+    const loose = new Map([...events, ...eras].filter(x => !x.land && !lands.some(l => l.region === x.region && l.name === HT.MANY)).map(x => [x.region, lands.find(l => l.region === x.region)]));
+    const inHome = lands.length ? [...lands].sort((a, b) => a.order - b.order)[0].region : '';
+    entries = [...lands].sort((a, b) => a.order - b.order).concat([...loose.values()].filter(l => l.region !== inHome).map(l => ({ ...l, name: HT.MANY })))
+      .map(({ region, name, color }) => ({ region, name, color, key: `${region}/${name}` }));
+    chosen = chosen?.filter(k => entries.some(e => e.key === k)) || null;
+    if (!chosen?.length) chosen = null;
+    Panel.use({ lands, events, eras, shortcuts, entries, chosen });
     cards.forEach(c => c.el.remove());
     cards.clear();
     for (const e of events) {
@@ -65,13 +76,13 @@
   // 줄을 다시 만든다. 지역을 접거나 폈을 때도 부른다.
   function fold() {
     lanes.forEach(l => l.el.remove());
-    lanes = Layout.lanesOf(lands, isClosed).map(l => {
+    lanes = Layout.lanesOf(lands, isClosed, chosen && ((region, land) => chosen.includes(`${region}/${land}`))).map(l => {
       const el = add(l.kind === 'home' ? home : long, 'section', `lane ${l.kind}`);
       el.setAttribute('aria-label', l.name);
       el.style.setProperty('--c', Layout.strong(l.color));
       const bands = add(el, 'div', 'bands'), items = add(el, 'div', 'items');
-      const name = add(el, l.land ? 'h2' : 'button', 'name', l.name);
-      if (!l.land) {
+      const name = add(el, l.land || chosen ? 'h2' : 'button', 'name', l.name); // 나라를 고른 동안에는 접지 않는다
+      if (name.type) {
         name.type = 'button';
         name.setAttribute('aria-expanded', l.kind === 'open');
         name.addEventListener('click', () => turn({ [l.region]: l.kind === 'open' }, l.region));
@@ -88,12 +99,20 @@
     for (const era of eras) {
       const l = lanes[Layout.laneFor(lanes, era)];
       if (!l) continue;
-      const el = add(l.bands, 'div', 'band');
+      const el = add(l.bands, 'button', 'band');
+      el.type = 'button';
+      el.tabIndex = -1;
       el.style.background = era.color;
+      el.setAttribute('aria-label', `${era.name} ${Table.when(era)}, 이 시대로 확대`);
       l.eras.push({ ...era, el, label: add(el, 'span', '', era.name) });
     }
     for (const l of lanes) l.span = add(l.bands, 'div', 'span');
     $('fold').textContent = lanes.some(l => l.kind === 'closed') ? '모두 펴기' : '모두 접기';
+    const real = (chosen || []).filter(k => !k.endsWith('/' + HT.MANY)).length;
+    $('choose').textContent = !chosen ? '나라 고르기' : real ? `나라 ${real}곳만 보는 중` : '여러 나라만 보는 중';
+    $('choose').classList.toggle('on', !!chosen);
+    $('fold').hidden = !!chosen;
+    $('everyone').hidden = !chosen;
     arrange();
   }
 
@@ -195,6 +214,46 @@
     }, done);
   }
 
+  /* ---------- 전체 보기, 나라 고르기, 시대로 가기 ---------- */
+  const tell = text => {
+    note.textContent = text;
+    note.classList.add('on');
+    clearTimeout(tell.wait);
+    tell.wait = setTimeout(() => note.classList.remove('on'), 2600);
+  };
+  $('back').addEventListener('click', () => { Bubble.close(); fly(1, 0.5, 0); }); // 고른 나라는 그대로 둔다
+
+  function choose(next) {
+    Bubble.close();
+    chosen = next;
+    top = 0;
+    Panel.use({ chosen });
+    fold();
+    if (picked) Panel.show(picked);
+  }
+  $('everyone').addEventListener('click', () => { choose(null); $('choose').focus(); });
+  // 숨긴 나라의 것으로 가려면 그 나라를 켠다.
+  function reveal(item) {
+    const e = entries.find(e => e.key === `${item.region}/${item.land || HT.MANY}`);
+    if (!chosen || !e || chosen.includes(e.key)) return;
+    const next = [...chosen, e.key];
+    chosen = next.length < entries.length ? next : null;
+    Panel.use({ chosen });
+    tell(`${e.name === HT.MANY ? `${e.region} ${HT.MANY}` : e.name} 줄도 켰어요`);
+  }
+
+  const today = new Date(), NOW = Layout.time(today.getFullYear(), [today.getMonth() + 1, today.getDate()]);
+  // 그 시대의 처음과 끝이 화면 너비를 채우게. 양 끝에 4%씩 여유를 둔다. 이어지는 시대는 오늘까지.
+  function toEra(era) {
+    const [a, b] = [era.from, era.open ? Math.min(NOW, era.to) : era.to].map(t => Layout.place(t, real));
+    Bubble.close();
+    lanes.forEach(l => l.eras.forEach(e => e.el.classList.toggle('lit', e === era)));
+    clearTimeout(toEra.wait);
+    toEra.wait = setTimeout(() => era.el.classList.remove('lit'), 2600);
+    tell(`${era.name} ${(Table.when(era) + (era.open ? ' 오늘까지' : '')).replace(/ /g, '\u00a0')}`);
+    fly(0.92 / (b - a), (a + b) / 2, top);
+  }
+
   /* ---------- 시기 고르기 ---------- */
   // 그 줄이 다 보이게 하는 세로 자리. 이미 보이면 지금 그대로.
   const topOf = l => !l || l.kind === 'home' || (l.y >= top && l.y + l.h <= top + restH) ? top : l.y - Math.max(0, restH - l.h) / 2;
@@ -207,6 +266,7 @@
   }
   function pick(p) {
     Bubble.close();
+    reveal(p.item);
     picked = p;
     seek = null;
     Panel.show(p);
@@ -222,11 +282,13 @@
   // 모음에서 누른 사건의 카드로 간다.
   function visit(e) {
     Bubble.close();
+    reveal(e);
     seek = e;
     fold();
+    if (picked) Panel.show(picked);
     fly(zoom, Layout.place(e.t, real), topOf(lanes.find(l => l.events.includes(e))), () => Bubble.event(e, cards.get(e.id).el.getBoundingClientRect()));
   }
-  Object.assign(Panel.on, { pick, close: unpick, card: visit });
+  Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
   Bubble.world = e => pick(World.period(e));
 
   /* ---------- 그리기 ---------- */
@@ -321,6 +383,13 @@
       label.style.left = x - from + 'px';
       label.style.visibility = x + w + 4 <= Math.min(b, W) ? '' : 'hidden';
     }
+    // 자판으로는 줄마다 한 번만 멈추고, 그 안에서 화살표로 시대를 옮긴다.
+    const tab = l.eras.find(era => era === l.tab && !era.el.hidden) || l.eras.find(era => !era.el.hidden);
+    if (tab !== l.tab) {
+      if (l.tab) l.tab.el.tabIndex = -1;
+      if (tab) tab.el.tabIndex = 0;
+      l.tab = tab;
+    }
   }
 
   // 눈금 숫자. 구간마다 글자가 겹치지 않는 가장 촘촘한 간격을 고른다.
@@ -349,7 +418,7 @@
 
   /* ---------- 손과 마우스 ---------- */
   const touches = new Map();
-  let moved = false;
+  let moved = false, shut = false; // 끌었는지, 떠 있던 창을 닫으려고 누른 것인지
   const atX = x => x - stage.getBoundingClientRect().right + W;
 
   stage.addEventListener('wheel', e => {
@@ -365,7 +434,7 @@
   stage.addEventListener('pointerdown', e => {
     if (e.button) return;
     stop();
-    if (!touches.size) moved = false;
+    if (!touches.size) { moved = false; shut = !!document.querySelector(':popover-open'); }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   });
   addEventListener('pointermove', e => {
@@ -388,10 +457,33 @@
   // 끌고 나서 손을 뗀 것은 누른 것이 아니다.
   stage.addEventListener('click', e => { if (moved && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);
 
+  // 카드가 없는 곳을 누르면 그 시대로 간다.
+  stage.addEventListener('click', e => {
+    if (e.target.closest('.card, .chip, .name')) return;
+    const l = lanes.find(l => l.el === e.target.closest('.lane'));
+    if (!l || (e.detail && shut)) return;
+    const spanOf = era => [era.from, era.to].map(t => Layout.place(t, real) * W * zoom - left);
+    const era = e.detail ? Layout.eraAt(l.eras, atX(e.clientX), spanOf) : l.eras.find(x => x.el === e.target);
+    if (era) toEra(era);
+  });
+  // 시대에 멈춰 있을 때 왼쪽, 오른쪽 화살표는 앞뒤 시대로
+  function step(el, way) {
+    const l = lanes.find(l => l.el === el.closest('.lane')), next = l.eras[l.eras.findIndex(x => x.el === el) + way];
+    if (!next) return;
+    const [a, b] = [next.from, next.to].map(t => Layout.place(t, real) * W * zoom);
+    if (b < left + 20 || a > left + W - 20) go(zoom, (a + b) / 2 - W / 2);
+    l.tab.el.tabIndex = -1;
+    l.tab = next;
+    next.el.hidden = false;
+    next.el.tabIndex = 0;
+    next.el.focus({ preventScroll: true });
+  }
+
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && picked && !document.querySelector(':popover-open')) return unpick();
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way || e.target === slider || e.target.closest('[popover], #world')) return;
+    if (way[0] && e.target.matches('.band')) { e.preventDefault(); return step(e.target, way[0]); }
     stop();
     Bubble.close();
     go(zoom, left + way[0] * W / 4, top + way[1] * 80);
@@ -411,7 +503,7 @@
   });
   // 넘긴 자리와 접은 상태를 기기에 기억한다.
   function remember() {
-    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, top, real, closed })); } catch { /* 저장이 막힌 브라우저 */ }
+    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, top, real, closed, chosen })); } catch { /* 저장이 막힌 브라우저 */ }
   }
   addEventListener('pagehide', remember);
   let seen = '';

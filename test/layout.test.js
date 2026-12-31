@@ -24,6 +24,17 @@ const open = L.lanesOf(few, () => false), shut = L.lanesOf(few, () => true), at 
 assert.deepEqual([at(open, '유럽', null, 1), at(open, '유럽', '독일', 1), at(open, '한국', null, 3), at(open, '유럽', '숨긴 나라', 5)], [1, 2, 0, -1]);
 assert.deepEqual([at(shut, '유럽', '독일', 3), at(shut, '유럽', '독일', 2), at(shut, '유럽', null, undefined), at(shut, '유럽', '독일', undefined)], [1, -1, 1, -1]);
 
+// 나라를 고르면 고른 줄만. 한국을 빼도 다른 지역이 맨 위에 고정되지 않는다
+const some = (...keys) => L.lanesOf(few, () => true, (r, l) => keys.includes(`${r}/${l}`)).map(l => `${l.kind} ${l.name}`);
+assert.deepEqual(some('유럽/독일', '중동/이집트'), ['land 독일', 'land 이집트']);
+assert.deepEqual(some('한국/한국', '유럽/여러 나라'), ['home 한국', 'open 유럽 여러 나라']);
+const part = L.lanesOf(few, () => true, (r, l) => l === '독일');
+assert.deepEqual([at(part, '유럽', '독일', 1), at(part, '유럽', null, 5), at(part, '중동', '이집트', 5)], [0, -1, -1]);
+
+// 시대 띠 누르기: 좁은 띠도 손가락 너비로, 겹치면 좁은 것 먼저
+const spans = { 넓음: [0, 400], 좁음: [400, 406], 더좁음: [406, 410], 끝: [410, 900] }, hit = x => L.eraAt(Object.keys(spans), x, k => spans[k]);
+assert.deepEqual([hit(200), hit(390), hit(403), hit(409), hit(425), hit(600), hit(-5)], ['넓음', '좁음', '좁음', '더좁음', '더좁음', '끝', undefined]);
+
 const zooms = [];
 for (let z = 1; z < 90; z *= 1.07) zooms.push(z);
 zooms.push(...C.SCALES);

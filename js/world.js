@@ -18,9 +18,9 @@
   }
 
   /* 그 시기의 세계. 접은 줄이나 화면과 상관없이 편 연표의 줄마다 { eras: 그때의 시대, during: 겹치는 사건, near: 앞뒤 사건 }.
-     near의 years는 몇 년 떨어졌는지(앞은 음수). */
-  function world(p, { lands, events, eras }) {
-    const lanes = L.lanesOf(lands, () => false).map(l => ({ ...l, eras: [], during: [], near: [] }));
+     only가 있으면 고른 나라만(layout.js의 lanesOf). near의 years는 몇 년 떨어졌는지(앞은 음수). */
+  function world(p, { lands, events, eras }, only) {
+    const lanes = L.lanesOf(lands, () => false, only).map(l => ({ ...l, eras: [], during: [], near: [] }));
     const put = (x, k, v) => lanes[L.laneFor(lanes, x)]?.[k].push(v);
     // 시대는 끝나는 해와 시작하는 해가 같아서, 여러 해일 때는 맞닿기만 한 시대를 뺀다. 한 해면 바뀐 두 시대를 다 넣는다.
     const touch = p.start === p.end ? 0 : 1;
