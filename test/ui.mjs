@@ -1,4 +1,4 @@
-// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [closed|opened|hands|world|seek|lands|eras|file|speed …]
+// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [closed|opened|hands|world|seek|story|lands|eras|file|speed …]
 // 뒤에 이름을 적으면 그 부분만 한다. speed는 다른 시험과 함께 돌리지 말고 혼자 잰다.
 // 구글 시트는 가짜 답으로 바꿔 시험한다. 그림은 docs/shots에 둔다.
 import assert from 'assert';
@@ -157,15 +157,13 @@ async function hands() {
   const a = await cardAt(page, '산업 혁명');
   await page.mouse.move(a.x + 40, a.y + 30); await page.mouse.down(); await page.mouse.move(a.x - 60, a.y + 30, { steps: 5 }); await page.mouse.up(); await wait();
   assert(Math.abs((await cardAt(page, '산업 혁명')).left - a.left + 100) < 2, '끈 만큼 움직임');
-  assert.equal(await page.locator('#bubble:popover-open').count(), 0);
-  // 누르기: 제목, 연도, 별, 한 줄 설명
+  assert(await page.locator('#story').isHidden());
+  // 누르기: 설명 창이 열리고 Esc로 닫힌다
   const b = await cardAt(page, '산업 혁명');
   await page.mouse.click(b.x + 40, b.y + 40);
-  assert.deepEqual(await page.locator('#bubble > *').allTextContents(), ['산업 혁명', '약 1760~1840년', '★★★★★', EVENTS.find(e => e.title === '산업 혁명').line, '이때 세계는']);
-  await page.screenshot({ path: png('844x390-bubble') });
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#bubble:popover-open').count(), 0);
-  // 묶음: 펼치고, 그 안의 사건을 누르면 말풍선
+  assert.equal(await page.locator('#title').textContent(), '산업 혁명');
+  await page.keyboard.press('Escape'); assert(await page.locator('#story').isHidden()); await wait();
+  // 묶음: 펼치고, 그 안의 사건을 누르면 설명 창
   await slide(page, 1);
   const chip = page.locator('.closed .chip').first(), size = await chip.boundingBox();
   assert(size.width >= 44 && size.height >= 44);
@@ -174,8 +172,8 @@ async function hands() {
   assert.equal(`+${names.length}`, await chip.textContent());
   await page.screenshot({ path: png('844x390-bundle') });
   await page.locator('#bubble .item').first().click();
-  assert.equal(await page.locator('#bubble h2').textContent(), names[0]);
-  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#title').textContent(), names[0]); assert.equal(await page.locator('#bubble:popover-open').count(), 0);
+  await page.keyboard.press('Escape'); await wait();
   // 두 손가락, 한 손가락(가로세로)
   const cdp = await page.context().newCDPSession(page), touch = (type, ps) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ps.map(([x, y], id) => ({ x, y, id })) });
   await touch('touchStart', [[380, 200], [440, 200]]);
@@ -227,10 +225,10 @@ async function table() {
   const page = await open(1600, 900, { ...BASE, 나라: lands, 사건: t }), ctx = page.context(), done = () => page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent));
   const errors = await page.locator('.error').allTextContents();
   console.log(errors.join('\n'), `\n물은 횟수 ${ctx.asked}`);
-  // 틀려서 뺀 사건을 가리키던 바로 가기도 함께 알린다
-  const gone = [2, 11, 12, 13].map(i => BASE.사건[i][at('번호')]), lostCuts = BASE['바로 가기'].filter(r => gone.includes(r[3])).length, wrongs = 4 + lostCuts;
+  // 틀려서 뺀 사건을 가리키던 바로 가기와 연결도 함께 알린다
+  const gone = [3, 12, 13, 14].map(i => BASE.사건[i][at('번호')]), lost = BASE['바로 가기'].filter(r => gone.includes(r[3])).length + BASE.연결.filter(r => gone.includes(r[0]) || gone.includes(r[2])).length, wrongs = 4 + lost;
   assert.equal(errors.length, wrongs);
-  assert(errors[0].startsWith('사건 4번째 줄 "고조선 건국"') && errors[1].startsWith('사건 14번째 줄') && errors[2].startsWith('사건 15번째 줄') && errors[3].includes('아틀란티스') && errors.slice(4).every(e => e.startsWith('바로 가기')));
+  assert(errors[0].startsWith('사건 4번째 줄 "고조선 건국"') && errors[1].startsWith('사건 14번째 줄') && errors[2].startsWith('사건 15번째 줄') && errors[3].includes('아틀란티스') && errors.slice(4).every(e => /^(바로 가기|연결)/.test(e)));
   assert.equal(await page.locator('.lane').last().locator('.name').textContent(), '오스트레일리아');
   assert.equal(await page.locator('.card').count(), N - 4 - 1);
   assert.equal(await page.locator('.card img').count(), 0);
@@ -240,7 +238,7 @@ async function table() {
   await page.click('#parent'); await page.screenshot({ path: png('1600x900-errors') });
   // 바뀐 것이 없으면 한 줄씩 다시 읽지 않는다
   ctx.asked = 0; await page.click('#again'); await done();
-  assert.equal(ctx.asked, 8);
+  assert.equal(ctx.asked, 10);
   // 고치면 바뀌고, 인터넷이 끊기면 마지막 표를 쓴다
   const u = copy(); u[1][at('제목')] = '글자의 시작'; ctx.sheets.사건 = u;
   await page.click('#again'); await page.waitForFunction(() => [...document.querySelectorAll('.card b')].some(b => b.textContent === '글자의 시작'));
@@ -312,12 +310,12 @@ async function world(w, h) {
   const items = await page.locator('#places .item').count(), titles = await page.locator('#places .item b').allTextContents();
   for (let i = 0; i < items; i++) {
     await page.locator('#places .item').nth(i).click();
-    await page.waitForFunction(t => document.querySelector('#bubble:popover-open h2')?.textContent === t, titles[i], { timeout: 5000 });
+    await page.waitForFunction(t => document.querySelector('#story:not([hidden]) h2')?.textContent === t, titles[i], { timeout: 5000 }); await settle(page);
     const ok = await page.evaluate(t => { const c = document.querySelector('.card.now'), r = c?.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(); return c && !c.hidden && !c.closest('[hidden]') && c.querySelector('b').textContent === t && r.left >= s.left && r.right <= s.right + 0.5 && r.top >= s.top - 0.5 && r.bottom <= s.bottom - 26; }, titles[i]);
     if (!ok) note(`${titles[i]} 카드로 못 감`);
     if (await page.evaluate(() => { const s = document.querySelector('.axis .span').getBoundingClientRect(), a = document.querySelector('.axis').getBoundingClientRect(); return s.width && (s.left < a.left - 0.5 || s.right > a.right + 0.5); })) note(`${titles[i]}로 간 뒤 눈금의 띠가 삐져나옴`);
     if (i % 9 === 0) (await inspect(page)).out.forEach(x => note(`${titles[i]}로 간 뒤 ${x}`));
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); assert(await page.locator('#world').isVisible(), '설명 창을 닫으면 모음으로');
   }
   // 닫으면 띠도 사라지고 연표가 넓어진다
   const wide = await page.evaluate(() => document.getElementById('stage').clientWidth * document.getElementById('stage').clientHeight);
@@ -347,13 +345,13 @@ async function seek() {
   await page.click('#when');
   const steps = await page.evaluate(() => new Promise(r => { const seen = new Set(), t0 = performance.now(); [...document.querySelectorAll('#found .item')].find(b => b.textContent.startsWith('제2차')).click(); const f = () => { seen.add(document.querySelector('.whole i').style.transform); performance.now() - t0 < 1100 ? requestAnimationFrame(f) : r(seen.size); }; f(); }));
   assert(steps > 20, `옮겨 가는 장면 ${steps}`);
-  // 카드의 말풍선에서
+  // 카드의 설명 창에서
   const near = await cardAt(page, '제2차 세계 대전'); await page.mouse.click(near.x + 60, near.y + 40);
-  assert.equal(await page.locator('#bubble .more').textContent(), '이때 세계는');
-  await page.keyboard.press('Escape'); assert(await page.locator('#world').isVisible(), '말풍선을 닫아도 모음은 그대로');
+  assert.equal(await page.locator('#tale > .more').textContent(), '이때 세계는'); assert(await page.locator('#world').isHidden());
+  await page.keyboard.press('Escape'); assert(await page.locator('#world').isVisible(), '설명을 닫으면 모음으로');
   const other = await page.evaluate(() => { const c = [...document.querySelectorAll('.lane:not([hidden]) .card:not([hidden])')].find(c => { const r = c.getBoundingClientRect(); return r.left > 100 && r.right < 800 && r.top > 50 && r.bottom < 700 && !c.textContent.includes('제2차 세계 대전'); }); const r = c.getBoundingClientRect(); return { t: c.querySelector('b').textContent, x: r.left + 40, y: r.bottom - 8 }; });
-  await page.mouse.click(other.x, other.y); await page.click('#bubble .more'); await settle(page);
-  assert((await page.locator('#picked').textContent()).startsWith(other.t)); assert.equal(await page.locator('#bubble:popover-open').count(), 0);
+  await page.mouse.click(other.x, other.y); await page.click('#tale > .more'); await settle(page);
+  assert((await page.locator('#picked').textContent()).startsWith(other.t)); assert(await page.locator('#story').isHidden());
   // 표가 바뀌면 모음도 바뀌고, 표의 글은 글자로만 들어간다. 고른 사건이 사라지면 닫힌다
   const at = k => BASE.사건[0].indexOf(k), again = async rows => { ctx.sheets = { ...BASE, 사건: rows }; await page.evaluate(() => document.getElementById('again').click()); await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent)); };
   await choose(page, '임진왜란');
@@ -364,7 +362,7 @@ async function seek() {
   assert(await page.locator('#world').isHidden(), '고른 사건이 사라지면 닫힘'); await page.click('#when');
   assert(!(await page.locator('#found b').allTextContents()).includes('임진왜란'));
   await ctx.close();
-  console.log(`찾기, 연도 고르기, 옮겨 가는 장면 ${steps}장, 말풍선 단추, 표가 바뀔 때 통과`);
+  console.log(`찾기, 연도 고르기, 옮겨 가는 장면 ${steps}장, 설명 창의 단추, 표가 바뀔 때 통과`);
 }
 
 // 나라 고르기와 "전체 보기"
@@ -403,7 +401,7 @@ async function lands(w, h) {
   assert.deepEqual(await told(page), expected(p, only(['한국/한국', '아시아/일본'])));
   await page.locator('#places > .more').click(); assert.deepEqual(await told(page), expected(p)); assert.deepEqual(await names(), ['한국', '일본']);
   (await look(page, p, false)).forEach(note);
-  await page.locator('#places .item', { hasText: '낭트 칙령' }).click(); await page.waitForFunction(() => document.querySelector('#bubble:popover-open h2')?.textContent === '낭트 칙령');
+  await page.locator('#places .item', { hasText: '낭트 칙령' }).click(); await page.waitForFunction(() => document.querySelector('#story:not([hidden]) h2')?.textContent === '낭트 칙령');
   assert.deepEqual(await names(), ['한국', '프랑스', '일본']); assert.equal(await page.locator('.note').textContent(), '프랑스 줄도 켰어요'); assert.equal(await state(), '나라 3곳만 보는 중');
   await page.keyboard.press('Escape'); await page.locator('#places > .more').click();
   assert.deepEqual(await told(page), expected(p, only(['한국/한국', '유럽/프랑스', '아시아/일본'])));
@@ -413,6 +411,55 @@ async function lands(w, h) {
   await page.click('#shut'); await page.click('#everyone'); assert.equal(await state(), '나라 고르기');
   await page.context().close();
   console.log(`${name} 나라 고르기, 전체 보기 통과`);
+}
+
+// 설명 창: 칸을 차례대로, 빈 칸은 감추고, 이어진 사건으로 가고, 그림을 크게 본다
+async function story(w, h) {
+  const at = k => BASE.사건[0].indexOf(k), rows = BASE.사건.map(r => [...r]), row = id => rows.find(r => r[0] === id), put = (id, o) => Object.entries(o).forEach(([k, v]) => { row(id)[at(k)] = v; });
+  put('K1919-01', { 왜: '첫째 문단\n\n  둘째 문단 <b>굵게</b>', '무슨 일': '', 그래서: '달라진 일', 출처: 'https://example.org/a, 어느 책', '설명 출처': 'https://example.org/b', 그림: 'K1919-01.jpg', '그림 설명': '시험 그림', '그림 출처': '어느 화가 https://example.org/그림', '그림 이용 조건': 'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/' });
+  put('K1945-01', { 왜: '', '무슨 일': '', 그래서: '', 그림: 'none.jpg' });
+  const page = await open(w, h, { ...BASE, 사건: rows }, null, 'reduce'), ctx = page.context(), name = `${w}x${h}`, note = x => problems.push(`${name} 설명 창: ${x}`);
+  await ctx.route('**/img/K1919-01.jpg', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640"><rect width="960" height="640" fill="#58a"/></svg>' }));
+  await ctx.route('**/img/none.jpg', r => r.abort());
+  const title = () => page.locator('#title').textContent(), heads = () => page.locator('#tale h3').allTextContents();
+  await choose(page, '3·1 운동'); await page.locator('#places [aria-current]').click(); await settle(page);
+  assert.equal(await title(), '3·1 운동'); assert.equal(await page.locator('#facts > :first-child').textContent(), '한국 · 1919년 3월 1일');
+  assert.deepEqual(await heads(), ['왜 일어났을까?', '그래서 무엇이 달라졌을까?', '이어진 사건', '출처'], '빈 칸은 감춘다');
+  assert.deepEqual(await page.evaluate(() => { const out = []; for (let p = [...document.querySelectorAll('#tale h3')].find(e => e.textContent.startsWith('왜')).nextElementSibling; p.tagName === 'P'; p = p.nextElementSibling) out.push(p.textContent); return out; }), ['첫째 문단', '둘째 문단 <b>굵게</b>'], '줄바꿈은 문단으로, 태그는 글자로');
+  assert.deepEqual(await page.locator('#tale .source').allTextContents(), ['example.org/a', '어느 책', 'example.org/b']);
+  assert.deepEqual(await page.locator('#tale .source a').evaluateAll(a => a.map(e => [e.href, e.target, e.rel])), ['a', 'b'].map(x => [`https://example.org/${x}`, '_blank', 'noopener noreferrer']));
+  const want = BASE.연결.slice(1).filter(r => r[0] === 'K1919-01' || r[2] === 'K1919-01'), item = r => { const e = EVENTS.find(e => e.id === (r[0] === 'K1919-01' ? r[2] : r[0])); return `${e.title}${e.land || e.region + ' 여러 나라'} · ${T.when(e)}${r[5]}`; };
+  assert.deepEqual((await page.locator('#tale .item').allTextContents()).sort(), want.map(item).sort());
+  assert.equal(await page.locator('figure').count(), 1); assert.deepEqual(await page.locator('.credit').first().locator('> *').allTextContents(), ['만든 이: 어느 화가', 'CC BY 4.0', '그림이 있던 곳']);
+  const bad = await page.evaluate(() => {
+    const out = [], s = document.getElementById('story').getBoundingClientRect(), stage = document.getElementById('stage').getBoundingClientRect(), tale = document.getElementById('tale');
+    if (s.left < stage.right - 1 && s.top < stage.bottom - 1 || s.right > innerWidth + 0.5 || s.bottom > innerHeight) out.push('창이 연표를 덮거나 화면 밖');
+    if (tale.scrollWidth > tale.clientWidth) out.push('가로로 넘침');
+    for (const e of document.querySelectorAll('#tale > p:not(.source), #tale .item')) if (parseFloat(getComputedStyle(e).fontSize) < 16) out.push('본문이 작음 ' + e.textContent);
+    for (const e of document.querySelectorAll('#story *')) if (e.textContent && parseFloat(getComputedStyle(e).fontSize) < 14) out.push('작은 글자 ' + e.textContent);
+    for (const e of document.querySelectorAll('#story button, #story a')) { const r = e.getBoundingClientRect(); if (r.height < 43.9 || r.width < 43.9) out.push(`누르는 곳 작음 ${e.textContent} ${r.width}x${r.height}`); }
+    const c = document.querySelector('.card.now')?.getBoundingClientRect(); if (!c || c.left < stage.left || c.right > stage.right + 0.5) out.push('고른 카드가 안 보임');
+    return out;
+  });
+  bad.forEach(note);
+  await page.screenshot({ path: png(`${name}-story`) });
+  // 그림을 누르면 크게, 다시 닫기
+  await page.click('.photo'); const big = await page.locator('#big').boundingBox(); assert(big.x >= 0 && big.y >= 0 && big.x + big.width <= w && big.y + big.height <= h, '큰 그림이 화면 안에');
+  assert((await page.locator('#big img').boundingBox()).width > Math.min(w * 0.5, 250)); await page.click('#big .more'); assert.equal(await page.locator('#big:popover-open').count(), 0); assert(await page.locator('#story').isVisible());
+  // 숨긴 나라의 사건으로 이어 가면 그 나라가 켜진다
+  await page.click('#choose'); await page.locator('#chooser label', { hasText: '한국' }).first().click(); await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.lane').count(), 1); assert.equal((await page.locator('#tale .item').allTextContents()).length, want.length, '숨긴 나라의 것도 적는다');
+  await page.locator('#tale .item', { hasText: '민족 자결주의' }).click(); await settle(page);
+  assert.equal(await title(), '민족 자결주의'); assert.deepEqual(await page.locator('.lane .name').allTextContents(), ['한국', '미국']); assert.equal(await page.locator('#tale').evaluate(e => e.scrollTop), 0);
+  // 다 빈 사건은 제목과 한 줄 설명, 이어진 사건만. 없는 그림은 자리도 없다
+  await choose(page, '8·15 광복'); await page.locator('#places [aria-current]').click(); await page.waitForFunction(() => !document.querySelector('figure'));
+  assert.equal((await heads())[0], '이어진 사건');
+  // 시트가 바뀌면 열어 둔 설명도 바뀌고, 그 사건이 사라지면 닫힌다
+  const again = async () => { ctx.sheets = { ...BASE, 사건: rows.map(r => [...r]) }; await page.evaluate(() => { document.getElementById('source').textContent = ''; document.getElementById('again').click(); }); await page.waitForFunction(() => /읽었어요/.test(document.getElementById('source').textContent)); };
+  put('K1945-01', { 왜: '새로 적은 까닭' }); await again(); assert.equal((await heads())[0], '왜 일어났을까?');
+  put('K1945-01', { 상태: '숨김' }); await again(); assert(await page.locator('#story').isHidden());
+  await ctx.close();
+  console.log(`${name} 설명 창 통과`);
 }
 
 // 시대 띠를 누르면 그 시대가 화면을 채운다
@@ -455,10 +502,12 @@ async function eras(w, h) {
   }
   // 카드는 카드, 끌기는 끌기
   const card = await cardAt(page, '훈민정음 창제') || await cardAt(page, '6·25 전쟁'), level = () => page.locator('#level').textContent();
-  await page.mouse.click(card.x + 40, card.y + 30); assert.equal(await level(), '전체'); assert.equal(await page.locator('#bubble:popover-open').count(), 1);
+  await page.mouse.click(card.x + 40, card.y + 30); assert.equal(await level(), '전체'); assert(await page.locator('#story').isVisible()); await page.keyboard.press('Escape'); await settle(page);
+  if (await page.locator('.chip').count()) await page.locator('.chip').first().click(); else await page.click('#when');
+  assert.equal(await page.locator(':popover-open').count(), 1);
   // 떠 있는 창을 닫으려고 빈 곳을 누른 것은 시대로 가지 않는다
   const empty = await page.evaluate(() => { const b = document.querySelector('.home .band:not([hidden])'), r = document.querySelector('.home').getBoundingClientRect(); for (let x = r.right - 5; x > 100; x -= 7) for (let y = r.top + 4; y < r.bottom; y += 6) if (document.elementFromPoint(x, y)?.closest('.band, .bands')) return [x, y]; });
-  await page.mouse.click(...empty); await settle(page); assert.equal(await page.locator('#bubble:popover-open').count(), 0); assert.equal(await level(), '전체', '창을 닫는 누르기');
+  await page.mouse.click(...empty); await settle(page); assert.equal(await page.locator(':popover-open').count(), 0); assert.equal(await level(), '전체', '창을 닫는 누르기');
   await page.mouse.move(...empty); await page.mouse.down(); await page.mouse.move(empty[0] - 30, empty[1], { steps: 3 }); await page.mouse.up(); await settle(page); assert.equal(await level(), '전체', '끌기');
   // 옆 칸이 열려 있으면 남은 너비에 맞춘다
   await choose(page, '3·1 운동'); const jo = ALL.eras.find(e => e.name === '일제 강점기');
@@ -522,6 +571,7 @@ const parts = {
   hands: () => [hands(), table()],
   world: () => sizes.map(s => world(...s)),
   seek: () => [seek()],
+  story: () => [...sizes, [820, 1180]].map(s => story(...s)),
   lands: () => sizes.map(s => lands(...s)),
   eras: () => sizes.map(s => eras(...s)),
   file: () => [file()],

@@ -6,10 +6,10 @@
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
 
-  let all = { lands: [], events: [], eras: [], shortcuts: [] }, lands = [], events = [], eras = [], entries = [];
+  let all = { lands: [], events: [], eras: [], shortcuts: [], links: [] }, lands = [], events = [], eras = [], links = [], entries = [];
   let lanes = [], W = 0, H = 0, homeH = 0, restH = 0, longH = 0, small = false;
   let zoom = 1, left = 0, mid = 0.5, top = 0, real = false, frame = 0, glide = 0;
-  let picked = null, seek = null; // 고른 시기(World.period), 모음에서 누른 사건. 둘은 묶이지 않고 늘 카드로 보인다.
+  let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
   const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
@@ -34,6 +34,7 @@
     const placed = x => show(x) && lands.some(l => l.region === x.region && (!x.land || l.name === x.land));
     events = all.events.filter(placed).sort((a, b) => a.t - b.t);
     eras = all.eras.filter(placed);
+    links = all.links.filter(l => show(l) && events.includes(l.from) && events.includes(l.to));
     const shortcuts = all.shortcuts.filter(s => show(s) && (events.includes(s.item) || eras.includes(s.item))).sort((a, b) => a.order - b.order);
     // 고를 수 있는 나라. '나라' 장에 없어도 "여러 나라"로 적힌 것이 있으면 그 지역 끝에 더한다.
     const loose = new Map([...events, ...eras].filter(x => !x.land && !lands.some(l => l.region === x.region && l.name === HT.MANY)).map(x => [x.region, lands.find(l => l.region === x.region)]));
@@ -61,16 +62,15 @@
       el.append(' ');
       add(el, 'span', 'when', Table.when(e).replace(/(약|기원전|기원후) /g, '$1\u00a0')); // 연도와 떨어지지 않게
       add(el, 'i', 'point');
-      el.addEventListener('click', () => Bubble.event(e, el.getBoundingClientRect()));
+      el.addEventListener('click', () => explain(e));
       cards.set(e.id, { el, h: 0 });
     }
+    // 표가 바뀌면 열어 둔 설명과 모음도 새로 쓴다. 고른 것이 사라졌으면 닫는다.
+    if (seek) seek = events.find(e => e.id === seek.id) || null;
+    const item = picked?.item.id ? [...events, ...eras].find(x => x.id === picked.item.id) : picked?.item;
+    picked = item ? World.period(item, picked.given) : null;
+    pane();
     fold();
-    if (!picked) return;
-    // 표가 바뀌면 열어 둔 모음도 새로 쓴다. 고른 것이 사라졌으면 닫는다.
-    const item = picked.item.id ? [...events, ...eras].find(x => x.id === picked.item.id) : picked.item;
-    if (!item) return unpick();
-    picked = World.period(item, picked.given);
-    Panel.show(picked);
   }
 
   // 줄을 다시 만든다. 지역을 접거나 폈을 때도 부른다.
@@ -228,8 +228,8 @@
     chosen = next;
     top = 0;
     Panel.use({ chosen });
+    pane();
     fold();
-    if (picked) Panel.show(picked);
   }
   $('everyone').addEventListener('click', () => { choose(null); $('choose').focus(); });
   // 숨긴 나라의 것으로 가려면 그 나라를 켠다.
@@ -269,27 +269,50 @@
     reveal(p.item);
     picked = p;
     seek = null;
-    Panel.show(p);
+    pane();
     Panel.top();
     resize();
     aim();
   }
   function unpick() {
-    picked = seek = null;
-    Panel.hide();
+    picked = null;
+    pane();
     resize();
   }
-  // 모음에서 누른 사건의 카드로 간다.
-  function visit(e) {
+
+  /* ---------- 설명 창 ---------- */
+  // 옆(세로 화면은 아래) 칸에는 하나만 보인다. 설명 창을 닫으면 열려 있던 "이때 세계는"으로 돌아간다.
+  function pane() {
+    if (seek) Story.show(seek, linked(seek)); else Story.hide();
+    if (picked && !seek) Panel.show(picked); else Panel.hide();
+  }
+  // 이어진 사건. 숨긴 나라의 것도 넣는다.
+  function linked(e) {
+    const pair = (name, other, same) => ({ name, items: links.filter(l => same(l) && other(l)).map(l => ({ event: other(l), why: l.why })) });
+    const before = l => l.to === e && l.from, after = l => l.from === e && l.to, alike = l => l.kind === '견주기';
+    return [pair('앞선 사건', before, l => !alike(l)), pair('뒤에 이어진 사건', after, l => !alike(l)), pair('견주어 볼 사건', l => before(l) || after(l), alike)].filter(g => g.items.length);
+  }
+  // away: 다른 목록에서 골랐다. 카드를 직접 눌렀으면 그 자리에 두고, 창에 가려질 때만 옮긴다.
+  function explain(e, away) {
     Bubble.close();
     reveal(e);
     seek = e;
-    fold();
-    if (picked) Panel.show(picked);
-    fly(zoom, Layout.place(e.t, real), topOf(lanes.find(l => l.events.includes(e))), () => Bubble.event(e, cards.get(e.id).el.getBoundingClientRect()));
+    pane();
+    Story.focus();
+    resize();
+    const at = Layout.place(e.t, real), x = at * W * zoom - left, y = topOf(lanes.find(l => l.events.includes(e)));
+    if (away || x < HT.SLOT / 2 || x > W - HT.SLOT / 2 || y !== top) fly(zoom, at, y);
   }
+  function close() {
+    const { el } = cards.get(seek.id);
+    seek = null;
+    pane();
+    resize();
+    el.focus({ preventScroll: true });
+  }
+  const visit = e => explain(e, true);
   Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
-  Bubble.world = e => pick(World.period(e));
+  Object.assign(Story.on, { close, card: visit, world: e => pick(World.period(e)) });
 
   /* ---------- 그리기 ---------- */
   // 같은 값이라도 다시 쓰면 브라우저가 스타일을 새로 계산해서, 바뀔 때만 쓴다.
@@ -365,7 +388,7 @@
       el.type = 'button';
       add(el, 'span', '', `+${more.length}`);
       el.setAttribute('aria-label', `자리가 없어 묶은 사건 ${more.length}개 펼치기`);
-      el.addEventListener('click', () => Bubble.list(more, el.getBoundingClientRect()));
+      el.addEventListener('click', () => Bubble.list(more, el.getBoundingClientRect(), explain));
       return el;
     });
 
@@ -480,9 +503,9 @@
   }
 
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && picked && !document.querySelector(':popover-open')) return unpick();
+    if (e.key === 'Escape' && !document.querySelector(':popover-open')) return seek ? close() : picked && unpick();
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!way || e.target === slider || e.target.closest('[popover], #world')) return;
+    if (!way || e.target === slider || e.target.closest('[popover], .side')) return;
     if (way[0] && e.target.matches('.band')) { e.preventDefault(); return step(e.target, way[0]); }
     stop();
     Bubble.close();
@@ -543,7 +566,8 @@
       const bad = { 사건: t => Table.events(t, lands).errors.length, 시대: t => Table.eras(t, lands).errors.length };
       await Promise.all(Object.keys(bad).map(async n => { next[n] = await Sheet.read(n, table?.[n], bad[n]); }));
       const items = [...Table.events(next.사건.table, lands).items, ...Table.eras(next.시대.table, lands).items];
-      next['바로 가기'] = await Sheet.read('바로 가기', table?.['바로 가기'], t => Table.shortcuts(t, items).errors.length);
+      const last = { '바로 가기': t => Table.shortcuts(t, items).errors.length, 연결: t => Table.links(t, items).errors.length };
+      await Promise.all(Object.keys(last).map(async n => { next[n] = await Sheet.read(n, table?.[n], last[n]); }));
       const same = table && HT.SHEETS.every(n => next[n] === table[n]);
       if (!same) use(next);
       table = { ...next, at: Date.now() };

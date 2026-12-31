@@ -43,6 +43,12 @@ assert.deepEqual([cut({ '앞 연도': '1550', '뒤 연도': '1650' }).items[0]].
 for (const [change, part] of [[{ 번호: 'X-1' }, '없거나'], [{ 번호: '' }, '번호'], [{ 순서: '첫째' }, '순서'], [{ 이름: '' }, '이름'], [{ '앞 연도': '1595' }, '늦을 수'], [{ '뒤 연도': '20' }, '연도를 적어요'], [{ '앞 연도': '봄' }, '숫자'], [{ 상태: '' }, '상태']]) assert(cut(change).errors[0]?.why.includes(part), JSON.stringify(change) + cut(change).errors[0]?.why);
 assert.equal(T.when(pool.find(x => x.name === '대한민국')), '1945년부터');
 
+// 연결 장
+const K = BASE.연결[0], tie = change => { const base = { '앞 번호': 'K1910-01', '뒤 번호': 'K1919-01', 종류: '원인', '까닭 한 줄': '까닭', 굵기: '', 상태: '초안' }; return T.links([K, K.map(h => ({ ...base, ...change })[h] ?? '')], pool); };
+assert.deepEqual(tie({}).items.map(l => [l.from.title, l.to.title, l.kind, l.why, l.width]), [['국권 피탈', '3·1 운동', '원인', '까닭', 1]]);
+assert.equal(T.links(BASE.연결, pool).errors.length, 0);
+for (const [change, part] of [[{ '앞 번호': 'X-1' }, '없거나'], [{ '뒤 번호': '' }, '뒤 번호'], [{ '뒤 번호': 'K1910-01' }, '같아요'], [{ 종류: '친구' }, '종류'], [{ 굵기: '4' }, '굵기']]) assert(tie(change).errors[0]?.why.includes(part), JSON.stringify(change) + tie(change).errors[0]?.why);
+
 const when = (change, full) => T.when(EVENTS([head, row(change)]).items[0], full);
 assert.equal(when({}), '약 기원전 3100년');
 assert.equal(when({ '연도 확실함': '전해짐', '시작 연도': '-2333' }), '전해짐 기원전 2333년');

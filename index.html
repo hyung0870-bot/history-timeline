@@ -19,11 +19,20 @@
 
 <main id="stage" aria-label="연표"></main>
 
-<aside id="world" aria-label="이때 세계는" tabindex="-1" hidden>
+<aside id="story" class="side" aria-labelledby="title" tabindex="-1" hidden>
+  <header>
+    <h2 id="title"></h2>
+    <p id="facts"></p>
+    <button id="close" class="x" type="button" aria-label="설명 닫기">✕</button>
+  </header>
+  <div id="tale"></div>
+</aside>
+
+<aside id="world" class="side" aria-label="이때 세계는" tabindex="-1" hidden>
   <header>
     <h2>이때 세계는</h2>
     <p id="picked"></p>
-    <button id="shut" type="button" aria-label="닫기">✕</button>
+    <button id="shut" class="x" type="button" aria-label="닫기">✕</button>
   </header>
   <div id="places"></div>
 </aside>
@@ -53,6 +62,7 @@
 </div>
 
 <div id="bubble" popover></div>
+<div id="big" popover aria-label="큰 그림"></div>
 
 <script src="js/config.js"></script>
 <script src="js/layout.js"></script>
@@ -62,7 +72,9 @@
 <script src="js/sheet.js"></script>
 <script src="js/bubble.js"></script>
 <script src="js/panel.js"></script>
-<!-- 다음 단계: event-window.js(사건 창), links.js(연결선), quiz.js(퀴즈)는 자리만 있고 아직 부르지 않는다. -->
+<script src="js/pictures.js"></script>
+<script src="js/event-window.js"></script>
+<!-- quiz.js(퀴즈)는 자리만 있고 아직 부르지 않는다. -->
 <script src="js/app.js"></script>
 </body>
 </html>

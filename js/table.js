@@ -18,7 +18,7 @@
       if (!cells.some(c => c.trim())) return;
       const get = k => (cells[head.indexOf(k)] || '').trim();
       try { items.push(make(get)); } catch (e) {
-        errors.push({ sheet, row: i + 2, name: get('제목') || get('이름') || get('번호'), why: e.message });
+        errors.push({ sheet, row: i + 2, name: get('제목') || get('이름') || get('번호') || [get('앞 사건'), get('뒤 사건')].filter(Boolean).join(' → '), why: e.message });
       }
     });
     return { items, errors };
@@ -83,6 +83,9 @@
         id, ...where(get, lands), start, end, md, score, stars: L.starsOf(score), t: L.time(start, md),
         title: needText(get, '제목'), sure: oneOf(get, '연도 확실함', ['확실', '약', '전해짐']),
         field: needText(get, '분야'), line: get('한 줄 설명'), state: oneOf(get, '상태', STATES),
+        // 설명 창에만 쓰는 칸. 비어 있거나 열이 없어도 된다.
+        why: get('왜'), how: get('무슨 일'), so: get('그래서'), sources: [...new Set([get('출처'), get('설명 출처')])].filter(Boolean),
+        picture: { file: get('그림'), text: get('그림 설명'), from: get('그림 출처'), use: get('그림 이용 조건') },
       };
       ids.add(id);
       return event;
@@ -108,11 +111,19 @@
     return { order: +get('순서'), group: get('묶음') || '바로 가기', name: needText(get, '이름'), before, after, item, state: oneOf(get, '상태', STATES) };
   });
 
-  // 장 네 개를 한꺼번에. tables: { 장 이름: 표 }
+  // 사건과 사건의 관계. 앞 사건이 뒤 사건의 원인이거나 영향을 주었거나, 견주어 볼 만하다.
+  const links = (table, events) => walk('연결', table, ['앞 번호', '뒤 번호', '종류', '까닭 한 줄', '굵기', '상태'], get => {
+    const [from, to] = ['앞 번호', '뒤 번호'].map(k => events.find(e => e.id === needText(get, k)) || fail(`${k} ${get(k)}가 '사건' 장에 없거나 그 줄이 틀렸어요`));
+    if (from === to) fail('앞 번호와 뒤 번호가 같아요');
+    return { from, to, kind: oneOf(get, '종류', ['원인', '영향', '견주기']), why: get('까닭 한 줄'), width: get('굵기') ? whole(get, '굵기', 1, 3) : 1, state: oneOf(get, '상태', STATES) };
+  });
+
+  // 장을 모두 한꺼번에. tables: { 장 이름: 표 }
   function all(tables) {
     const l = lands(tables.나라), a = events(tables.사건, l.items), b = eras(tables.시대, l.items);
     const s = shortcuts(tables['바로 가기'], [...a.items, ...b.items]);
-    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, errors: [l, a, b, s].flatMap(x => x.errors) };
+    const c = links(tables.연결, a.items);
+    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, links: c.items, errors: [l, a, b, s, c].flatMap(x => x.errors) };
   }
 
   // "약", "전해짐"은 앞에. full이면 월일까지.
@@ -126,6 +137,6 @@
     return (e.sure === '확실' ? '' : e.sure + ' ') + s;
   }
 
-  const api = { lands, events, eras, shortcuts, all, when };
+  const api = { lands, events, eras, shortcuts, links, all, when };
   if (node) module.exports = api; else root.Table = api;
 })(this);
