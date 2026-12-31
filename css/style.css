@@ -2,7 +2,6 @@
 :root {
   color-scheme: light;
   --ink: #1d2733; --soft: #55606e; --line: #cdd5de; --paper: #fff;
-  --world: #2c5a99; --near: #a4530f; --ours: #23704a;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -29,58 +28,68 @@ footer.bar { box-shadow: inset 0 1px var(--line); justify-content: center; gap: 
 #level { font-weight: 700; min-width: 3.2em; font-variant-numeric: tabular-nums; }
 
 #stage {
+  --names: 88px;
   position: relative; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 #stage.drag { cursor: grabbing; }
-.lane { position: absolute; left: 0; right: 0; padding-left: 28px; border-bottom: 1px solid var(--line); overflow: clip; }
-.lane0 { --c: var(--world); } .lane1 { --c: var(--near); } .lane2 { --c: var(--ours); }
-.lane > h2 {
-  position: absolute; inset: 0 auto 0 0; width: 28px; margin: 0; display: grid; place-content: center;
-  writing-mode: vertical-rl; font-size: 14px; letter-spacing: 1px; color: #fff; background: var(--c);
+.home, .rest { position: absolute; left: 0; right: 0; top: 0; overflow: clip; }
+.home { z-index: 1; box-shadow: 0 2px 6px #1d273340; }
+.lane { position: absolute; left: 0; right: 0; contain: layout paint; border-bottom: 1px solid var(--line); overflow: clip; background: color-mix(in srgb, var(--c) 5%, #fff); }
+.name {
+  position: absolute; inset: 0 auto 0 0; width: var(--names); margin: 0; padding: 2px 6px; display: flex; align-items: center;
+  border: 0; border-left: 6px solid var(--c); text-align: left; font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
+  color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff);
 }
-.big .lane > h2 { font-size: 16px; }
-.bands, .items { position: absolute; inset: 0 0 0 28px; }
-.bands { overflow: clip; }
-.items { overflow: clip; }
+.home .name, button.name { color: #fff; background: var(--c); }
+button.name { cursor: pointer; gap: 5px; }
+button.name::before { content: ""; flex: none; border: 5px solid transparent; border-left-color: currentColor; border-right: 0; }
+button.name[aria-expanded="true"]::before { border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
+button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
+.bands, .items { position: absolute; inset: 0 0 0 var(--names); overflow: clip; }
 .band { position: absolute; inset: 0 auto 0 0; }
-.band span { position: absolute; top: 0; line-height: 22px; white-space: nowrap; color: var(--soft); font-weight: 600; }
-.big .band span { line-height: 44px; }
+.band span { position: absolute; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
 
 .card {
-  position: absolute; left: 2px; top: 0; width: 126px; min-height: 44px; padding: 2px 5px; text-align: left; line-height: 16px;
+  position: absolute; left: 2px; top: 0; width: 126px; min-height: 44px; padding: 3px 5px; text-align: left; line-height: 16px;
   background: var(--paper); border: 1.5px solid var(--c); border-radius: 8px; cursor: pointer; animation: show .25s;
 }
-.big .card { padding: 6px 7px; line-height: 19px; }
-.card b, .card .when { overflow-wrap: anywhere; }
-.big .card b { font-size: 15px; }
-.card .when { display: block; color: var(--soft); letter-spacing: -.3px; }
-.icon { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; margin-right: 4px; }
-.draft { float: right; margin-left: 2px; color: var(--soft); }
+.card b { overflow-wrap: anywhere; }
+.card .when { color: var(--soft); letter-spacing: -.3px; }
+/* 첫 줄: 나라(접은 지역에서만), 분야, 확인 전 표시. 자리가 모자라면 뒤의 것부터 숨는다. 오른쪽은 묶음 단추 자리. */
+.meta { display: flex; flex-wrap: wrap; column-gap: 3px; height: 16px; overflow: hidden; }
+.has .meta { padding-right: 34px; }
+.meta span { height: 16px; }
+.place { display: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
+.closed .place { display: block; }
+.icon { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.draft { color: var(--soft); }
 .star5 { background: var(--c); color: #fff; }
-.star5 .when, .star5 .draft { color: #fff; }
-.star4 { border-width: 2.5px; padding: 1px 4px; }
-.big .star4 { padding: 5px 6px; }
-/* 폰을 눕히고 주소창이 보일 때(높이 340)도 세 줄이 들어가게 */
+.star5 .when, .star5 .draft, .star5 .place { color: #fff; }
+.star4 { border-width: 2.5px; padding: 2px 4px; }
 .small .card { line-height: 15px; padding-block: 1px; }
 .small .star4 { padding-block: 0; }
+.small .meta, .small .meta span { height: 15px; }
+.small .chip span { height: 15px; line-height: 15px; }
 /* 카드가 비켜 앉아도 진짜 때를 가리키는 꼭지 */
-.point { position: absolute; bottom: -6px; width: 0; border: 5px solid transparent; border-top-color: var(--c); border-bottom: 0; margin-left: -5px; }
-.small .point { bottom: -5px; border-width: 4px 4px 0; margin-left: -4px; }
+.point { position: absolute; bottom: -5px; width: 0; border: 4px solid transparent; border-top-color: var(--c); border-bottom: 0; margin-left: -4px; }
 .card:hover { box-shadow: 0 2px 8px #1d273340; }
-.card[hidden], .band[hidden] { display: none; }
+.lane[hidden], .card[hidden], .band[hidden] { display: none; }
 @keyframes show { from { opacity: 0; } }
 
-/* 보이는 것은 작아도 누르는 곳은 44px */
-.chip { position: absolute; left: -22px; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* 자리를 막은 카드의 오른쪽 위에 붙는 묶음. 보이는 것은 작아도 누르는 곳은 44px */
+.chip { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 .chip span {
-  position: absolute; left: 4px; right: 4px; top: 0; height: 22px; line-height: 22px; border-radius: 11px;
-  background: var(--c); color: #fff; font-weight: 700;
+  position: absolute; right: 4px; top: 11px; min-width: 32px; padding: 0 5px; height: 18px; line-height: 18px; border-radius: 9px;
+  text-align: center; background: var(--ink); color: #fff; font-weight: 700;
 }
-.big .chip span { top: 8px; height: 28px; line-height: 28px; border-radius: 14px; }
+.chip.low span { top: auto; bottom: 12px; }
 
-.axis { position: absolute; left: 28px; right: 0; bottom: 0; height: 24px; }
-.tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid var(--soft); height: 6px; }
-.tick span { position: absolute; top: 6px; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 전체에서 지금 보는 곳 */
+.whole { position: absolute; left: var(--names); right: 0; bottom: 22px; height: 4px; background: var(--line); }
+.whole i { position: absolute; inset: 0 auto 0 0; background: #1b6fe0; border-radius: 2px; }
+.axis { position: absolute; left: var(--names); right: 0; bottom: 0; height: 22px; }
+.tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid var(--soft); height: 5px; }
+.tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 [popover] {
   margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--paper);
@@ -102,5 +111,7 @@ footer.bar { box-shadow: inset 0 1px var(--line); justify-content: center; gap: 
 .check input { width: 20px; height: 20px; }
 #again { border: 1.5px solid var(--ink); }
 .error { color: #a3261c; }
-@media (max-width: 480px) { .bar h1 { font-size: 16px; } .bar button { padding: 0 8px; } }
+/* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
+@media (max-width: 599px), (max-height: 599px) { #stage { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
+@media (max-width: 480px) { .bar { gap: 2px; padding: 0 6px; } .bar h1 { font-size: 14px; white-space: normal; } .bar button { padding: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }

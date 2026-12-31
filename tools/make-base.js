@@ -3,11 +3,13 @@ const fs = require('fs'), path = require('path');
 const C = require('../js/config.js'), { toTable } = require('../js/sheet.js'), T = require('../js/table.js');
 (async () => {
   const base = {};
+  let lands;
   for (const name of C.SHEETS) {
     const r = await fetch(`https://docs.google.com/spreadsheets/d/${C.SHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(name)}`);
     const s = await r.text();
     base[name] = toTable(JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)).table);
-    const { items, errors } = name === '사건' ? T.events(base[name]) : T.eras(base[name]);
+    const { items, errors } = { 나라: T.lands, 사건: T.events, 시대: T.eras }[name](base[name], lands);
+    if (name === '나라') lands = items;
     if (errors.length) throw new Error(JSON.stringify(errors));
     console.log(name, items.length);
   }

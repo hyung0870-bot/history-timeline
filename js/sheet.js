@@ -46,10 +46,10 @@
     if (!t.rows.length) throw new Error(`'${name}' 장이 비어 있어요`);
     const all = await ask(name, t.rows.length + 1);
     const mark = JSON.stringify([t.cols.map(c => c.label), t.rows.map(r => r.c.map(shown)), all.cols.map(c => c.label)]);
-    if (before && before.mark === mark) return before;
+    if (before && before.mark === mark && (before.exact || !bad(before.table))) return before;
     const lost = t.cols.some((c, j) => squeeze([c.label, ...t.rows.map(r => shown(r.c[j]))].join(' ')) !== squeeze(all.cols[j]?.label || ''));
     const table = toTable(t);
-    return { mark, table: lost || bad(table) ? await exact(name, table) : table };
+    return lost || bad(table) ? { mark, exact: true, table: await exact(name, table) } : { mark, table };
   }
 
   if (typeof module !== 'undefined') module.exports = { toTable }; else root.Sheet = { read };

@@ -1,32 +1,41 @@
 // 표 읽기 시험: 틀린 줄을 몇 번째인지 알리고 빼는지. 쓰는 법: node test/table.test.js
 const assert = require('assert');
 const T = require('../js/table.js'), BASE = require('../js/base-data.js');
+const LANDS = T.lands(BASE.나라).items, EVENTS = t => T.events(t, LANDS);
 const head = BASE.사건[0], good = Object.fromEntries(head.map((h, i) => [h, BASE.사건[1][i]]));
 const row = change => head.map(h => ({ ...good, ...change })[h]);
-const why = change => T.events([head, row(change)]).errors[0]?.why;
+const why = change => EVENTS([head, row(change)]).errors[0]?.why;
 
-assert.equal(T.events(BASE.사건).items.length, 50);
-assert.equal(T.eras(BASE.시대).items.length, 23);
+assert.equal(EVENTS(BASE.사건).items.length, BASE.사건.length - 1);
+assert.equal(T.eras(BASE.시대, LANDS).items.length, BASE.시대.length - 1);
+assert.equal(LANDS.length, BASE.나라.length - 1);
 
 // 열 순서가 바뀌어도 이름으로 찾는다
 const flip = t => t.map(r => [...r].reverse());
-assert.deepEqual(T.events(flip(BASE.사건)).items, T.events(BASE.사건).items);
+assert.deepEqual(EVENTS(flip(BASE.사건)).items, EVENTS(BASE.사건).items);
 
 // 빈 줄을 건너도 줄 번호가 맞고, 틀린 줄만 빠진다
-const r = T.events([head, row({ 번호: 'A' }), [], row({ 번호: 'B', 줄: '우주' }), row({ 번호: 'A' }), row({ 번호: 'C' })]);
+const r = EVENTS([head, row({ 번호: 'A' }), [], row({ 번호: 'B', 지역: '우주' }), row({ 번호: 'A' }), row({ 번호: 'C' })]);
 assert.deepEqual(r.items.map(e => e.id), ['A', 'C']);
 assert.deepEqual(r.errors.map(e => e.row), [4, 5]);
 
 for (const [change, part] of [
-  [{ 제목: '' }, '제목'], [{ '시작 연도': '약 1400' }, '숫자'], [{ '시작 연도': '' }, '빈칸'], [{ '시작 연도': '0' }, '0년은 없어요'],
+  [{ 나라: '' }, '나라'], [{ 나라: '화성' }, '없는 나라'], [{ 제목: '' }, '제목'], [{ '시작 연도': '약 1400' }, '숫자'], [{ '시작 연도': '' }, '빈칸'], [{ '시작 연도': '0' }, '0년은 없어요'],
   [{ '시작 연도': '3000' }, '사이'], [{ '시작 연도': '100', '끝 연도': '50' }, '빨라요'], [{ 넓이: '4' }, '0~3'], [{ 오늘: '' }, '오늘'],
   [{ 보정: '조금' }, '보정'], [{ 월일: '02-30' }, '월일'], [{ 상태: '완료' }, '상태'], [{ '연도 확실함': '아마' }, '확실'],
 ]) assert(why(change)?.includes(part), JSON.stringify(change) + ' → ' + why(change));
-for (const md of ['03-01', '3월 1일', '3/1', '2026-03-01']) assert.deepEqual(T.events([head, row({ 월일: md })]).items[0].md, [3, 1], md);
-assert.equal(T.events([head, row({ 보정: '-4' })]).items[0].stars, 4);
-assert.throws(() => T.events(BASE.시대), /이런 열이 없어요/); // 없는 장을 불러 다른 장이 온 때
+for (const md of ['03-01', '3월 1일', '3/1', '2026-03-01']) assert.deepEqual(EVENTS([head, row({ 월일: md })]).items[0].md, [3, 1], md);
+assert.equal(EVENTS([head, row({ 보정: '-4' })]).items[0].stars, 4);
+assert.throws(() => EVENTS(BASE.시대), /이런 열이 없어요/); // 없는 장을 불러 다른 장이 온 때
 
-const when = (change, full) => T.when(T.events([head, row(change)]).items[0], full);
+// 나라 장: 옛 나라 이름으로 적어도 그 줄에, "여러 나라"는 지역의 맨 위 줄에(land가 null)
+const N = BASE.나라[0], small = T.lands([N, ['2', '유럽', '이탈리아', '로마, 베네치아', '', '초안'], ['2', '유럽', '이탈리아', '', '', '초안'], ['둘', '유럽', '영국', '', '', '초안'], ['3', '유럽', '독일', '', '파랑', '초안']]);
+assert.deepEqual(small.items.map(l => l.name), ['이탈리아']);
+assert.deepEqual(small.errors.map(e => e.row), [3, 4, 5]);
+const put = 나라 => T.events([head, row({ 지역: '유럽', 나라 })], small.items).items[0].land;
+assert.deepEqual([put('이탈리아'), put('베네치아'), put('여러 나라')], ['이탈리아', '이탈리아', null]);
+
+const when = (change, full) => T.when(EVENTS([head, row(change)]).items[0], full);
 assert.equal(when({}), '약 기원전 3100년');
 assert.equal(when({ '연도 확실함': '전해짐', '시작 연도': '-2333' }), '전해짐 기원전 2333년');
 assert.equal(when({ '연도 확실함': '확실', '시작 연도': '-27', '끝 연도': '14' }), '기원전 27~기원후 14년');

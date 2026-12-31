@@ -1,5 +1,5 @@
 'use strict';
-// 표(글자로 된 칸들)를 사건과 시대로 바꾼다. 틀린 줄은 까닭과 함께 errors에 담고 뺀다.
+// 표(글자로 된 칸들)를 나라, 사건, 시대로 바꾼다. 틀린 줄은 까닭과 함께 errors에 담고 뺀다.
 // 표의 모양: [열 이름 줄, 2번째 줄, 3번째 줄, …]. 빈 줄은 빈 배열이다.
 (function (root) {
   const node = typeof module !== 'undefined';
@@ -45,29 +45,55 @@
     return ok ? [+m[1], +m[2]] : fail(`월일 칸은 03-01처럼 적어야 해요 (지금: ${s})`);
   }
 
-  function events(table) {
+  const STATES = ['초안', '확인함', '숨김'];
+  const color = s => /^#[0-9a-f]{6}$/i.test(s) ? s : fail(`색 칸은 #DCE6F5처럼 적어야 해요 (지금: ${s || '빈칸'})`);
+
+  function lands(table) {
+    const seen = new Set();
+    return walk('나라', table, ['순서', '지역', '나라', '담는 옛 나라', '색', '상태'], get => {
+      const region = needText(get, '지역'), name = needText(get, '나라');
+      if (!/^\d+(\.\d+)?$/.test(get('순서'))) fail(`순서 칸은 숫자여야 해요 (지금: ${get('순서') || '빈칸'})`);
+      if (seen.has(region + '/' + name)) fail(`${region}의 ${name} 줄이 위에 또 있어요`);
+      const land = {
+        order: +get('순서'), region, name, state: oneOf(get, '상태', STATES), color: color(get('색') || '#5b6673'),
+        old: get('담는 옛 나라').split(/[,、/·]/).map(s => s.trim()).filter(Boolean),
+      };
+      seen.add(region + '/' + name);
+      return land;
+    });
+  }
+
+  // 지역과 나라 칸으로 줄을 찾는다. 옛 나라 이름으로 적어도 그 나라를 담는 줄에 놓는다.
+  function where(get, lands) {
+    const region = needText(get, '지역'), name = needText(get, '나라'), near = lands.filter(l => l.region === region);
+    if (!near.length) fail(`'나라' 장에 없는 지역이에요 (지금: ${region})`);
+    if (name === C.MANY) return { region, land: null };
+    const land = near.find(l => l.name === name) || near.find(l => l.old.includes(name));
+    return land ? { region, land: land.name } : fail(`'나라' 장의 ${region}에 없는 나라예요 (지금: ${name})`);
+  }
+
+  function events(table, lands) {
     const ids = new Set();
-    return walk('사건', table, ['번호', '줄', '제목', '시작 연도', '끝 연도', '월일', '연도 확실함', '분야', '한 줄 설명', ...POINTS, '보정', '상태'], get => {
+    return walk('사건', table, ['번호', '지역', '나라', '제목', '시작 연도', '끝 연도', '월일', '연도 확실함', '분야', '한 줄 설명', ...POINTS, '보정', '상태'], get => {
       const id = needText(get, '번호');
       if (ids.has(id)) fail(`번호 ${id}가 위에 또 있어요`);
-      const lane = C.LANES.indexOf(oneOf(get, '줄', C.LANES)), { start, end } = years(get), md = monthDay(get('월일'));
+      const { start, end } = years(get), md = monthDay(get('월일'));
       const score = POINTS.reduce((sum, k) => sum + whole(get, k, 0, 3), 0) + (get('보정') ? whole(get, '보정', -15, 15) : 0);
       const event = {
-        id, lane, start, end, md, score, stars: L.starsOf(score), t: L.time(start, md),
+        id, ...where(get, lands), start, end, md, score, stars: L.starsOf(score), t: L.time(start, md),
         title: needText(get, '제목'), sure: oneOf(get, '연도 확실함', ['확실', '약', '전해짐']),
-        field: needText(get, '분야'), line: get('한 줄 설명'), state: oneOf(get, '상태', ['초안', '확인함', '숨김']),
+        field: needText(get, '분야'), line: get('한 줄 설명'), state: oneOf(get, '상태', STATES),
       };
       ids.add(id);
       return event;
     });
   }
 
-  const eras = table => walk('시대', table, ['줄', '이름', '시작 연도', '끝 연도', '색', '상태'], get => {
+  const eras = (table, lands) => walk('시대', table, ['지역', '나라', '이름', '시작 연도', '끝 연도', '색', '상태'], get => {
     const { start, end } = years(get);
     return {
-      lane: C.LANES.indexOf(oneOf(get, '줄', C.LANES)), name: needText(get, '이름'),
-      from: L.time(start), to: L.time(end ?? LAST), state: oneOf(get, '상태', ['초안', '확인함', '숨김']),
-      color: /^#[0-9a-f]{6}$/i.test(get('색')) ? get('색') : fail(`색 칸은 #DCE6F5처럼 적어야 해요 (지금: ${get('색') || '빈칸'})`),
+      ...where(get, lands), name: needText(get, '이름'),
+      from: L.time(start), to: L.time(end ?? LAST), state: oneOf(get, '상태', STATES), color: color(get('색')),
     };
   });
 
@@ -81,6 +107,6 @@
     return (e.sure === '확실' ? '' : e.sure + ' ') + s;
   }
 
-  const api = { events, eras, when };
+  const api = { lands, events, eras, when };
   if (node) module.exports = api; else root.Table = api;
 })(this);

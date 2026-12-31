@@ -30,25 +30,26 @@
   const SHIFTS = [0];
   for (let d = 2; d <= C.NUDGE; d += 2) SHIFTS.push(-d, d);
 
-  /* 어느 단계에 어느 층에서 나오는지 정한다. 결과: Map(사건 id → { level, row, dx }), 끝까지 자리가 없으면 빠진다.
+  /* 한 줄의 사건들이 어느 단계에 어느 층에서 나오는지 정한다.
+     결과: Map(사건 id → { level, row, dx }), 끝까지 자리가 없으면 빠진다.
      배율이 커지면 두 카드 사이는 넓어지기만 하므로, 한번 잡은 자리는 다음 단계에서도 겹치지 않는다. */
   function seat(events, width, rows, real) {
     const seats = new Map();
     const order = [...events].sort((a, b) => b.score - a.score || a.t - b.t);
     C.SCALES.forEach((scale, i) => {
       const level = i + 1, total = width * scale;
-      const taken = C.LANES.map((_, lane) => Array.from({ length: rows[lane] }, () => []));
+      const taken = Array.from({ length: rows }, () => []);
       for (const e of events) {
         const s = seats.get(e.id);
-        if (s) taken[e.lane][s.row].push(cardX(e, s.dx, total, real));
+        if (s) taken[s.row].push(cardX(e, s.dx, total, real));
       }
       for (const e of order) {
         if (seats.has(e.id) || 6 - e.stars > level + 1) continue; // 빈자리가 있으면 한 단계만 먼저
         for (const dx of SHIFTS) {
           const x = cardX(e, dx, total, real);
-          const row = taken[e.lane].findIndex(xs => xs.every(o => Math.abs(o - x) >= C.SLOT));
+          const row = taken.findIndex(xs => xs.every(o => Math.abs(o - x) >= C.SLOT));
           if (row < 0) continue;
-          taken[e.lane][row].push(x);
+          taken[row].push(x);
           seats.set(e.id, { level, row, dx });
           break;
         }
@@ -57,24 +58,58 @@
     return seats;
   }
 
-  /* 나올 때가 됐는데 자리가 없는 사건을 줄마다 가까운 것끼리 묶는다. 결과: [{ lane, x, events }] */
+  /* 나올 때가 됐는데 자리가 없는 사건을 같은 줄에서 가장 가까운 카드에 묶는다. 결과: Map(카드의 사건 id → [사건]) */
   function bundle(events, seats, zoom, width, real) {
-    const level = levelOf(zoom), total = width * zoom, out = [];
-    C.LANES.forEach((_, lane) => {
-      const wait = events.filter(e => e.lane === lane && 6 - e.stars <= level && !(seats.get(e.id)?.level <= level));
-      let groups = wait.sort((a, b) => a.t - b.t).map(e => ({ lane, x: inside(place(e.t, real) * total, C.CHIP, total), events: [e] }));
-      for (let i = 1; i < groups.length;) {
-        const [a, b] = [groups[i - 1], groups[i]];
-        if (b.x - a.x >= C.CHIP) { i++; continue; }
-        const n = a.events.length, m = b.events.length;
-        groups.splice(i - 1, 2, { lane, x: (a.x * n + b.x * m) / (n + m), events: [...a.events, ...b.events] });
-        i = Math.max(1, i - 1); // 합치며 왼쪽으로 옮겨져 앞 묶음과 닿을 수 있다
-      }
-      out.push(...groups);
-    });
+    const level = levelOf(zoom), total = width * zoom, out = new Map();
+    const shown = events.filter(e => seats.get(e.id)?.level <= level).map(e => [e.id, cardX(e, seats.get(e.id).dx, total, real)]);
+    for (const e of [...events].sort((a, b) => a.t - b.t)) {
+      if (6 - e.stars > level || seats.get(e.id)?.level <= level) continue;
+      const x = place(e.t, real) * total;
+      const [id] = shown.reduce((a, b) => Math.abs(b[1] - x) < Math.abs(a[1] - x) ? b : a);
+      out.set(id, [...(out.get(id) || []), e]);
+    }
     return out;
   }
 
-  const api = { time, place, starsOf, inside, cardX, levelOf, seat, bundle };
+  /* 줄마다 몇 층을 쓸지 정하고 자리를 잡는다. lines: [{ events, base, rowH }], space: 남은 높이.
+     높이가 남으면 제때 못 나오는 사건이 많은 줄부터 한 층씩 더한다. 결과: [{ rows, seats }] */
+  function share(lines, width, space, real) {
+    const sit = (l, rows) => ({ rows, seats: seat(l.events, width, rows, real) });
+    const late = (l, o) => l.events.filter(e => !(o.seats.get(e.id)?.level <= 6 - e.stars)).length;
+    const out = lines.map(l => sit(l, l.base)), need = lines.map((l, i) => late(l, out[i]));
+    for (;;) {
+      const i = need.reduce((best, n, i) => n && lines[i].rowH <= space && (best < 0 || n > need[best]) ? i : best, -1);
+      if (i < 0) return out;
+      space -= lines[i].rowH;
+      out[i] = sit(lines[i], out[i].rows + 1);
+      need[i] = late(lines[i], out[i]);
+    }
+  }
+
+  /* '나라' 장의 차례대로 줄을 만든다. 첫 지역(한국사)은 늘 위에 고정한다.
+     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄) */
+  function lanesOf(lands, closed) {
+    const regions = [];
+    for (const l of [...lands].sort((a, b) => a.order - b.order)) {
+      let r = regions.find(r => r.name === l.region);
+      if (!r) regions.push(r = { name: l.region, color: l.color, lands: [] });
+      if (l.name !== C.MANY) r.lands.push(l);
+    }
+    return regions.flatMap((r, i) => {
+      const line = (kind, l) => ({ kind, region: r.name, land: l ? l.name : null, name: l ? l.name : r.name, color: (l || r).color });
+      if (i === 0) return r.lands.map(l => line('home', l));
+      return closed(r.name) ? [line('closed')] : [line('open'), ...r.lands.map(l => line('land', l))];
+    });
+  }
+
+  // 사건이나 시대가 놓일 줄의 번호. 지금 보일 줄이 없으면 -1.
+  function laneFor(lanes, item) {
+    const top = lanes.findIndex(l => l.region === item.region);
+    if (top < 0) return -1;
+    if (lanes[top].kind === 'closed') return (item.stars ? item.stars >= C.MAIN : !item.land) ? top : -1;
+    return item.land ? lanes.findIndex(l => l.region === item.region && l.land === item.land) : top;
+  }
+
+  const api = { time, place, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);
