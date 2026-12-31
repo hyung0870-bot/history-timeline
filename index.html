@@ -8,13 +8,23 @@
 </head>
 <body>
 <header class="bar">
-  <h1>세계사·한국사 연표</h1>
+  <h1>세계사·<wbr>한국사 연표</h1>
+  <button id="when" type="button" popovertarget="picker">시기 고르기</button>
   <button id="fold" type="button">모두 접기</button>
   <button id="real" type="button" aria-pressed="false">진짜 길이로 보기</button>
   <button id="parent" type="button" popovertarget="menu">부모 메뉴</button>
 </header>
 
 <main id="stage" aria-label="연표"></main>
+
+<aside id="world" aria-label="이때 세계는" tabindex="-1" hidden>
+  <header>
+    <h2>이때 세계는</h2>
+    <p id="picked"></p>
+    <button id="shut" type="button" aria-label="닫기">✕</button>
+  </header>
+  <div id="places"></div>
+</aside>
 
 <footer class="bar">
   <label for="zoom">멀리</label>
@@ -23,6 +33,11 @@
   <span aria-hidden="true">가까이</span>
   <output id="level" for="zoom">전체</output>
 </footer>
+
+<div id="picker" popover aria-label="시기 고르기">
+  <input id="find" type="search" autocomplete="off" aria-label="이름이나 연도로 찾기" placeholder="찾기: 이름이나 연도">
+  <div id="found"></div>
+</div>
 
 <div id="menu" popover>
   <h2>부모 메뉴</h2>
@@ -37,9 +52,11 @@
 <script src="js/config.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/table.js"></script>
+<script src="js/world.js"></script>
 <script src="js/base-data.js"></script>
 <script src="js/sheet.js"></script>
 <script src="js/bubble.js"></script>
+<script src="js/panel.js"></script>
 <!-- 다음 단계: event-window.js(사건 창), links.js(연결선), quiz.js(퀴즈)는 자리만 있고 아직 부르지 않는다. -->
 <script src="js/app.js"></script>
 </body>

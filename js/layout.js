@@ -17,6 +17,23 @@
     return p0 + (p1 - p0) * (x - t0) / (t1 - t0);
   }
 
+  // 0~1 자리에 있는 연도(눈금 비율 기준)
+  function yearAt(p) {
+    const x = Math.min(Math.max(p, 0), 1), i = Math.max(1, KNOTS.findIndex(k => x <= k[1]));
+    const [[t0, p0], [t1, p1]] = [KNOTS[i - 1], KNOTS[i]];
+    const y = Math.floor(t0 + (t1 - t0) * (x - p0) / (p1 - p0) + 1e-6);
+    return y < 0 ? y : y + 1;
+  }
+
+  // 시트의 색이 옅어도 흰 글자가 읽히게 어둡게 한다.
+  function strong(hex) {
+    let c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const light = () => c.map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    while (1.05 / (light() + 0.05) < 5.5) c = c.map(v => v * 0.94);
+    return `rgb(${c.map(Math.round)})`;
+  }
+
   const starsOf = score => score >= 13 ? 5 : score >= 10 ? 4 : score >= 7 ? 3 : score >= 4 ? 2 : 1;
 
   // 양 끝 카드가 잘리지 않게 가운데 자리를 안쪽으로 민다.
@@ -32,10 +49,11 @@
 
   /* 한 줄의 사건들이 어느 단계에 어느 층에서 나오는지 정한다.
      결과: Map(사건 id → { level, row, dx }), 끝까지 자리가 없으면 빠진다.
+     pins에 든 사건은 별과 점수에 상관없이 앞에서부터 먼저 앉는다(고른 사건은 늘 카드로 보이게).
      배율이 커지면 두 카드 사이는 넓어지기만 하므로, 한번 잡은 자리는 다음 단계에서도 겹치지 않는다. */
-  function seat(events, width, rows, real) {
-    const seats = new Map();
-    const order = [...events].sort((a, b) => b.score - a.score || a.t - b.t);
+  function seat(events, width, rows, real, pins = []) {
+    const seats = new Map(), pin = e => (pins.indexOf(e.id) + 1) || pins.length + 1;
+    const order = [...events].sort((a, b) => pin(a) - pin(b) || b.score - a.score || a.t - b.t);
     C.SCALES.forEach((scale, i) => {
       const level = i + 1, total = width * scale;
       const taken = Array.from({ length: rows }, () => []);
@@ -44,7 +62,7 @@
         if (s) taken[s.row].push(cardX(e, s.dx, total, real));
       }
       for (const e of order) {
-        if (seats.has(e.id) || 6 - e.stars > level + 1) continue; // 빈자리가 있으면 한 단계만 먼저
+        if (seats.has(e.id) || (6 - e.stars > level + 1 && !pins.includes(e.id))) continue; // 빈자리가 있으면 한 단계만 먼저
         for (const dx of SHIFTS) {
           const x = cardX(e, dx, total, real);
           const row = taken.findIndex(xs => xs.every(o => Math.abs(o - x) >= C.SLOT));
@@ -73,8 +91,8 @@
 
   /* 줄마다 몇 층을 쓸지 정하고 자리를 잡는다. lines: [{ events, base, rowH }], space: 남은 높이.
      높이가 남으면 제때 못 나오는 사건이 많은 줄부터 한 층씩 더한다. 결과: [{ rows, seats }] */
-  function share(lines, width, space, real) {
-    const sit = (l, rows) => ({ rows, seats: seat(l.events, width, rows, real) });
+  function share(lines, width, space, real, pins) {
+    const sit = (l, rows) => ({ rows, seats: seat(l.events, width, rows, real, pins) });
     const late = (l, o) => l.events.filter(e => !(o.seats.get(e.id)?.level <= 6 - e.stars)).length;
     const out = lines.map(l => sit(l, l.base)), need = lines.map((l, i) => late(l, out[i]));
     for (;;) {
@@ -110,6 +128,6 @@
     return item.land ? lanes.findIndex(l => l.region === item.region && l.land === item.land) : top;
   }
 
-  const api = { time, place, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
+  const api = { time, place, yearAt, strong, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);

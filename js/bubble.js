@@ -28,6 +28,9 @@ const Bubble = (() => {
     stars.setAttribute('role', 'img');
     stars.setAttribute('aria-label', `별 5개 중 ${e.stars}개`);
     if (e.line) add(box, 'p', '', e.line);
+    const more = add(box, 'button', 'more', '이때 세계는');
+    more.type = 'button';
+    more.addEventListener('click', () => api.world(e));
     open(near);
   }
 
@@ -44,5 +47,6 @@ const Bubble = (() => {
     open(near);
   }
 
-  return { event, list, add, close: () => box.matches(':popover-open') && box.hidePopover() };
+  const api = { event, list, add, world() {}, close: () => box.matches(':popover-open') && box.hidePopover() }; // world는 app.js가 채운다
+  return api;
 })();

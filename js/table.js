@@ -1,5 +1,5 @@
 'use strict';
-// 표(글자로 된 칸들)를 나라, 사건, 시대로 바꾼다. 틀린 줄은 까닭과 함께 errors에 담고 뺀다.
+// 표(글자로 된 칸들)를 나라, 사건, 시대, 바로 가기로 바꾼다. 틀린 줄은 까닭과 함께 errors에 담고 뺀다.
 // 표의 모양: [열 이름 줄, 2번째 줄, 3번째 줄, …]. 빈 줄은 빈 배열이다.
 (function (root) {
   const node = typeof module !== 'undefined';
@@ -89,24 +89,43 @@
     });
   }
 
-  const eras = (table, lands) => walk('시대', table, ['지역', '나라', '이름', '시작 연도', '끝 연도', '색', '상태'], get => {
+  const eras = (table, lands) => walk('시대', table, ['번호', '지역', '나라', '이름', '시작 연도', '끝 연도', '색', '상태'], get => {
     const { start, end } = years(get);
     return {
-      ...where(get, lands), name: needText(get, '이름'),
+      id: get('번호'), ...where(get, lands), name: needText(get, '이름'), start, end: end ?? LAST, open: end === null, sure: '확실',
       from: L.time(start), to: L.time(end ?? LAST), state: oneOf(get, '상태', STATES), color: color(get('색')),
     };
   });
+
+  // '시기 고르기' 목록. 번호로 사건이나 시대(items)를 찾는다. 앞뒤 연도는 빈칸이어도 된다.
+  const shortcuts = (table, items) => walk('바로 가기', table, ['순서', '묶음', '이름', '번호', '앞 연도', '뒤 연도', '상태'], get => {
+    const id = needText(get, '번호'), item = items.find(x => x.id === id);
+    if (!/^\d+(\.\d+)?$/.test(get('순서'))) fail(`순서 칸은 숫자여야 해요 (지금: ${get('순서') || '빈칸'})`);
+    if (!item) fail(`번호 ${id}가 '사건'이나 '시대' 장에 없거나 그 줄이 틀렸어요`);
+    const [before, after] = ['앞 연도', '뒤 연도'].map(k => get(k) ? whole(get, k, FIRST, LAST) || fail('0년은 없어요') : null);
+    if (before !== null && before > item.start) fail(`앞 연도는 ${item.start}보다 늦을 수 없어요. 몇 년 전인지가 아니라 연도를 적어요`);
+    if (after !== null && after < (item.end ?? item.start)) fail(`뒤 연도는 ${item.end ?? item.start}보다 빠를 수 없어요. 몇 년 뒤인지가 아니라 연도를 적어요`);
+    return { order: +get('순서'), group: get('묶음') || '바로 가기', name: needText(get, '이름'), before, after, item, state: oneOf(get, '상태', STATES) };
+  });
+
+  // 장 네 개를 한꺼번에. tables: { 장 이름: 표 }
+  function all(tables) {
+    const l = lands(tables.나라), a = events(tables.사건, l.items), b = eras(tables.시대, l.items);
+    const s = shortcuts(tables['바로 가기'], [...a.items, ...b.items]);
+    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, errors: [l, a, b, s].flatMap(x => x.errors) };
+  }
 
   // "약", "전해짐"은 앞에. full이면 월일까지.
   function when(e, full) {
     const y = n => n < 0 ? `기원전 ${-n}` : `${n}`;
     let s = y(e.start);
-    if (e.end !== null && e.end !== e.start) s += '~' + (e.end < 0 ? -e.end : e.start < 0 ? `기원후 ${e.end}` : e.end);
+    if (!e.open && e.end !== null && e.end !== e.start) s += '~' + (e.end < 0 ? -e.end : e.start < 0 ? `기원후 ${e.end}` : e.end);
     s += '년';
     if (full && e.md) s = e.end !== null && e.end !== e.start ? `${s} (${e.md[0]}월 ${e.md[1]}일 시작)` : `${s} ${e.md[0]}월 ${e.md[1]}일`;
+    if (e.open) s += '부터';
     return (e.sure === '확실' ? '' : e.sure + ' ') + s;
   }
 
-  const api = { lands, events, eras, when };
+  const api = { lands, events, eras, shortcuts, all, when };
   if (node) module.exports = api; else root.Table = api;
 })(this);

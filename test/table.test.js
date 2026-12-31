@@ -35,6 +35,14 @@ assert.deepEqual(small.errors.map(e => e.row), [3, 4, 5]);
 const put = 나라 => T.events([head, row({ 지역: '유럽', 나라 })], small.items).items[0].land;
 assert.deepEqual([put('이탈리아'), put('베네치아'), put('여러 나라')], ['이탈리아', '이탈리아', null]);
 
+// 바로 가기 장: 번호로 사건과 시대를 찾고, 앞뒤 연도는 비어도 된다
+const S = BASE['바로 가기'][0], pool = [...EVENTS(BASE.사건).items, ...T.eras(BASE.시대, LANDS).items];
+const cut = change => { const base = { 순서: '1', 묶음: '한국', 이름: '임진왜란', 번호: 'K1592-01', '앞 연도': '', '뒤 연도': '', 상태: '초안' }; return T.shortcuts([S, S.map(h => ({ ...base, ...change })[h])], pool); };
+assert.deepEqual([cut({}).items[0].item.title, cut({}).items[0].before, cut({ 번호: 'EK-07' }).items[0].item.name], ['임진왜란', null, '일제 강점기']);
+assert.deepEqual([cut({ '앞 연도': '1550', '뒤 연도': '1650' }).items[0]].map(s => [s.before, s.after]), [[1550, 1650]]);
+for (const [change, part] of [[{ 번호: 'X-1' }, '없거나'], [{ 번호: '' }, '번호'], [{ 순서: '첫째' }, '순서'], [{ 이름: '' }, '이름'], [{ '앞 연도': '1595' }, '늦을 수'], [{ '뒤 연도': '20' }, '연도를 적어요'], [{ '앞 연도': '봄' }, '숫자'], [{ 상태: '' }, '상태']]) assert(cut(change).errors[0]?.why.includes(part), JSON.stringify(change) + cut(change).errors[0]?.why);
+assert.equal(T.when(pool.find(x => x.name === '대한민국')), '1945년부터');
+
 const when = (change, full) => T.when(EVENTS([head, row(change)]).items[0], full);
 assert.equal(when({}), '약 기원전 3100년');
 assert.equal(when({ '연도 확실함': '전해짐', '시작 연도': '-2333' }), '전해짐 기원전 2333년');

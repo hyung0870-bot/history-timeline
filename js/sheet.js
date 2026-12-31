@@ -39,6 +39,9 @@
     return out;
   }
 
+  // 모든 줄을 머리글로 합쳐 읽은 것(all)과 견주어, 구글이 말없이 뺀 칸이 있는지
+  const lost = (t, all) => t.cols.some((c, j) => squeeze([c.label, ...t.rows.map(r => shown(r.c[j]))].join(' ')) !== squeeze(all.cols[j]?.label || ''));
+
   /* 장 하나를 읽는다. mark가 지난번(before)과 같으면 바뀐 것이 없으니 지난 표를 그대로 준다.
      bad(표)는 틀린 줄이 있는지 알려 주는 함수. */
   async function read(name, before, bad) {
@@ -47,10 +50,9 @@
     const all = await ask(name, t.rows.length + 1);
     const mark = JSON.stringify([t.cols.map(c => c.label), t.rows.map(r => r.c.map(shown)), all.cols.map(c => c.label)]);
     if (before && before.mark === mark && (before.exact || !bad(before.table))) return before;
-    const lost = t.cols.some((c, j) => squeeze([c.label, ...t.rows.map(r => shown(r.c[j]))].join(' ')) !== squeeze(all.cols[j]?.label || ''));
     const table = toTable(t);
-    return lost || bad(table) ? { mark, exact: true, table: await exact(name, table) } : { mark, table };
+    return lost(t, all) || bad(table) ? { mark, exact: true, table: await exact(name, table) } : { mark, table };
   }
 
-  if (typeof module !== 'undefined') module.exports = { toTable }; else root.Sheet = { read };
+  if (typeof module !== 'undefined') module.exports = { toTable, lost }; else root.Sheet = { read };
 })(this);

@@ -1,16 +1,21 @@
-// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)]
+// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [levels|hands|world|seek|file|speed …]
+// 뒤에 이름을 적으면 그 부분만 한다. speed는 다른 시험과 함께 돌리지 말고 혼자 잰다.
 // 구글 시트는 가짜 답으로 바꿔 시험한다. 그림은 docs/shots에 둔다.
 import assert from 'assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { pathToFileURL } from 'url';
 import { createRequire } from 'module';
 const { chromium } = await import(process.argv[2] || 'playwright-core');
-const need = createRequire(import.meta.url), BASE = need('../js/base-data.js'), T = need('../js/table.js');
-const EVENTS = T.events(BASE.사건, T.lands(BASE.나라).items).items;
+const need = createRequire(import.meta.url), BASE = need('../js/base-data.js'), T = need('../js/table.js'), WORLD = need('../js/world.js'), L = need('../js/layout.js');
+const ALL = T.all(BASE), EVENTS = ALL.events;
 const page0 = new URL('../index.html', import.meta.url).href, shots = new URL('../docs/shots/', import.meta.url);
 const browser = await chromium.launch({ channel: 'msedge' });
 const problems = [];
 
 // sheets가 없으면 인터넷이 끊긴 것처럼, 있으면 그 표로 구글처럼 답한다(섞인 열에서 적은 쪽을 빼는 것까지).
-async function open(w, h, sheets, context, reducedMotion, own) {
+async function open(w, h, sheets, context, reducedMotion, own, url = page0) {
   const ctx = context || await (own || browser).newContext({ viewport: { width: w, height: h }, hasTouch: true, reducedMotion });
   if (!context) await ctx.route('https://docs.google.com/**', route => {
     if (!ctx.sheets) return route.abort();
@@ -32,7 +37,7 @@ async function open(w, h, sheets, context, reducedMotion, own) {
   ctx.sheets = sheets;
   const page = await ctx.newPage();
   page.on('pageerror', e => problems.push(`${w}: ${e.message}`));
-  await page.goto(page0);
+  await page.goto(url);
   await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent));
   await page.waitForTimeout(100);
   return page;
@@ -106,7 +111,7 @@ async function levels(w, h, closed, real) {
     const found = new Set(), cards = new Set(), chips = new Map(), total = W * [1, 2.5, 7, 22, 90][n - 1];
     const span = await page.evaluate(() => [document.querySelector('.rest').clientHeight, [...document.querySelectorAll('.long .lane')].reduce((s, l) => s + parseFloat(l.style.height), 0)]);
     // 4, 5단계는 사건이 있는 곳만 들른다
-    const L = need('../js/layout.js'), stops = [];
+    const stops = [];
     if (n < 4) for (let x = 0; x < total; x += W * 0.8) stops.push(x);
     else for (const x of EVENTS.map(e => L.place(e.t, real) * total).sort((a, b) => a - b)) if (!stops.length || x > stops.at(-1) + W - 100) stops.push(Math.max(0, x - 100));
     for (let y = 0; ; y += span[0] * 0.8) {
@@ -156,7 +161,7 @@ async function hands() {
   // 누르기: 제목, 연도, 별, 한 줄 설명
   const b = await cardAt(page, '산업 혁명');
   await page.mouse.click(b.x + 40, b.y + 40);
-  assert.deepEqual(await page.locator('#bubble > *').allTextContents(), ['산업 혁명', '약 1760~1840년', '★★★★★', EVENTS.find(e => e.title === '산업 혁명').line]);
+  assert.deepEqual(await page.locator('#bubble > *').allTextContents(), ['산업 혁명', '약 1760~1840년', '★★★★★', EVENTS.find(e => e.title === '산업 혁명').line, '이때 세계는']);
   await page.screenshot({ path: png('844x390-bubble') });
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#bubble:popover-open').count(), 0);
@@ -219,21 +224,23 @@ async function table() {
   t.splice(8, 0, []);
   // 나라를 하나 더하면 줄도 생긴다
   const lands = [...BASE.나라, ['50', '오세아니아', '오스트레일리아', '', '#1d7a7a', '초안']];
-  const page = await open(1600, 900, { 나라: lands, 사건: t, 시대: BASE.시대 }), ctx = page.context(), done = () => page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent));
+  const page = await open(1600, 900, { ...BASE, 나라: lands, 사건: t }), ctx = page.context(), done = () => page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent));
   const errors = await page.locator('.error').allTextContents();
   console.log(errors.join('\n'), `\n물은 횟수 ${ctx.asked}`);
-  assert.equal(errors.length, 4);
-  assert(errors[0].startsWith('사건 4번째 줄 "고조선 건국"') && errors[1].startsWith('사건 14번째 줄') && errors[2].startsWith('사건 15번째 줄') && errors[3].includes('아틀란티스'));
+  // 틀려서 뺀 사건을 가리키던 바로 가기도 함께 알린다
+  const gone = [2, 11, 12, 13].map(i => BASE.사건[i][at('번호')]), lostCuts = BASE['바로 가기'].filter(r => gone.includes(r[3])).length, wrongs = 4 + lostCuts;
+  assert.equal(errors.length, wrongs);
+  assert(errors[0].startsWith('사건 4번째 줄 "고조선 건국"') && errors[1].startsWith('사건 14번째 줄') && errors[2].startsWith('사건 15번째 줄') && errors[3].includes('아틀란티스') && errors.slice(4).every(e => e.startsWith('바로 가기')));
   assert.equal(await page.locator('.lane').last().locator('.name').textContent(), '오스트레일리아');
   assert.equal(await page.locator('.card').count(), N - 4 - 1);
   assert.equal(await page.locator('.card img').count(), 0);
   assert.equal(await page.locator('.card b', { hasText: '<img' }).textContent(), '<img src=x onerror=alert(1)>');
   assert.equal(await page.locator('.card .draft').count(), N - 4 - 1 - 1 - old);
-  assert.equal(await page.locator('#parent').textContent(), '부모 메뉴 (틀린 줄 4)');
+  assert.equal(await page.locator('#parent').textContent(), `부모 메뉴 (틀린 줄 ${wrongs})`);
   await page.click('#parent'); await page.screenshot({ path: png('1600x900-errors') });
   // 바뀐 것이 없으면 한 줄씩 다시 읽지 않는다
   ctx.asked = 0; await page.click('#again'); await done();
-  assert.equal(ctx.asked, 6);
+  assert.equal(ctx.asked, 8);
   // 고치면 바뀌고, 인터넷이 끊기면 마지막 표를 쓴다
   const u = copy(); u[1][at('제목')] = '글자의 시작'; ctx.sheets.사건 = u;
   await page.click('#again'); await page.waitForFunction(() => [...document.querySelectorAll('.card b')].some(b => b.textContent === '글자의 시작'));
@@ -244,13 +251,142 @@ async function table() {
   assert.match(await off.locator('#source').textContent(), /저장해 둔 표/);
   // 장이 없어져 다른 장이 오거나 비면 마지막 표를 지킨다
   for (const wrong of [BASE.시대, [[...BASE.사건[0]]]]) {
-    ctx.sheets = { 나라: BASE.나라, 사건: wrong, 시대: BASE.시대 };
+    ctx.sheets = { ...BASE, 사건: wrong };
     await off.evaluate(() => { document.getElementById('source').textContent = ''; document.getElementById('again').click(); });
     await off.waitForFunction(() => /보여 줘요/.test(document.getElementById('source').textContent));
     assert.equal(await off.locator('.card').count(), N);
   }
   await ctx.close();
   console.log('틀린 줄, 섞인 값, 태그, 나라 더하기, 저장 통과');
+}
+
+// 시기 고르기와 "이때 세계는". 일곱 시기마다 모음, 띠, 확대, 카드로 가기를 본다.
+const SEVEN = ['임진왜란', '일제 강점기', '프랑스 대혁명', '산업 혁명', '미국 남북 전쟁', '제1차 세계 대전', '제2차 세계 대전'];
+const settle = page => page.evaluate(() => new Promise(r => { let was = '', same = 0; const f = () => { const now = [...document.querySelectorAll('.tick, .whole i, .long')].map(e => e.style.transform).join() + document.querySelector('.lane').style.height; same = now === was ? same + 1 : 0; was = now; same > 4 ? r() : requestAnimationFrame(f); }; f(); }));
+const choose = async (page, name) => { await page.click('#when'); await page.locator('#found .item', { has: page.locator(`b:text-is("${name}")`) }).first().click(); await settle(page); };
+// 모음에 적힌 글을 줄 차례대로
+const told = page => page.evaluate(() => [...document.querySelectorAll('#places section')].map(s => [s.firstChild.firstChild.textContent, s.querySelector('.era')?.textContent ?? '', ...[...s.querySelectorAll('.item')].map(b => (b.classList.contains('during') ? '* ' : '') + b.querySelector('b').textContent + ' ' + b.querySelector('.when').textContent)]));
+const expected = p => WORLD.world(p, ALL).map(l => [l.name, l.eras.map(e => e.name).join(' → ') || (l.kind === 'open' ? '' : '적힌 시대가 없어요'),
+  ...l.during.map(e => `* ${e.title} ${T.when(e)}`), ...l.near.map(n => `${n.event.title} ${T.when(n.event)} · ${Math.abs(n.years)}년 ${n.years < 0 ? '전' : '뒤'}`)]);
+const periodOf = name => { const c = ALL.shortcuts.find(s => s.name === name); return WORLD.period(c.item, c); };
+// 옆 칸의 잘림, 누르는 곳, 띠의 자리
+const look = (page, p, real) => page.evaluate(([lo, hi, a, b]) => {
+  const out = [], box = e => e.getBoundingClientRect(), stage = box(document.getElementById('stage')), axis = box(document.querySelector('.axis')), w = document.getElementById('world'), W = box(w);
+  dispatchEvent(new Event('pagehide')); // 지금 자리를 저장하게 한다
+  const { zoom, mid } = JSON.parse(localStorage.getItem('history-timeline.view')), x = q => axis.left + axis.width / 2 + (q - mid) * axis.width * zoom;
+  for (const s of document.querySelectorAll('.lane:not([hidden]) .span')) {
+    const r = box(s); if (s.hidden) { out.push('띠가 없는 줄'); continue; }
+    if (Math.abs(r.left - x(a)) > 3 || Math.abs(r.right - Math.max(x(b), x(a) + 4)) > 3) out.push(`띠 자리 ${Math.round(r.left)}~${Math.round(r.right)}, 맞는 자리 ${Math.round(x(a))}~${Math.round(x(b))}`);
+    if (Math.abs(r.height - s.parentNode.clientHeight) > 1) out.push('띠가 줄 높이와 다름');
+  }
+  if (x(lo) < axis.left - 3 || x(hi) > axis.right + 3) out.push(`앞뒤가 화면 밖 ${Math.round(x(lo) - axis.left)} ${Math.round(x(hi) - axis.right)}`);
+  if (W.width && (W.left < stage.right - 1 && W.top < stage.bottom - 1)) out.push('모음이 연표를 덮음');
+  if (stage.width * stage.height < innerWidth * innerHeight * 0.4) out.push('연표가 너무 좁음');
+  if (W.right > innerWidth + 0.5 || W.bottom > document.querySelector('footer').getBoundingClientRect().top + 0.5) out.push('모음이 화면 밖');
+  w.querySelectorAll('.item, #shut').forEach(e => { const r = box(e); if (r.height < 43.9 || r.width < 43.9) out.push(`${e.textContent} 누르는 곳 작음`); if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`${e.textContent} 잘림`); });
+  w.querySelectorAll('h2, h3, h4, p').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent} 잘림`); });
+  return out;
+}, [L.place(L.time(p.before), real), L.place(L.time(p.after), real), L.place(p.from, real), L.place(p.to, real)]);
+
+async function world(w, h) {
+  const page = await open(w, h, null, null, 'reduce'), name = `${w}x${h}`, note = x => problems.push(`${name} ${x}`);
+  // 목록: 시트의 차례와 묶음 그대로
+  await page.click('#when');
+  assert.deepEqual(await page.locator('#found h3').allTextContents(), [...new Set(ALL.shortcuts.map(s => s.group))]);
+  assert.deepEqual(await page.locator('#found .item b').allTextContents(), ALL.shortcuts.map(s => s.name));
+  const small = await page.evaluate(() => [...document.querySelectorAll('#picker .item, #find')].filter(e => { const r = e.getBoundingClientRect(); return r.height < 43.9 || r.width < 44 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.textContent));
+  small.forEach(t => note(`목록 ${t} 잘림`));
+  const p0 = await page.locator('#picker').boundingBox(); if (p0.x < 0 || p0.x + p0.width > w || p0.y + p0.height > h) note('목록이 화면 밖');
+  await page.screenshot({ path: png(`${name}-picker`) });
+  await page.keyboard.press('Escape');
+  for (const title of SEVEN) {
+    const p = periodOf(title);
+    await choose(page, title);
+    assert.deepEqual(await told(page), expected(p), `${name} ${title} 모음`);
+    (await look(page, p, false)).forEach(x => note(`${title} ${x}`));
+    (await inspect(page, true)).out.forEach(x => note(`${title} ${x}`));
+    if (p.item.title && !await cardAt(page, p.item.title)) note(`${title} 고른 카드가 안 보임`);
+    if (['임진왜란', '제2차 세계 대전'].includes(title)) await page.screenshot({ path: png(`${name}-world-${title === '임진왜란' ? 1 : 2}`) });
+  }
+  // 모음의 모든 사건(접힌 지역, 화면 밖 줄, 묶음 속까지)을 눌러 그 카드로 간다
+  const items = await page.locator('#places .item').count(), titles = await page.locator('#places .item b').allTextContents();
+  for (let i = 0; i < items; i++) {
+    await page.locator('#places .item').nth(i).click();
+    await page.waitForFunction(t => document.querySelector('#bubble:popover-open h2')?.textContent === t, titles[i], { timeout: 5000 });
+    const ok = await page.evaluate(t => { const c = document.querySelector('.card.now'), r = c?.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(); return c && !c.hidden && !c.closest('[hidden]') && c.querySelector('b').textContent === t && r.left >= s.left && r.right <= s.right + 0.5 && r.top >= s.top - 0.5 && r.bottom <= s.bottom - 26; }, titles[i]);
+    if (!ok) note(`${titles[i]} 카드로 못 감`);
+    if (i % 9 === 0) (await inspect(page)).out.forEach(x => note(`${titles[i]}로 간 뒤 ${x}`));
+    await page.keyboard.press('Escape');
+  }
+  // 닫으면 띠도 사라지고 연표가 넓어진다
+  const wide = await page.evaluate(() => document.getElementById('stage').clientWidth * document.getElementById('stage').clientHeight);
+  await page.click('#shut'); await settle(page);
+  const after = await page.evaluate(() => [document.getElementById('stage').clientWidth * document.getElementById('stage').clientHeight, [...document.querySelectorAll('.span')].filter(s => s.checkVisibility()).length, document.querySelectorAll('.now').length, document.getElementById('world').hidden]);
+  assert(after[0] > wide); assert.deepEqual(after.slice(1), [0, 0, true]);
+  // 진짜 길이로 보다가 골라도, 고른 채로 바꿔도 맞다
+  await choose(page, '제1차 세계 대전'); await page.click('#real'); await settle(page);
+  (await look(page, periodOf('제1차 세계 대전'), true)).forEach(x => note(`진짜 길이 ${x}`));
+  await page.keyboard.press('Escape'); assert(await page.locator('#world').isHidden(), 'Esc로 닫기');
+  console.log(`${name} 일곱 시기, 모음 속 사건 ${items}개 모두 눌러 봄`);
+  await page.context().close();
+}
+
+// 찾기, 사건 카드의 단추, 부드럽게 옮기기, 표가 바뀔 때
+async function seek() {
+  const page = await open(1180, 820, { ...BASE }), ctx = page.context(), search = async t => { await page.evaluate(() => document.getElementById('picker').hidePopover()); await page.click('#when'); await page.locator('#find').fill(t); return page.locator('#found .item b').allTextContents(); };
+  assert.equal((await search('1592'))[0], '임진왜란'); await page.keyboard.press('Escape');
+  assert((await search('세종')).length === 0 && /찾은 것이 없어요/.test(await page.locator('#found').textContent())); await page.keyboard.press('Escape');
+  // 연도만 골라도 된다. Enter는 맨 앞의 것
+  assert((await search('기원전 1000')).includes('기원전 1000년')); await page.locator('#found .item', { hasText: '기원전 1000년' }).click(); await settle(page);
+  assert.equal(await page.locator('#picked').textContent(), '기원전 1000년');
+  await search('훈민'); await page.keyboard.press('Enter'); await settle(page);
+  assert.equal(await page.locator('#picked').textContent(), '훈민정음 창제 1443년');
+  assert.equal(await page.evaluate(() => document.querySelector('#places [aria-current] b').textContent), '훈민정음 창제');
+  // 부드럽게: 여러 장면에 걸쳐 옮겨 가고, 손을 대면 멈춘다
+  await page.click('#when');
+  const steps = await page.evaluate(() => new Promise(r => { const seen = new Set(), t0 = performance.now(); [...document.querySelectorAll('#found .item')].find(b => b.textContent.startsWith('제2차')).click(); const f = () => { seen.add(document.querySelector('.whole i').style.transform); performance.now() - t0 < 1100 ? requestAnimationFrame(f) : r(seen.size); }; f(); }));
+  assert(steps > 20, `옮겨 가는 장면 ${steps}`);
+  // 카드의 말풍선에서
+  const near = await cardAt(page, '제2차 세계 대전'); await page.mouse.click(near.x + 60, near.y + 40);
+  assert.equal(await page.locator('#bubble .more').textContent(), '이때 세계는');
+  await page.keyboard.press('Escape'); assert(await page.locator('#world').isVisible(), '말풍선을 닫아도 모음은 그대로');
+  const other = await page.evaluate(() => { const c = [...document.querySelectorAll('.lane:not([hidden]) .card:not([hidden])')].find(c => { const r = c.getBoundingClientRect(); return r.left > 100 && r.right < 800 && r.top > 50 && r.bottom < 700 && !c.textContent.includes('제2차 세계 대전'); }); const r = c.getBoundingClientRect(); return { t: c.querySelector('b').textContent, x: r.left + 40, y: r.bottom - 8 }; });
+  await page.mouse.click(other.x, other.y); await page.click('#bubble .more'); await settle(page);
+  assert((await page.locator('#picked').textContent()).startsWith(other.t)); assert.equal(await page.locator('#bubble:popover-open').count(), 0);
+  // 표가 바뀌면 모음도 바뀌고, 표의 글은 글자로만 들어간다. 고른 사건이 사라지면 닫힌다
+  const at = k => BASE.사건[0].indexOf(k), again = async rows => { ctx.sheets = { ...BASE, 사건: rows }; await page.evaluate(() => document.getElementById('again').click()); await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent)); };
+  await choose(page, '임진왜란');
+  const row = i => BASE.사건.findIndex(r => r[at('번호')] === i), rows = BASE.사건.map(r => [...r]), k = row('K1593-01');
+  rows[k][at('제목')] = '<img src=x onerror=alert(1)>'; await again(rows);
+  assert((await page.locator('#places b').allTextContents()).includes('<img src=x onerror=alert(1)>')); assert.equal(await page.locator('#places img').count(), 0);
+  rows[row('K1592-01')][at('상태')] = '숨김'; await again(rows.map(r => [...r]));
+  assert(await page.locator('#world').isHidden(), '고른 사건이 사라지면 닫힘'); await page.click('#when');
+  assert(!(await page.locator('#found b').allTextContents()).includes('임진왜란'));
+  await ctx.close();
+  console.log(`찾기, 연도 고르기, 옮겨 가는 장면 ${steps}장, 말풍선 단추, 표가 바뀔 때 통과`);
+}
+
+// 파일 하나짜리: 다른 폴더에 그 파일만 두고, 인터넷 없이. 그다음 인터넷이 되면 시트를 읽는지.
+async function file() {
+  const { build, OUT } = need('../tools/make-html.js');
+  assert.equal(fs.readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'), build(), 'history-timeline.html이 옛것이다. node tools/make-html.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), '연표 시험 ')), copy = path.join(dir, 'history-timeline.html');
+  fs.copyFileSync(OUT, copy);
+  const url = pathToFileURL(copy).href, ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } }), asked = [];
+  await ctx.setOffline(true);
+  ctx.on('request', r => asked.push(r.url())); ctx.on('requestfailed', () => {});
+  const page = await ctx.newPage(); page.on('pageerror', e => problems.push('파일 하나: ' + e.message));
+  await page.goto(url); await page.waitForFunction(() => /보여 줘요/.test(document.getElementById('source').textContent));
+  assert.equal(await page.locator('.card').count(), EVENTS.length);
+  assert(asked.every(u => u === url || u.startsWith('https://docs.google.com/')), '다른 파일을 찾음: ' + asked);
+  await choose(page, '프랑스 대혁명'); assert.deepEqual(await told(page), expected(periodOf('프랑스 대혁명')));
+  assert.match(await page.locator('#source').textContent(), /프로그램에 든 표/);
+  await page.screenshot({ path: png('one-file-offline') }); await ctx.close();
+  const rows = BASE.사건.map(r => [...r]); rows[1][BASE.사건[0].indexOf('제목')] = '시트에서 온 제목';
+  const on = await open(390, 844, { ...BASE, 사건: rows }, null, null, null, url);
+  assert.equal(await on.locator('.card b', { hasText: '시트에서 온 제목' }).count(), 1);
+  await on.context().close(); fs.rmSync(dir, { recursive: true });
+  console.log('파일 하나: 다른 폴더, 인터넷 없이, 인터넷이 될 때 통과');
 }
 
 // 끌기와 확대가 매끄러운지. 폰 흉내는 CPU를 4배 느리게 한다. 다른 시험이 끝난 뒤에 혼자 잰다.
@@ -267,14 +403,25 @@ async function speed(w, h, slow) {
   };
   const drag = await run(async () => { await page.mouse.move(w * 0.8, h * 0.7); await page.mouse.down(); for (let i = 0; i < 90; i++) { await page.mouse.move(w * 0.8 - i * w * 0.007, h * 0.7 - i * 2); await page.waitForTimeout(8); } await page.mouse.up(); });
   const zoom = await run(async () => { await page.mouse.move(w * 0.6, h * 0.6); for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, i < 30 ? -40 : 40); await page.waitForTimeout(12); } });
-  console.log(`${w}x${h}${slow > 1 ? ` CPU ${slow}배 느리게` : ''} 사건 ${EVENTS.length}개, 장면 사이 ms: 끌기 ${JSON.stringify(drag)} 확대 ${JSON.stringify(zoom)}`);
-  if (drag['95%'] > 34 || zoom['95%'] > 34) problems.push(`${w}x${h} 끌기나 확대가 끊김`);
+  // 시기로 날아가기: 모음을 연 채로
+  const flight = await run(async () => { await page.click('#when'); await page.locator('#found .item', { hasText: '고려 건국' }).click(); await page.waitForTimeout(1300); });
+  const along = await run(async () => { await page.mouse.move(w * 0.5, h * 0.3); await page.mouse.down(); for (let i = 0; i < 60; i++) { await page.mouse.move(w * 0.5 - i * 3, h * 0.3); await page.waitForTimeout(8); } await page.mouse.up(); });
+  console.log(`${w}x${h}${slow > 1 ? ` CPU ${slow}배 느리게` : ''} 사건 ${EVENTS.length}개, 장면 사이 ms: 끌기 ${JSON.stringify(drag)} 확대 ${JSON.stringify(zoom)} 시기로 가기 ${JSON.stringify(flight)} 띠를 두고 끌기 ${JSON.stringify(along)}`);
+  if ([drag, zoom, flight, along].some(g => g['95%'] > 34)) problems.push(`${w}x${h} 끌기나 확대가 끊김`);
   await page.context().browser().close();
 }
 
 const sizes = [[1600, 900], [1180, 820], [844, 390], [390, 844]];
-const done = await Promise.allSettled([...sizes.flatMap(s => [levels(...s, true), levels(...s, false)]), levels(1600, 900, false, true), levels(390, 844, true, true), hands(), table()]);
-for (const s of [[1600, 900, 1], [390, 844, 4]]) done.push(...await Promise.allSettled([speed(...s)]));
+const parts = {
+  levels: () => [...sizes.flatMap(s => [levels(...s, true), levels(...s, false)]), levels(1600, 900, false, true), levels(390, 844, true, true)],
+  hands: () => [hands(), table()],
+  world: () => sizes.map(s => world(...s)),
+  seek: () => [seek()],
+  file: () => [file()],
+};
+const want = process.argv.slice(3), run = k => !want.length || want.includes(k);
+const done = await Promise.allSettled(Object.keys(parts).filter(run).flatMap(k => parts[k]()));
+if (run('speed')) for (const s of [[1600, 900, 1], [390, 844, 4]]) done.push(...await Promise.allSettled([speed(...s)]));
 await browser.close();
 for (const d of done) if (d.status === 'rejected') problems.push(d.reason.stack || String(d.reason));
 console.log(problems.length ? [...new Set(problems)].join('\n') : '화면 시험 통과');

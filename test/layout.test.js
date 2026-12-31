@@ -60,4 +60,14 @@ for (const width of [1512, 1092, 772, 318]) for (const closed of [false, true]) 
 // 1단계에서 정한 한국사 줄의 답(너비 1200, 2층)
 const korea = events.filter(e => e.region === '한국'), seats = L.seat(korea, 1200, 2, false);
 assert.deepEqual(['3·1 운동', '임시정부 수립', '정부 수립', '직지 인쇄', '인천 상륙 작전'].map(t => seats.get(korea.find(e => e.title === t).id)?.level), [2, 3, 4, 4, 5]);
+
+// 고른 사건은 별이 적어도 1단계부터 카드로 나오고, 나머지는 그 자리를 비켜 앉는다
+for (const width of [492, 318]) for (const e of korea) {
+  const s = L.seat(korea, width, 1, false, [e.id]);
+  assert.deepEqual([s.get(e.id).level, s.get(e.id).dx], [1, 0], e.title);
+  for (const zoom of C.SCALES) {
+    const xs = korea.filter(k => s.get(k.id)?.level <= L.levelOf(zoom)).map(k => L.cardX(k, s.get(k.id).dx, width * zoom, false)).sort((a, b) => a - b);
+    assert(xs.every((x, i) => !i || x - xs[i - 1] >= C.SLOT - 1e-6), `${e.title}을(를) 고르면 겹침`);
+  }
+}
 console.log('배치 시험 통과');
