@@ -53,9 +53,9 @@
   function rows(lanes, H, first, counts) {
     if (counts) {
       const all = counts.reduce((a, b) => a + b, 0), thin = Math.min(30, H / lanes.length), least = Math.min(72, H / lanes.length);
-      const low = counts.map((n, i) => n ? i ? least : Math.min(first, H / 2) : thin), rest = Math.max(0, H - low.reduce((a, b) => a + b, 0)), fit = Math.min(1, H / low.reduce((a, b) => a + b, 0));
+      const low = counts.map((n, i) => n ? i ? least : Math.min(first, H / 2) : thin), below = low.slice(1).reduce((a, b) => a + b, 0), rest = Math.max(0, H - low[0] - below), fit = Math.min(1, (H - low[0]) / (below || 1)); // 모자라면 맨 윗줄은 두고(카드 한 장이 들어가야 한다) 나머지를 줄인다
       let y = 0;
-      return { rows: low.map((h, i) => { h = h * fit + rest * counts[i] / (all || 1); y += h; return { y: y - h, h }; }), most: 1 };
+      return { rows: low.map((h, i) => { h = h * (i ? fit : 1) + rest * counts[i] / (all || 1); y += h; return { y: y - h, h }; }), most: 1 };
     }
     const share = l => l.kind === 'home' ? 2 : l.kind === 'closed' ? 1.5 : 1, sum = list => list.reduce((n, l) => n + share(l), 0);
     const top = lanes.length > 1 ? Math.min(H / 2, Math.max(first, H * share(lanes[0]) / sum(lanes))) : H, unit = (H - top) / (sum(lanes.slice(1)) || 1);

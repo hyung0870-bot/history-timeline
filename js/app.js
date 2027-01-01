@@ -18,6 +18,7 @@
   let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
   let trail = null; // 따라가는 테마 { theme, at: 몇 번째 사건 }. 그동안에는 그 테마의 사건만 보인다
   const halt = () => trail?.theme.stops[trail.at].event;
+  const now = () => seek || halt(); // 시간선을 긋는 사건: 설명 창을 연 사건, 없으면 테마에서 멈춘 사건
   const pins = () => [seek?.id, picked?.item.id, halt()?.id, ...(trail?.theme.stops || []).map(s => s.event.id)].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
@@ -142,7 +143,8 @@
       l.eras.push({ ...era, el, word, strip });
     }
     pinned.setAttribute('aria-hidden', 'true');
-    for (const l of lanes) l.span = add(l.el, 'div', 'span');
+    for (const l of lanes) { l.span = add(l.el, 'div', 'span'); l.line = add(l.el, 'div', 'when-line'); }
+    dim();
     $('fold').textContent = lanes.some(l => l.kind === 'closed') ? '모두 펴기' : '모두 접기';
     const real = (chosen || []).filter(k => !k.endsWith('/' + HT.MANY)).length;
     $('choose').textContent = !chosen ? '나라 고르기' : real ? `나라 ${real}곳만 보는 중` : '여러 나라만 보는 중';
@@ -150,6 +152,12 @@
     $('fold').hidden = !!only;
     $('everyone').hidden = !chosen;
     arrange();
+  }
+
+  // 고른 사건의 그 무렵("이때 세계는"과 같은 앞뒤 범위)과 이어진 사건은 또렷하게, 나머지는 조금 흐리게. 테마의 사건은 모두 이어진 것이다
+  function dim() {
+    const p = seek && !trail && World.period(seek), near = new Set(links.filter(l => seek && (l.from === seek || l.to === seek)).flatMap(l => [l.from, l.to]));
+    for (const e of events) cards.get(e.id).el.classList.toggle('far', !!p && e !== seek && !near.has(e) && ((e.end ?? e.start) < p.before || e.start > p.after));
   }
 
   // 접고 편다. 누른 지역은 화면의 같은 높이에 남는다.
@@ -501,6 +509,8 @@
     for (const l of lanes) Object.assign(l, { top: l.y * v - fy, high: l.h * v });
     drawPinned();
     if (deep || view.roof) view.area = seen(names, view.roof, wide, H);
+    const e = now(), line = e && { ...World.period(e), one: (e.end ?? e.start) === e.start };
+    view.line = line && { ...line, from: e.t, to: line.one ? e.t : line.to, text: Table.when({ ...e, sure: '확실' }).replace('년', '') }; // 카드의 꼭지와 기둥이 닿는 때부터
     lanes.forEach(drawLane);
     drawNames();
     const labels = marks(), grid = labels.map(m => Space.chord(ground, 0, m.a)?.map(b => cam.to(m.a, b))).filter(Boolean);
@@ -508,12 +518,13 @@
     (deep ? drawAir : drawCards)(level, boxes, poles);
 
     Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, ...bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H] });
-    reuse(ticks, new Map(labels.map(m => [m.text, { x: m.x - names, y: m.y - H, text: m.text }])), ({ text }) => {
-      const el = add(axis, 'span', 'tick');
+    const key = m => (m.now ? '고른 ' : '') + m.text;
+    reuse(ticks, new Map(labels.map(m => [key(m), { x: m.x - names, y: m.y - H, text: m.text, now: m.now }])), ({ text, now }) => {
+      const el = add(axis, 'span', now ? 'tick now-year' : 'tick');
       add(el, 'span', '', text);
       return el;
     });
-    for (const m of labels) ticks.get(m.text).firstChild.style.marginLeft = m.mid - m.x + 'px';
+    for (const m of labels) ticks.get(key(m)).firstChild.style.marginLeft = m.mid - m.x + 'px';
     axis.classList.toggle('askew', level3());
     if (!hide(span, !picked || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
     whole.style.width = Math.max(8, W / zoom) + 'px';
@@ -558,6 +569,13 @@
     l.el.style.transform = `translateY(${l.top + fy - y0}px)`;
     l.el.style.height = l.high + 'px';
     if (!hide(l.span, !picked)) place(l.span, px(picked.from) - x0, px(picked.to) - x0, 0, x1 - x0);
+    const { line } = view;
+    if (!hide(l.line, !line)) {
+      const [a, b] = [line.from, line.to].map(t => px(t) - x0);
+      l.line.classList.toggle('one', line.one);
+      if (!line.one) place(l.line, a, b, 0, x1 - x0);
+      else if (!hide(l.line, a < 0 || a > x1 - x0)) { l.line.style.transform = `translateX(${a - 1}px)`; l.line.style.width = '2px'; }
+    }
     // 시대 이름은 그 시대가 보이는 조각의 왼쪽 위에. 돌아가 있으면 글이 들어가는 다른 높이를 찾고, 자리가 없으면 숨는다.
     const own = Space.cut(view.area, [-1e9, l.top, 1e9, l.top + l.high]);
     for (const era of l.eras) {
@@ -730,14 +748,22 @@
     const [l, r] = Space.range(area, 0), [first, last] = [-fx, total - fx].map(end), flat = !level3(); // 양 끝에서는 글자가 안쪽으로 밀린다
     const knots = real ? [HT.KNOTS[0], [1], HT.KNOTS[HT.KNOTS.length - 1]] : HT.KNOTS, [p, q] = [l, r].map(a => end(keep(a, l + 0.01, r - 0.01)));
     const [ux, uy] = [Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])].map(d => d / (r - l)); // 판의 1px이 숫자 줄에서 차지하는 만큼
-    const put = y => {
-      const a = at(y) - fx, e = end(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length, half = room / 2 - 7;
+    const yearText = y => y < 0 ? `기원전 ${-y}` : `${y}`;
+    const put = (y, { a = at(y) - fx, text = yearText(y), now = false } = {}) => {
+      const e = end(a), room = y < 0 ? text.includes('~') ? 150 : 100 : 32 + 8 * text.length, half = room / 2 - 7;
       if (!e) return;
       const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
       if (flat && (Math.abs(e[1] - onLine(a)[1]) > 12 || mid - half < (deep ? 2 : names - half) || mid + half > wide)) return; // 아래가 아니라 옆으로 빠져나간 줄과, 글자가 잘리는 끝에는 적지 않는다
       if (out.some(m => Space.cross(m.box, box)) || (deep && [...bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
-      out.push({ a, x: e[0], y: top, mid, box, text });
+      out.push({ a, x: e[0], y: top, mid, box, text, now });
     };
+    // 고른 사건의 연도를 먼저 놓는다. 기간이 좁아 처음과 끝을 따로 못 적으면 가운데에 함께
+    const { line } = view;
+    if (line) {
+      const [p, q] = [line.from, line.to].map(t => px(t) - fx), [e0, e1] = [end(p), end(q)], far = e0 && e1 && Math.hypot(e0[0] - e1[0], (e0[1] - e1[1]) * 3) > 78;
+      if (line.one || far || !e0 || !e1) { put(line.start, { a: p, now: true }); if (!line.one) put(line.end, { a: q, now: true }); }
+      else put(line.start, { a: (p + q) / 2, text: line.text, now: true });
+    }
     knots.forEach(([y]) => put(y));
     for (let i = 1; i < knots.length; i++) {
       const [a, b] = [knots[i - 1][0], knots[i][0]], wideOf = (at(b) - at(a)) / (b - a);

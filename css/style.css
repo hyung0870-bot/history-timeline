@@ -98,13 +98,11 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .card b { overflow-wrap: anywhere; }
 .card .when { color: var(--soft); letter-spacing: -.3px; }
 /* 첫 줄: 나라, 분야, 확인 전 표시. 자리가 모자라면 뒤의 것부터 숨는다. 오른쪽은 묶음 단추 자리. */
-.meta { display: flex; column-gap: 3px; height: 16px; overflow: hidden; }
+.meta { display: flex; flex-wrap: wrap; column-gap: 3px; height: 16px; overflow: hidden; }
 .has .meta { padding-right: 34px; }
-.has .draft { display: none; }
 .meta span { height: 16px; }
 /* 카드가 다른 줄 위로 겹칠 수 있어 나라 이름을 늘 적는다 */
-.meta span { flex: none; }
-.meta .place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
+.place { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
 .icon { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .draft { color: var(--soft); }
 .star5 { background: var(--c); color: #fff; }
@@ -118,7 +116,7 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .point { position: absolute; bottom: -5px; width: 0; border: 4px solid transparent; border-top-color: var(--c); border-bottom: 0; margin-left: -4px; }
 .card { box-shadow: 0 1px 4px #1d273326; }
 .card:hover { box-shadow: 0 2px 8px #1d273340; }
-.floor [hidden], .lane[hidden], .air [hidden], .words [hidden], .names [hidden], .pinned[hidden], .pinned [hidden], .span[hidden] { display: none; }
+.floor [hidden], .lane[hidden], .lane [hidden], .air [hidden], .words [hidden], .names [hidden], .pinned[hidden], .pinned [hidden], .span[hidden] { display: none; }
 @keyframes show { from { opacity: 0; } }
 
 /* 자리를 막은 카드의 오른쪽 위에 붙는 묶음. 보이는 것은 작아도 누르는 곳은 44px */
@@ -131,10 +129,19 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 
 /* 고른 시기의 세로 띠(곱해서 칠해 아래의 시대 이름이 흐려지지 않는다)와, 모음에서 눌러 간 카드 */
 .span { position: absolute; inset: 0 auto 0 0; background: #ffe49c; box-shadow: inset 2px 0 #c77f00, inset -2px 0 #c77f00; mix-blend-mode: multiply; }
+/* 고른 사건의 시간선: 그 해(기간이면 처음과 끝)에 모든 줄을 가로질러 바닥에 긋는다 */
+.when-line { position: absolute; inset: 0 auto 0 0; background: #1b5fc116; box-shadow: inset 2px 0 #1b5fc1, inset -2px 0 #1b5fc1; pointer-events: none; }
+.when-line.one { background: #1b5fc1; box-shadow: none; }
+.axis .now-year { z-index: 1; border-color: #1b5fc1; }
+.axis .tick.now-year span { padding: 0 6px; border-radius: 9px; background: #1b5fc1; color: #fff; font-weight: 700; }
+/* 그 무렵이 아니고 이어지지도 않은 사건은 조금 흐리게. 뒤가 비치지 않게 흰 막을 덮는다 */
+.card.far::after { content: ""; position: absolute; inset: -1.5px; border-radius: 8px; background: #ffffff73; pointer-events: none; }
 .axis .span { background: #ffb700; box-shadow: none; mix-blend-mode: normal; bottom: auto; height: 4px; }
 .now { outline: 3px solid #c77f00; }
 /* 테마를 따라갈 때 카드의 차례 */
-.meta[data-stop] { padding-right: 0; }
+.meta[data-stop] { padding-right: 0; flex-wrap: nowrap; }
+.meta[data-stop] span { flex: none; }
+.meta[data-stop] .place { flex: 0 1 auto; }
 .meta[data-stop] ~ .when { display: block; width: fit-content; }
 .meta[data-stop] .place { letter-spacing: -.8px; }
 .meta[data-stop]::before { content: attr(data-stop); min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-weight: 700; color: #fff; background: #1b5fc1; }
