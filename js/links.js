@@ -13,7 +13,6 @@ const Links = (() => {
 
   function posts(list) {
     for (const { head, color, from } of list) { // 기둥 위의 모형이나 구슬에서 카드까지
-      if (head[1] >= from[1]) continue; // 카드가 화면 위쪽에 막혀 더 낮게 앉았다
       g.globalAlpha = 0.75;
       g.strokeStyle = color;
       g.lineWidth = 1;
@@ -28,7 +27,8 @@ const Links = (() => {
   function line({ points, color, width, dash, strong, arrow, path }) {
     const draw = () => { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
     g.globalAlpha = strong ? 1 : path ? 0.45 : 0.22;
-    g.lineCap = g.lineJoin = 'round';
+    g.lineCap = 'round';
+    g.lineJoin = 'bevel'; // 둥글게 이으면 급히 꺾이는 짧은 선에서 브라우저의 그래픽이 죽는다. 잘게 나뉜 선이라 눈으로는 같다
     g.setLineDash(dash ? [5, 6] : []);
     if (strong) { g.strokeStyle = '#ffffffd9'; g.lineWidth = width + 3; draw(); } // 카드 위를 지나도 보이게 흰 테두리
     g.strokeStyle = g.fillStyle = color;

@@ -81,7 +81,7 @@
      다가갈수록 두 카드 사이는 넓어지기만 하므로, 한번 잡은 자리는 더 다가가도 겹치지 않는다. */
   function spread(items, W, most, real, pins = []) {
     const seats = new Map(), pin = e => (pins.indexOf(e.id) + 1) || pins.length + 1;
-    const order = [...items].sort((a, b) => pin(a.e) - pin(b.e) || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
+    const order = [...items].sort((a, b) => !!a.extra - !!b.extra || pin(a.e) - pin(b.e) || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
     for (const zoom of C.STEPS) {
       const v = grow(zoom, most), total = W * zoom, level = levelOf(zoom);
       const box = (it, f, dx) => ({ x: cardX(it.e, dx, total, real), y: (it.y + f * it.rowH) * v, h: it.h + stand(it, v) + C.POINT + 2 });
@@ -102,6 +102,31 @@
       }
     }
     return seats;
+  }
+
+  /* 3D에서 모형과 카드가 설 자리. 모형은 제 해와 줄에 서고, 이웃과 겹치면 줄 안에서 비켜 서거나 다가갈 때까지 구슬로 둔다. 카드는 모두 같은 높이에 떠서, 바닥 위의 거리로만 고른다.
+     배율의 단계마다 중요한 사건부터 한 번만 정한다. 다가갈수록 사이가 넓어지기만 하므로, 한번 정한 것은 더 다가가도 바뀌지 않는다. 보는 곳, 각도, 고른 사건은 쓰지 않는다.
+     unit: 나라 줄의 높이(1배), fit: 판을 보는 배율, first: 먼저 세울 사건 번호(테마).
+     결과: Map(사건 id → { f: 줄 안의 자리 0~1, model: 구슬이 모형이 되는 배율, zoom: 카드가 나오는 배율 }) */
+  const LOW = [0.5, 0.7]; // 3D는 1배보다 더 물러날 수 있다
+  function stands(items, { W, most, real, unit, fit, first = [] }) {
+    const turn = e => (first.indexOf(e.id) + 1) || first.length + 1, steps = [...LOW, ...C.STEPS], out = new Map(items.map(it => [it.e.id, { f: 0.5, model: Infinity, zoom: Infinity }]));
+    const order = items.filter(it => !it.extra).sort((a, b) => turn(a.e) - turn(b.e) || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t), early = (it, level) => 6 - it.e.stars <= level + 1 || first.includes(it.e.id);
+    for (const key of ['model', 'zoom']) for (const zoom of steps) {
+      const v = grow(zoom, most), level = levelOf(zoom), r = unit * C.MODEL / 2 * v, put = [], at = (it, f) => [place(it.e.t, real) * W * zoom, (it.y + f * it.rowH) * v], wide = (C.SLOT + 4) / fit / 0.95;
+      if (key === 'model' && 2 * r * fit < C.TINY) continue;
+      for (const it of order) if (out.get(it.e.id)[key] <= zoom) put.push(at(it, out.get(it.e.id).f));
+      for (const it of order) {
+        const s = out.get(it.e.id);
+        if (s[key] <= zoom || !early(it, level) || (key === 'model' && !it.model)) continue;
+        const half = r / (it.rowH * v), fs = key === 'zoom' ? [s.f] : [0, -1, 1, -2, 2].map(n => half < 0.5 ? Math.min(1 - half, Math.max(half, 0.5 + n * half)) : 0.5);
+        const f = fs.find(f => { const [x, y] = at(it, f); return !put.some(p => key === 'model' ? Math.hypot(p[0] - x, p[1] - y) < r * 1.85 : Math.abs(p[0] - x) < wide && Math.abs(p[1] - y) < wide); });
+        if (f === undefined) continue;
+        put.push(at(it, f));
+        Object.assign(s, { f, [key]: zoom });
+      }
+    }
+    return out;
   }
 
   /* 나올 때가 됐는데 자리가 없는 사건을 가장 가까운 카드에 묶는다. 같은 줄의 카드를 먼저 본다. 결과: Map(카드의 사건 id → [사건]) */
@@ -182,6 +207,6 @@
     return near.sort((a, b) => a.w - b.w || a.off - b.off)[0]?.era;
   }
 
-  const api = { eraAt, time, place, yearAt, yearAtPlace, strong, starsOf, inside, cardX, levelOf, rows, grow, stand, spread, bundle, orderOf, canDrop, moveTo, lanesOf, laneFor, pillar };
+  const api = { eraAt, time, place, yearAt, yearAtPlace, strong, starsOf, inside, cardX, levelOf, rows, grow, stand, spread, stands, bundle, orderOf, canDrop, moveTo, lanesOf, laneFor, pillar };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);

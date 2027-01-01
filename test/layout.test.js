@@ -107,6 +107,17 @@ for (const [W, H] of [[1512, 786], [1092, 706], [772, 276], [318, 730], [318, 34
   for (const { e } of items) { const s = L.spread(items, 318, most, false, [e.id]); assert.deepEqual([s.get(e.id).zoom, s.get(e.id).dx], [1, 0], e.title); }
   const it = items.find(i => i.e.title === '정부 수립'); check('고름', items, 318, 342, most, false, L.spread(items, 318, most, false, [it.e.id]), [it.e.id]);
 }
+// 3D의 자리: 배율과 사건만으로 정해지고, 다가가도 이미 나온 모형과 카드는 그대로이며, 나온 것끼리는 바닥 위에서 떨어져 있다
+for (const closed of [false, true]) {
+  const { items, most } = sheet(1512, 786, closed), set = { W: 1512, most, real: false, unit: 40, fit: 0.9 }, all = items.map(it => ({ ...it, model: 'x' })), at = L.stands(all, set), name = closed ? '접음' : '폄';
+  const r = z => 40 * C.MODEL / 2 * L.grow(z, most), spot = (it, z) => [L.place(it.e.t, false) * 1512 * z, (it.y + at.get(it.e.id).f * it.rowH) * L.grow(z, most)];
+  for (const z of C.STEPS) for (const [key, far] of [['model', (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) >= r(z) * 1.85 - 1e-6], ['zoom', (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) >= (C.SLOT + 4) / 0.9 / 0.95 - 1e-6]]) {
+    const on = all.filter(it => at.get(it.e.id)[key] <= z); assert(on.length, `${name} ${z}배 ${key} 하나는 있다`);
+    on.forEach((a, i) => on.slice(i + 1).forEach(b => assert(far(spot(a, z), spot(b, z)), `${name} ${z}배 ${key} ${a.e.title}, ${b.e.title}`)));
+  }
+  const last = all.at(-1).e, own = L.stands(all, { ...set, first: [last.id] }); assert(own.get(last.id).zoom <= 1, '테마의 사건은 먼저 선다');
+  const more = L.stands(all.map((it, i) => ({ ...it, extra: i === 3 })), set); assert.equal(more.get(all[3].e.id).zoom, Infinity, '고른 동안만 나온 사건은 남의 자리를 잡지 않는다');
+}
 // 기둥: 세계적인 중요성(합계 × 넓이의 배수)이 클수록 높고, 가장 낮은 것과 높은 것 사이에 있다
 { const all = require('../js/table.js').all(require('../js/base-data.js')).events, C = require('../js/config.js'), by = [...all].sort((a, b) => a.world - b.world), at = t => L.pillar(all.find(e => e.title === t));
   by.forEach((e, i) => assert(L.pillar(e) >= C.PILLAR.low && L.pillar(e) <= C.PILLAR.high && (!i || L.pillar(e) >= L.pillar(by[i - 1])), e.title));

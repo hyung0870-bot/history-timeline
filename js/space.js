@@ -21,7 +21,7 @@
       const [px, py, p0, g0, f0] = [-sr * t, -cr * t, 1 - (sr * ox + cr * oy) * t, cr * ox - sr * oy, sr * ox + cr * oy];
       return `matrix3d(${[k * cr + cx * px, k * sr * ct + cy * px, 0, px, -k * sr + cx * py, k * cr * ct + cy * py, 0, py, 0, 0, 1, 0, k * g0 + cx * p0, k * f0 * ct + cy * p0, 0, p0]})`;
     };
-    return { to, from, down, matrix, ahead: (a, b) => 1 - (sr * a + cr * b) * t > 0.1, near: (a, b) => sr * a + cr * b, up: st * k, right: [cr, sr], below: [-sr, cr], eye: { cx, cy, d, k, ct, st, cr, sr } }; // right, below: 판의 오른쪽과 아래가 화면에서 가는 쪽. eye: 모형(models.js)을 같은 눈으로 그리는 값
+    return { to, from, down, matrix, ahead: (a, b, z = 0) => 1 - (sr * a + cr * b) * t - z * ct / d > 0.1, near: (a, b) => sr * a + cr * b, up: st * k, right: [cr, sr], below: [-sr, cr], eye: { cx, cy, d, k, ct, st, cr, sr } }; // right, below: 판의 오른쪽과 아래가 화면에서 가는 쪽. eye: 모형(models.js)을 같은 눈으로 그리는 값
   }
 
   // 볼록한 조각(점들)을 네모 [x0, y0, x1, y1] 안만 남기고 자른다.
@@ -51,25 +51,6 @@
 
   const cross = (a, b, pad = 0) => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad;
 
-  /* 공중의 카드가 서로 가리지 않게 자리를 잡는다. 앞의 것이 먼저 앉는다.
-     items: [{ id, lane, spots: [{ box: [왼쪽, 위, 오른쪽, 아래], … }], early: 자리가 없으면 묶지 않고 넘어갈 것 }], blocks: 비워 둘 곳, was: 바로 앞 장면에 보이던 것들.
-     새로 나오는 카드는 자리가 넉넉할 때만 나온다(끌 때 깜빡이지 않게).
-     결과: seats Map(id → 앉은 spot), more Map(id → 그 카드가 막아서 못 나온 id들) */
-  function settle(items, blocks = [], was = new Set()) {
-    const seats = new Map(), more = new Map(), placed = [];
-    for (const it of items) {
-      const pad = was.has(it.id) ? 0 : 6;
-      const spot = it.spots.find(s => !blocks.some(b => cross(s.box, b)) && !placed.some(p => cross(s.box, p.box, pad))) || (!placed.length && it.pin !== 99 && it.spots[0]); // 맨 앞의 것(고른 사건)은 꼭 앉는다
-      if (spot) { placed.push({ id: it.id, lane: it.lane, box: spot.box }); seats.set(it.id, spot); continue; }
-      if (it.early) continue;
-      const [a] = it.spots, far = p => Math.abs(p.box[0] - a.box[0]) + Math.abs(p.box[1] - a.box[1]) + (p.lane === it.lane ? 0 : 400);
-      if (!placed.length) continue;
-      const { id } = placed.reduce((m, p) => far(p) < far(m) ? p : m);
-      more.set(id, [...(more.get(id) || []), it.id]);
-    }
-    return { seats, more };
-  }
-
   // 두 점을 잇는 공중의 휜 선. bump만큼 가운데가 솟는다.
   const arc = (a, b, bump, n = 24) => Array.from({ length: n + 1 }, (_, i) => {
     const t = i / n;
@@ -86,6 +67,6 @@
     });
   }
 
-  const api = { camera, cut, chord, range, settle, cross, arc, bend };
+  const api = { camera, cut, chord, range, cross, arc, bend };
   if (typeof module !== 'undefined') module.exports = api; else root.Space = api;
 })(this);

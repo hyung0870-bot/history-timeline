@@ -54,8 +54,9 @@
     return true;
   }
   try { ok = start(); } catch { ok = false; } // 안 되는 기기에서는 모형 없이 지금 모습 그대로
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; });
-  canvas.addEventListener('webglcontextrestored', () => { ok = start(); size(canvas.width / dpr, canvas.height / dpr); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; made = new Map(); root.Models.changed(); }); // 그동안은 구슬로 두고, 자리는 그대로다
+  const can = ok; // 처음에 됐으면, 그림판이 잠깐 끊겨도 배치는 모형이 있는 그대로 둔다
+  canvas.addEventListener('webglcontextrestored', () => { ok = start(); root.Models.changed(); });
 
   function size(w, h) {
     dpr = Math.min(2, devicePixelRatio || 1);
@@ -100,6 +101,7 @@
   const queue = new Set();
   function ready(name) {
     if (made.has(name)) return true;
+    if (!ok) return false;
     queue.add(name);
     wait ||= requestAnimationFrame(cut);
     return false;
@@ -168,5 +170,5 @@
     }
   }
   // high: 크기가 1일 때의 높이, changed: 기다리던 모형이 다 깎였다(app.js가 다시 그린다)
-  root.Models = { canvas, size, draw, ready, changed() {}, of: e => ok && of(e) || null, high: name => HIGH[name] + STAND, WIDE: 0.56, stood: [] };
+  root.Models = { canvas, size, draw, ready, changed() {}, of: e => can && of(e) || null, high: name => HIGH[name] + STAND, WIDE: 0.56, stood: [] };
 })(this);

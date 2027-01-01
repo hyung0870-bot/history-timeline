@@ -12,25 +12,10 @@ for (const [cx, cy, d, k] of [[844, 471, 4838, 0.93], [231, 438, 2419, 0.88], [4
     near((m[0] * u + m[4] * v + m[12]) / p, x, 1e-6, name + ' 행렬 x'); near((m[1] * u + m[5] * v + m[13]) / p, y, 1e-6, name + ' 행렬 y');
     if (tilt) { const [ax, ay] = cam.to(a, b, 100); assert(ay < y - 12 && Math.abs(ax - x) < 25, name + ' 공중은 위로'); assert(cam.to(a, b, 200)[1] < ay, name + ' 높을수록 위로'); }
   }
+  if (tilt && tilt < 60) assert(!cam.ahead(0, 0, d / Math.cos(tilt * Math.PI / 180)) && cam.ahead(0, 0, 100), name + ' 눈보다 높은 것은 눈앞이 아니다');
   if (tilt) assert(cam.to(-300 * cam.right[1], -300 * cam.below[1])[2] < cam.to(300 * cam.right[1], 300 * cam.below[1])[2], name + ' 먼 쪽이 작다');
   else if (!turn) assert.deepEqual(cam.to(10, 20).map(v => +v.toFixed(6)), [cx + 10 * k, cy + 20 * k, k], name + ' 평면은 그대로');
 }
-// 자리 잡기: 앉은 것끼리 겹치지 않고, 못 앉은 것은 모두 어느 카드엔가 묶인다
-const box = (x, y) => ({ box: [x, y, x + 130, y + 58] });
-let seed = 7; const rnd = n => (seed = seed * 16807 % 2147483647) % n;
-for (let round = 0; round < 200; round++) {
-  const items = Array.from({ length: 60 }, (_, i) => { const x = rnd(1400), y = rnd(500); return { id: i, lane: i % 5, spots: [box(x, y), box(x, y - 20), box(x, y + 20)] }; });
-  const blocks = [[1300, 0, 1500, 50]], was = new Set(Array.from({ length: 20 }, () => rnd(60))), { seats, more } = S.settle(items, blocks, was), list = [...seats.values()].map(s => s.box);
-  list.forEach((a, i) => { assert(!i || !S.cross(a, blocks[0])); list.slice(i + 1).forEach(b => assert(!S.cross(a, b))); });
-  const held = [...more.values()].flat();
-  assert.deepEqual([...seats.keys(), ...held].sort((a, b) => a - b), items.map(i => i.id)); assert([...more.keys()].every(k => seats.has(k)));
-  assert(seats.has(0), '맨 앞의 것은 앉는다');
-}
-// 새로 나오는 카드는 틈이 6px는 있어야 하고, 보이던 카드는 딱 붙어도 남는다
-const pair = [{ id: 'a', lane: 0, spots: [box(0, 0)] }, { id: 'b', lane: 0, spots: [box(133, 0)] }];
-assert(!S.settle(pair).seats.has('b')); assert(S.settle(pair, [], new Set(['b'])).seats.has('b'));
-// 먼저 나와 본 카드는 자리가 없으면 묶지 않는다
-assert.equal(S.settle([pair[0], { ...pair[1], early: true }]).more.size, 0);
 // 선은 두 끝을 지나고 가운데가 솟는다
 const a = S.arc([0, 0, 50], [100, 40, 80], 30); assert.deepEqual([a[0], a.at(-1)], [[0, 0, 50], [100, 40, 80]]); assert.equal(a[12][2], 95);
 const b = S.bend([0, 100], [300, 100]); assert.deepEqual([b[0], b.at(-1)], [[0, 100], [300, 100]]); assert(b[12][1] < 85); assert(S.bend([300, 0], [0, 200], -1, 1).every(p => p.every(Number.isFinite)));
