@@ -157,7 +157,7 @@
   // 고른 사건의 그 무렵("이때 세계는"과 같은 앞뒤 범위)과 이어진 사건은 또렷하게, 나머지는 조금 흐리게. 테마의 사건은 모두 이어진 것이다
   function dim() {
     const p = seek && !trail && World.period(seek), near = new Set(links.filter(l => seek && (l.from === seek || l.to === seek)).flatMap(l => [l.from, l.to]));
-    for (const e of events) cards.get(e.id).el.classList.toggle('far', !!p && e !== seek && !near.has(e) && ((e.end ?? e.start) < p.before || e.start > p.after));
+    for (const e of events) cards.get(e.id).el.classList.toggle('dimmed', !!p && e !== seek && !near.has(e) && ((e.end ?? e.start) < p.before || e.start > p.after));
   }
 
   // 접고 편다. 누른 지역은 화면의 같은 높이에 남는다.

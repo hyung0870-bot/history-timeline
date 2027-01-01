@@ -880,14 +880,14 @@ async function line(w, h) {
   const check = async (e, what, deep) => {
     const v = await page.evaluate(id => {
       const box = el => el.getBoundingClientRect(), s = box(document.getElementById('stage')), on = [...document.querySelectorAll('.lane')].filter(l => !l.hidden), card = document.querySelector('.air .card.now');
-      return { lanes: on.length, lines: on.map(l => l.querySelector('.when-line')).filter(l => !l.hidden).map(l => { const r = box(l); return [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top]; }), foot: drawn.poles.find(p => p.id === id)?.foot, point: card && box(card.querySelector('.point')).left + 4 - s.left, years: [...document.querySelectorAll('.now-year span')].map(t => [t.textContent, getComputedStyle(t).color, getComputedStyle(t).backgroundColor, box(t).right <= s.right + 1 && box(t).left >= s.left - 1]), far: [...document.querySelectorAll('.air .card.far b')].map(b => b.textContent), press: [...document.querySelectorAll('.air .card.far')].every(c => getComputedStyle(c).pointerEvents === 'auto') };
+      return { lanes: on.length, lines: on.map(l => l.querySelector('.when-line')).filter(l => !l.hidden).map(l => { const r = box(l); return [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top]; }), foot: drawn.poles.find(p => p.id === id)?.foot, point: card && box(card.querySelector('.point')).left + 4 - s.left, years: [...document.querySelectorAll('.now-year span')].map(t => [t.textContent, getComputedStyle(t).color, getComputedStyle(t).backgroundColor, box(t).right <= s.right + 1 && box(t).left >= s.left - 1]), far: [...document.querySelectorAll('.air .card.dimmed b')].map(b => b.textContent), press: [...document.querySelectorAll('.air .card.dimmed')].every(c => getComputedStyle(c).pointerEvents === 'auto' && getComputedStyle(c).clipPath === 'none') };
     }, e.id), at = `${what} ${e.title}`;
     if (v.lines.length !== v.lanes) note(`${at} 줄 ${v.lanes}개 가운데 ${v.lines.length}개에만 선`);
     if (!v.years.length || !v.years.every(y => y[3] && y[2].startsWith('rgb('))) note(`${at} 연도 표 ${JSON.stringify(v.years)}`); else if (!v.years.some(y => y[0].replace('기원전 ', '-').startsWith(String(e.start)))) note(`${at} 연도 표 ${v.years}`);
     if (deep) { if (!v.foot || !v.lines.some(r => v.foot[0] > r[0] - 3 && v.foot[0] < r[2] + 3 && v.foot[1] > r[1] - 3 && v.foot[1] < r[3] + 3)) note(`${at} 기둥이 선에 안 닿음 ${v.foot}`); }
     else if (v.lines.some(r => Math.abs(r[0] - v.lines[0][0]) > 0.6 || Math.abs(r[2] - v.lines[0][2]) > 0.6) || Math.abs(v.point - v.lines[0][0] - (e.end === null || e.end === e.start ? 1 : 0)) > 2.5) note(`${at} 꼭지 ${v.point}, 선 ${v.lines[0]}`);
     const p = WORLD.period(e), near = new Set(ALL.links.filter(l => l.from === e || l.to === e).flatMap(l => [l.from.id, l.to.id])), want = EVENTS.filter(x => x !== e && !near.has(x.id) && ((x.end ?? x.start) < p.before || x.start > p.after)).map(x => x.title);
-    assert(v.far.every(t => want.includes(t)) && v.press, at); assert.equal(await page.locator('.card.far').count(), what === '테마' ? 0 : await page.locator('.card').evaluateAll((l, w) => l.filter(c => w.includes(c.querySelector('b').textContent)).length, want), at);
+    assert(v.far.every(t => want.includes(t)) && v.press, at); assert.equal(await page.locator('.card.dimmed').count(), what === '테마' ? 0 : await page.locator('.card').evaluateAll((l, w) => l.filter(c => w.includes(c.querySelector('b').textContent)).length, want), at);
   };
   const some = ['임진왜란', '훈민정음 창제', '제2차 세계 대전', '대피라미드'].map(t => EVENTS.find(e => e.title === t));
   for (const e of some) { await pick(e); await check(e, '평면'); }
@@ -897,7 +897,7 @@ async function line(w, h) {
   await pick(some[0]); await page.screenshot({ path: png(`${w}x${h}-line-3d`) });
   for (let i = 0; i < 6; i++) { await page.click('.turns button >> nth=0'); await settle(page); } await page.waitForTimeout(100); await check(some[0], '3D 90도', true); await page.screenshot({ path: png(`${w}x${h}-line-90`) });
   await page.click('#back'); await settle(page); await page.click('#deep'); await settle(page);
-  await page.keyboard.press('Escape'); await settle(page); assert.equal(await page.locator('.when-line:visible').count() + await page.locator('.now-year').count() + await page.locator('.card.far').count(), 0, '닫으면 사라진다');
+  await page.keyboard.press('Escape'); await settle(page); assert.equal(await page.locator('.when-line:visible').count() + await page.locator('.now-year').count() + await page.locator('.card.dimmed').count(), 0, '닫으면 사라진다');
   const t = ALL.themes.find(t => t.name.startsWith('중동과')); await page.click('#theme'); await page.locator('#themes .item', { hasText: t.name }).click();
   for (const s of t.stops.slice(0, 6)) { await settle(page); await page.waitForTimeout(60); await check(s.event, '테마'); await page.click('#next'); }
   await page.context().close(); console.log(`${name} 봄`);

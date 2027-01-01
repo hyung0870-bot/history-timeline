@@ -143,13 +143,14 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .axis .now-year { z-index: 1; border-color: #1b5fc1; }
 .axis .tick.now-year span { padding: 0 6px; border-radius: 9px; background: #1b5fc1; color: #fff; font-weight: 700; }
 /* 그 무렵이 아니고 이어지지도 않은 사건은 조금 흐리게. 뒤가 비치지 않게 흰 막을 덮는다 */
-.card.far::after { content: ""; position: absolute; inset: -1.5px; border-radius: 8px; background: #ffffff73; pointer-events: none; }
+.card.dimmed::after { content: ""; position: absolute; inset: 0; border-radius: 8px; background: #ffffff73; pointer-events: none; }
 .axis .span { background: #ffb700; box-shadow: none; mix-blend-mode: normal; bottom: auto; height: 4px; }
 .now { outline: 3px solid #c77f00; }
 /* 테마를 따라갈 때 카드의 차례 */
-.meta[data-stop] { padding-right: 0; flex-wrap: nowrap; }
+.meta[data-stop] { padding-right: 0; }
 .meta[data-stop] span { flex: none; }
-.meta[data-stop] .place { flex: 0 1 auto; }
+.meta[data-stop] .place { max-width: calc(100% - 27px); }
+.meta[data-stop] .draft { display: none; }
 .meta[data-stop] ~ .when { display: block; width: fit-content; }
 .meta[data-stop] .place { letter-spacing: -.8px; }
 .meta[data-stop]::before { content: attr(data-stop); min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-weight: 700; color: #fff; background: #1b5fc1; }
@@ -3129,7 +3130,7 @@ const Story = (() => {
   // 고른 사건의 그 무렵("이때 세계는"과 같은 앞뒤 범위)과 이어진 사건은 또렷하게, 나머지는 조금 흐리게. 테마의 사건은 모두 이어진 것이다
   function dim() {
     const p = seek && !trail && World.period(seek), near = new Set(links.filter(l => seek && (l.from === seek || l.to === seek)).flatMap(l => [l.from, l.to]));
-    for (const e of events) cards.get(e.id).el.classList.toggle('far', !!p && e !== seek && !near.has(e) && ((e.end ?? e.start) < p.before || e.start > p.after));
+    for (const e of events) cards.get(e.id).el.classList.toggle('dimmed', !!p && e !== seek && !near.has(e) && ((e.end ?? e.start) < p.before || e.start > p.after));
   }
 
   // 접고 편다. 누른 지역은 화면의 같은 높이에 남는다.
