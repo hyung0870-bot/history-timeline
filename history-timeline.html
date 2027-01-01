@@ -16,7 +16,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
   color: var(--ink); background: var(--paper);
   font: 14px/1.2 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   word-break: keep-all; overflow: hidden;
@@ -27,7 +27,7 @@ button, input { font: inherit; color: inherit; }
 .bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; }
 body > .bar { grid-column: 1 / -1; }
 header.bar { box-shadow: inset 0 -1px var(--line); }
-footer.bar { grid-row: 4; box-shadow: inset 0 1px var(--line); justify-content: center; gap: 12px; }
+footer.bar { grid-row: 5; box-shadow: inset 0 1px var(--line); justify-content: center; gap: 12px; }
 .bar h1 { margin: 0 auto 0 0; font-size: 18px; white-space: nowrap; }
 .bar button, #again {
   min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: none; font-weight: 600; cursor: pointer;
@@ -45,8 +45,25 @@ header.bar { padding-left: 0; }
 #zoom:focus-visible { outline-offset: -3px; }
 #level { font-weight: 700; min-width: 3.2em; font-variant-numeric: tabular-nums; }
 
+/* 테마를 따라가는 동안: 지금 사건과 한마디, 앞뒤 단추 */
+#trail { grid-area: 2 / 1 / auto / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 6px; min-height: 56px; padding: 2px 6px; background: #e6effc; box-shadow: inset 0 -1px var(--line); line-height: 1.3; }
+#trail[hidden] { display: none; }
+#trail p { margin: 0; }
+#route { margin-right: 6px; color: #1b5fc1; font-weight: 600; }
+#word { font-size: 16px; }
+#trail button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
+#trail #prev, #trail #next { background: #1b5fc1; color: #fff; }
+#trail [aria-disabled="true"] { opacity: .3; cursor: default; }
+@media (max-width: 599px) {
+  #trail { grid-template-columns: auto minmax(0, 1fr) auto auto; padding-bottom: 6px; }
+  #trail div { display: contents; }
+  #trail p:first-child { grid-area: 1 / 2; }
+  #route { display: block; }
+  #word { grid-area: 2 / 1 / auto / -1; min-height: 42px; padding: 2px 4px 0; }
+}
+
 #stage {
-  grid-area: 2 / 1;
+  grid-area: 3 / 1;
   position: relative; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 #stage.drag { cursor: grabbing; }
@@ -122,6 +139,11 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .span { position: absolute; inset: 0 auto 0 0; background: #ffe49c; box-shadow: inset 2px 0 #c77f00, inset -2px 0 #c77f00; mix-blend-mode: multiply; }
 .axis .span { background: #ffb700; box-shadow: none; mix-blend-mode: normal; bottom: auto; height: 4px; }
 .now { outline: 3px solid #c77f00; }
+/* 테마를 따라갈 때 카드의 차례 */
+.meta[data-stop] { padding-right: 0; }
+.meta[data-stop] ~ .when { display: block; width: fit-content; }
+.meta[data-stop] .place { letter-spacing: -.8px; }
+.meta[data-stop]::before { content: attr(data-stop); min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-weight: 700; color: #fff; background: #1b5fc1; }
 /* 누른 시대의 이름과 연도, 켠 나라를 잠깐 알린다 */
 .note {
   position: absolute; z-index: 3; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
@@ -177,7 +199,7 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 }
 .item .when { margin-left: auto; padding-left: 10px; font-size: 14px; }
 /* 설명 창과 "이때 세계는": 가로 화면은 옆 칸, 세로 화면은 아래 칸 */
-.side { grid-area: 2 / 2; width: clamp(300px, 32vw, 420px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); line-height: 1.3; outline: 0; }
+.side { grid-area: 3 / 2; width: clamp(300px, 32vw, 420px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); line-height: 1.3; outline: 0; }
 .side[hidden] { display: none; }
 .side header { position: relative; padding: 8px 48px 8px 12px; border-bottom: 1px solid var(--line); background: #fff4d6; }
 .side h2 { margin: 0; font-size: 16px; }
@@ -191,8 +213,8 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 #places .region + .country h4 { border-top: 0; }
 .era { font-weight: 400; }
 #places h4 .era { color: var(--ink); }
-#places .item, #found .item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.25; }
-#places .item .when, #found .item .when { margin: 0; padding: 0; color: var(--soft); }
+#places .item, #found .item, #themes .item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.25; }
+#places .item .when, #found .item .when, #themes .item .when { margin: 0; padding: 0; color: var(--soft); }
 #places .during { background: #fff4d6; margin: 2px 0; }
 #places .during:hover { background: #ffe9b0; }
 #places [aria-current] { box-shadow: inset 4px 0 #c77f00; }
@@ -220,7 +242,7 @@ figcaption p, #big p { margin: 0; }
 #big img { display: block; max-width: 100%; max-height: calc(100dvh - 170px); min-height: 120px; margin: 0 auto 8px; object-fit: contain; }
 #big div { max-width: 640px; }
 @media (orientation: portrait) {
-  .side { grid-area: 3 / 1 / auto / -1; width: auto; height: 46dvh; border: 0; border-top: 1px solid var(--line); }
+  .side { grid-area: 4 / 1 / auto / -1; width: auto; height: 46dvh; border: 0; border-top: 1px solid var(--line); }
 }
 
 .more { min-height: 44px; margin-top: 6px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 8px; background: none; font-weight: 600; cursor: pointer; }
@@ -229,6 +251,8 @@ figcaption p, #big p { margin: 0; }
 #find { position: sticky; top: 12px; z-index: 1; display: block; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 12px; border: 1.5px solid var(--soft); border-radius: 8px; background: #fff; font-size: 16px; box-shadow: 0 -12px #fff, 0 12px #fff; }
 #found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 4px; }
 #found h3, #found p { grid-column: 1 / -1; }
+#themes { inset: 50px 8px auto auto; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 8px 12px 12px; }
+#themes [aria-current] { background: #e6effc; }
 /* 나라 고르기 */
 #chooser { inset: 50px auto auto 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 0 12px 12px; }
 #chooser header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; background: #fff; }
@@ -247,7 +271,7 @@ figcaption p, #big p { margin: 0; }
 .error { color: #a3261c; }
 /* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
 @media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 2px; letter-spacing: -.5px; } .names button.name::before { border-width: 4px; } .names button.name[aria-expanded="false"]::before { border-right: 0; } }
-@media (max-width: 600px) { .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
+@media (max-width: 640px) { .bar #real { flex: none; width: 80px; } .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
 </style>
 </head>
@@ -256,11 +280,22 @@ figcaption p, #big p { margin: 0; }
   <button id="choose" type="button" popovertarget="chooser">나라 고르기</button>
   <h1>세계사·<wbr>한국사 연표</h1>
   <button id="when" type="button" popovertarget="picker">시기 고르기</button>
+  <button id="theme" type="button" popovertarget="themes" hidden>테마 보기</button>
   <button id="fold" type="button">모두 접기</button>
   <button id="everyone" type="button" hidden>모두 보기</button>
   <button id="real" type="button" aria-pressed="false">진짜 길이로 보기</button>
   <button id="parent" type="button" popovertarget="menu">부모 메뉴</button>
 </header>
+
+<section id="trail" aria-label="테마 따라가기" hidden>
+  <button id="prev" type="button" aria-label="앞 사건">◀</button>
+  <div aria-live="polite">
+    <p><span id="route"></span> <b id="stop"></b></p>
+    <p id="word"></p>
+  </div>
+  <button id="next" type="button" aria-label="다음 사건">▶</button>
+  <button id="leave" type="button" aria-label="테마 그만 보기">✕</button>
+</section>
 
 <main id="stage" aria-label="연표"></main>
 
@@ -297,6 +332,8 @@ figcaption p, #big p { margin: 0; }
   <div id="found"></div>
 </div>
 
+<div id="themes" popover aria-label="테마 보기"></div>
+
 <div id="chooser" popover aria-label="나라 고르기"></div>
 
 <div id="menu" popover>
@@ -315,7 +352,7 @@ figcaption p, #big p { margin: 0; }
 // 연표 전체가 함께 쓰는 값. 바꾸고 싶은 숫자는 여기서 바꾼다. 줄의 이름과 차례는 시트의 '나라' 장이 정한다.
 const HT = {
   SHEET_ID: '1ontI-IccZDtIdSz_rHA8fjqJhyqaq0W0zcLzUwsckik',
-  SHEETS: ['나라', '사건', '시대', '바로 가기', '연결'], // 함께 읽고 저장하는 장
+  SHEETS: ['나라', '사건', '시대', '바로 가기', '연결', '이야기 길'], // 함께 읽고 저장하는 장. '이야기 길'(테마)은 없어도 된다
   MANY: '여러 나라', // 이렇게 적힌 것은 그 지역의 맨 위 줄에 놓는다
   MAIN: 3, // 접은 지역에는 별이 이만큼 이상인 사건만 모은다
   AROUND: 0.03, // 고른 시기의 앞뒤로 함께 보여 줄 만큼(연표 전체 길이의 비율). 옛날일수록 햇수가 길어진다.
@@ -408,7 +445,7 @@ if (typeof module !== 'undefined') module.exports = HT;
         if (seats.has(it.e.id) || (6 - it.e.stars > level + 1 && !pins.includes(it.e.id))) continue; // 빈자리가 있으면 한 단계만 먼저
         const room = it.rowH * v, need = it.h + C.POINT + 2, tips = [];
         for (let y = room - 3; y - need >= C.STRIP; y -= need / 2) tips.push(y / room); // 줄이 넉넉하면 시대 이름 아래에 층층이
-        if (!tips.length) tips.push(0.8, 0.4); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
+        if (!tips.length) tips.push(0.8, 0.4, (room - 3) / room); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
         seek: for (const f of tips) for (const dx of SHIFTS) {
           const b = box(it, f, dx);
           if (b.y < b.h - 2 || taken.some(o => Math.abs(o.x - b.x) < C.SLOT && o.y - o.h < b.y && b.y - b.h < o.y)) continue;
@@ -422,11 +459,11 @@ if (typeof module !== 'undefined') module.exports = HT;
   }
 
   /* 나올 때가 됐는데 자리가 없는 사건을 가장 가까운 카드에 묶는다. 같은 줄의 카드를 먼저 본다. 결과: Map(카드의 사건 id → [사건]) */
-  function bundle(items, seats, zoom, W, most, real) {
+  function bundle(items, seats, zoom, W, most, real, pins = []) {
     const level = levelOf(zoom), v = grow(zoom, most), out = new Map(), on = it => seats.get(it.e.id)?.zoom <= zoom * 1.0001;
     const at = it => [place(it.e.t, real) * W * zoom, (it.y + it.rowH / 2) * v], shown = items.filter(on).map(it => [it, at(it)]);
     for (const it of [...items].sort((a, b) => a.e.t - b.e.t)) {
-      if (6 - it.e.stars > level || on(it) || !shown.length) continue;
+      if ((6 - it.e.stars > level && !pins.includes(it.e.id)) || on(it) || !shown.length) continue;
       const [x, y] = at(it), far = ([o, [a, b]]) => Math.abs(a - x) + Math.abs(b - y) + (o.y === it.y ? 0 : 400);
       const [{ e: { id } }] = shown.reduce((a, b) => far(b) < far(a) ? b : a);
       out.set(id, [...(out.get(id) || []), it.e]);
@@ -598,12 +635,25 @@ if (typeof module !== 'undefined') module.exports = HT;
     return { from, to, kind: oneOf(get, '종류', ['원인', '영향', '견주기']), why: get('까닭 한 줄'), width: get('굵기') ? whole(get, '굵기', 1, 3) : 1, state: oneOf(get, '상태', STATES) };
   });
 
+  // 테마: 번호가 같은 줄끼리 순서대로 이은 길. 장이 없거나 비어 있으면 테마가 없을 뿐이다.
+  function themes(table, events) {
+    if (!table?.length || !['번호', '이름', '순서', '사건 번호', '한마디', '상태'].every(k => table[0].includes(k))) return { items: [], errors: [] };
+    const { items, errors } = walk('이야기 길', table, [], get => {
+      if (!/^\d+(\.\d+)?$/.test(get('순서'))) fail(`순서 칸은 숫자여야 해요 (지금: ${get('순서') || '빈칸'})`);
+      const event = events.find(e => e.id === needText(get, '사건 번호')) || fail(`사건 번호 ${get('사건 번호')}가 '사건' 장에 없거나 그 줄이 틀렸어요`);
+      return { id: needText(get, '번호'), name: needText(get, '이름'), order: +get('순서'), event, text: get('한마디'), state: oneOf(get, '상태', STATES) };
+    });
+    const all = new Map();
+    for (const s of items) all.set(s.id, { id: s.id, name: s.name, stops: [...(all.get(s.id)?.stops || []), s].sort((a, b) => a.order - b.order) });
+    return { items: [...all.values()], errors };
+  }
+
   // 장을 모두 한꺼번에. tables: { 장 이름: 표 }
   function all(tables) {
     const l = lands(tables.나라), a = events(tables.사건, l.items), b = eras(tables.시대, l.items);
     const s = shortcuts(tables['바로 가기'], [...a.items, ...b.items]);
-    const c = links(tables.연결, a.items);
-    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, links: c.items, errors: [l, a, b, s, c].flatMap(x => x.errors) };
+    const c = links(tables.연결, a.items), d = themes(tables['이야기 길'], a.items);
+    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, links: c.items, themes: d.items, errors: [l, a, b, s, c, d].flatMap(x => x.errors) };
   }
 
   // "약", "전해짐"은 앞에. full이면 월일까지.
@@ -617,7 +667,7 @@ if (typeof module !== 'undefined') module.exports = HT;
     return (e.sure === '확실' ? '' : e.sure + ' ') + s;
   }
 
-  const api = { lands, events, eras, shortcuts, links, all, when };
+  const api = { lands, events, eras, shortcuts, links, themes, all, when };
   if (node) module.exports = api; else root.Table = api;
 })(this);
 </script>
@@ -1053,7 +1103,7 @@ const BASE = {
     ["M1943-01","중동","이집트","세계","카이로 선언","1943","","12-01","확실","나라","미국, 영국, 중국이 한국을 독립시키겠다고 약속함","제2차 세계 대전의 흐름이 바뀌자 연합국은 일본을 이긴 뒤의 일을 의논했어요. 대한민국 임시 정부의 김구 등은 중국의 장제스를 만나 우리나라의 독립을 도와 달라고 부탁했어요.","1943년 11월 이집트 카이로에서 미국의 루스벨트, 영국의 처칠, 중국의 장제스가 만났어요. 12월 1일 알린 선언에는 한국을 '적당한 때에' 자유롭고 독립된 나라로 만들겠다는 말이 들어 있었어요.","나라를 되찾는 일이 세계의 약속이 되었고, 1945년 포츠담 선언에서도 다시 확인되었어요. 하지만 '적당한 때에'라는 말 때문에 독립이 늦어질까 걱정하는 사람도 많았어요.","","3","2","0","2","1","","","8","3","","","","https://en.wikipedia.org/wiki/1943_Cairo_Declaration","초안","","","https://en.wikipedia.org/wiki/1943_Cairo_Declaration","카이로","30.04","31.24","EGY"],
     ["N1947-01","아메리카","미국","세계","트루먼 독트린","1947","","03-12","확실","나라","미국이 공산주의가 퍼지는 것을 막겠다고 선언함","제2차 세계 대전 때 한편이던 미국과 소련은 전쟁이 끝나자 사이가 나빠졌어요. 그리스에서는 공산주의 무장 세력과 정부가 싸우고 있었는데, 돕던 영국이 돈이 없어 손을 떼겠다고 했어요.","1947년 3월 12일 트루먼 대통령은 의회에서 자유를 지키려는 나라들을 돕겠다고 말했어요. 의회는 그리스와 튀르키예에 4억 달러를 보내기로 했어요.","미국 편과 소련 편이 서로 맞서는 냉전이 시작된 때로 꼽혀요. 이 생각은 마셜 계획과 나토로 이어졌고, 3년 뒤 미국이 6·25 전쟁에 군대를 보내는 데에도 영향을 주었어요.","","3","2","2","3","1","","","11","4","","","","https://en.wikipedia.org/wiki/Truman_Doctrine","초안","","","https://en.wikipedia.org/wiki/Truman_Doctrine","워싱턴","38.89","-77.01","USA,GRC,TUR"],
     ["E1948-01","유럽","독일","세계","베를린 봉쇄","1948","1949","06-24","확실","나라","소련이 서베를린으로 가는 길을 막자 비행기로 먹을 것을 나름","독일의 수도 베를린은 소련이 다스리는 땅 한가운데 있었지만, 그 안도 네 나라가 나누어 맡았어요. 미국, 영국, 프랑스가 자기들 구역에서 새 돈을 쓰기로 하자 소련이 크게 반대했어요.","1948년 6월 24일 소련이 서베를린으로 가는 길과 철도, 물길을 모두 막았어요. 미국과 영국은 비행기로 먹을 것과 석탄을 날랐어요. 27만 번이 넘게 날아 230만 톤쯤을 실어 왔어요.","1949년 5월 소련이 길을 다시 열었어요. 하지만 같은 해 독일은 서독과 동독으로 갈라졌고, 미국과 서유럽은 서로 지켜 주기로 한 나토를 만들었어요. 한반도처럼 한 나라가 둘로 나뉜 거예요.","","2","1","1","2","0","","","6","2","","","","https://en.wikipedia.org/wiki/Berlin_Blockade","초안","","","https://en.wikipedia.org/wiki/Berlin_Blockade","베를린","52.52","13.4","DEU"],
-    ["E1961-02","유럽","독일","세계","베를린 장벽 건설","1961","","08-13","확실","나라","동독이 사람들이 떠나지 못하게 하룻밤 사이에 벽을 세움","동독에서는 자유롭게 말하거나 살기 어려워 서독으로 떠나는 사람이 많았어요. 1961년까지 350만 명쯤, 다섯 명 가운데 한 명꼴로 떠났어요. 서베를린은 쉽게 빠져나갈 수 있는 문이었어요.","1961년 8월 13일 새벽 동독은 서베를린 둘레에 철조망을 치고 곧 벽을 쌓았어요. 동독은 나라를 지키는 벽이라고 했지만, 실제로는 사람들이 떠나지 못하게 막는 벽이었어요.","하루아침에 가족과 친구가 헤어졌어요. 155km쯤 되는 벽을 넘으려다 140명쯤이 넘게 목숨을 잃었어요. 벽은 냉전을 보여 주는 상징이 되었고, 28년 뒤인 1989년에야 무너졌어요.","","2","2","2","2","1","","","9","3","","","","https://en.wikipedia.org/wiki/Berlin_Wall","초안","","","https://en.wikipedia.org/wiki/Berlin_Wall","베를린","52.52","13.4","DEU"],
+    ["E1961-02","유럽","독일","세계","베를린 장벽 건설","1961","","08-13","확실","나라","동독이 사람들이 떠나지 못하게 하룻밤 사이에 벽을 세움","동독에서는 자유롭게 말하거나 살기 어려워 서독으로 떠나는 사람이 많았어요. 1961년까지 350만 명쯤, 다섯 명 가운데 한 명꼴로 떠났어요. 서베를린은 쉽게 빠져나갈 수 있는 문이었어요.","1961년 8월 13일 새벽 동독은 서베를린 둘레에 철조망을 치고 곧 벽을 쌓았어요. 동독은 나라를 지키는 벽이라고 했지만, 실제로는 사람들이 떠나지 못하게 막는 벽이었어요.","하루아침에 가족과 친구가 헤어졌어요. 155km쯤 되는 벽을 넘으려다 140명이 넘는 사람이 목숨을 잃었어요. 벽은 냉전을 보여 주는 상징이 되었고, 28년 뒤인 1989년에야 무너졌어요.","","2","2","2","2","1","","","9","3","","","","https://en.wikipedia.org/wiki/Berlin_Wall","초안","","","https://en.wikipedia.org/wiki/Berlin_Wall","베를린","52.52","13.4","DEU"],
     ["A1955-01","아시아","여러 나라","세계","베트남 전쟁","1955","1975","","확실","전쟁","남과 북으로 나뉜 베트남이 싸우고 미국과 한국도 군대를 보냄","프랑스의 지배에서 벗어난 베트남은 1954년 북쪽과 남쪽으로 나뉘었어요. 북쪽은 공산주의, 남쪽은 미국의 도움을 받는 정부였어요. 미국은 공산주의가 이웃 나라로 번질까 걱정했어요.","북베트남과 남쪽의 무장 세력이 남베트남 정부와 싸웠고, 1965년부터 미군이 직접 싸웠어요. 우리나라도 32만 명쯤을 보냈고 5천 명쯤이 목숨을 잃었어요. 1973년 미군이 떠났고, 1975년 4월 30일 사이공이 무너지며 끝났어요.","베트남은 1976년 하나의 공산주의 나라가 되었고, 베트남 사람이 97만 명에서 300만 명까지 숨졌다고 보아요. 우리나라는 이때 번 돈이 경제에 보탬이 되었어요. 한편 한국군에게 마을 사람들이 희생된 일도 있어, 우리 법원이 1심과 2심에서 나라의 책임을 인정했어요.","","2","3","3","2","2","","","12","4","","","","https://en.wikipedia.org/wiki/Vietnam_War","초안","","","https://en.wikipedia.org/wiki/Vietnam_War https://www.lawtimes.co.kr/news/articleView.html?idxno=204859","사이공(지금 호찌민)","10.78","106.7","VNM"],
     ["A1972-01","아시아","중국","이웃 나라","닉슨의 중국 방문","1972","","02-21","확실","나라","20년 넘게 등을 돌렸던 미국과 중국이 만남","미국과 중국은 6·25 전쟁에서 싸운 뒤 20년 넘게 등을 돌리고 있었어요. 그런데 중국과 소련의 사이가 나빠졌어요. 미국은 소련을 견제하고 베트남 전쟁을 끝내는 데, 중국은 소련에 맞서는 데 서로가 필요했어요.","1972년 2월 21일 닉슨 대통령이 미국 대통령으로는 처음 중국에 가서 마오쩌둥을 만났어요. 일주일 뒤 상하이에서 사이좋게 지내도록 애쓰자고 발표했어요. 타이완 문제는 생각이 다르다는 것을 인정하고 미루어 두었어요.","꽁꽁 얼었던 냉전이 조금 풀렸고, 두 나라는 1979년 정식으로 손을 잡았어요. 남한과 북한도 이 흐름 속에서 그해 7월 처음으로 함께 성명을 냈어요.","","3","2","1","2","2","","","10","4","","","","https://en.wikipedia.org/wiki/1972_visit_by_Richard_Nixon_to_China","초안","","","https://en.wikipedia.org/wiki/1972_visit_by_Richard_Nixon_to_China","베이징","39.9","116.4","CHN,USA"],
     ["K1972-01","한국","한국","우리나라","7·4 남북 공동 성명","1972","","07-04","확실","나라","남과 북이 처음으로 통일의 원칙에 함께 합의함","미국과 중국이 손을 잡으려 하자 한반도에서도 싸움을 피하고 대화하려는 움직임이 생겼어요. 남과 북의 정부는 저마다 나라 안의 어려움에서 벗어날 길도 찾고 있었어요.","남쪽의 이후락이 몰래 평양에 가서 김일성을 만났어요. 1972년 7월 4일 자주, 평화, 민족 대단결이라는 세 가지 통일 원칙을 서울과 평양에서 함께 알렸어요. 남북 조절 위원회를 만들어 회의도 했어요.","나뉜 뒤 처음 이룬 큰 약속이라 많은 국민이 기뻐했지만, 이듬해 대화가 멈추었어요. 그해 말 남쪽의 유신과 북쪽의 새 헌법으로 두 정부의 힘만 세졌다는 비판도 있어요. 세 원칙은 뒷날 남북 대화에서도 쓰였어요.","","1","1","0","2","1","","","5","2","","","","https://ko.wikipedia.org/wiki/7·4_남북_공동_성명","초안","","","https://ko.wikipedia.org/wiki/7·4_남북_공동_성명","서울과 평양","38.3","126.4","KOR,PRK"],
@@ -1588,6 +1638,141 @@ const BASE = {
     ["K2016-01","촛불 집회와 탄핵","K2024-01","비상계엄과 탄핵","견주기","탄핵으로 대통령이 물러난 두 번의 일","2","초안"],
     ["K1980-01","5·18 민주화 운동","K2024-01","비상계엄과 탄핵","견주기","군대를 앞세운 계엄에 맞선 시민들","2","초안"],
   ],
+  "이야기 길": [
+    ["번호","이름","순서","사건 번호","한마디","상태"],
+    ["S01","임진왜란은 왜 일어났을까","1","A1543-01","서양의 총이 일본에 들어왔어요.","숨김"],
+    ["S01","임진왜란은 왜 일어났을까","2","A1590-01","일본이 하나로 합쳐졌어요.","숨김"],
+    ["S01","임진왜란은 왜 일어났을까","3","K1592-01","일본이 조선에 쳐들어왔어요.","숨김"],
+    ["S01","임진왜란은 왜 일어났을까","4","A1644-01","명나라가 약해진 뒤 청나라가 중국을 차지했어요.","숨김"],
+    ["S02","제1차 세계 대전의 흐름","1","E1871-01","하나가 된 독일이 빠르게 강해지자 이웃 나라들이 불안해졌어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","2","E1907-01","나라들이 서로 돕기로 약속하며 두 편으로 갈라졌어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","3","E1914-01","총소리 한 번에 두 편이 모두 전쟁으로 끌려 들어갔어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","4","W1914-01","유럽에서 시작한 싸움이 여러 대륙으로 번졌어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","5","E1914-02","빨리 끝내려던 독일이 파리 앞에서 막혀 참호 싸움이 되었어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","6","E1916-01","탱크까지 나왔지만 참호를 뚫지 못하고 수많은 사람이 희생됐어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","7","M1916-01","전쟁은 중동까지 번져 아랍 사람들이 오스만 제국에 맞섰어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","8","E1917-01","긴 전쟁에 지친 러시아에서 혁명이 일어나 러시아가 전쟁에서 빠졌어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","9","N1917-01","그해 독일 잠수함에 화가 난 미국이 새로 전쟁에 들어왔어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","10","W1918-01","미국 대통령이 전쟁 뒤의 세계를 어떻게 만들지 말했어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","11","E1918-01","버티지 못한 독일이 숲속 기차 안에서 싸움을 멈추기로 했어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","12","K1919-01","민족의 앞날은 스스로 정한다는 말에 힘을 얻어 우리도 독립을 외쳤어요.","초안"],
+    ["S02","제1차 세계 대전의 흐름","13","E1919-01","독일에 큰 책임을 물은 조약이 다음 전쟁의 씨앗이 되었어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","1","E1919-01","큰 벌을 받은 독일 사람들의 마음에 억울함이 쌓였어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","2","N1929-01","온 세계가 가난해지자 힘으로 빼앗자는 사람들이 인기를 얻었어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","3","A1931-01","일본이 먼저 만주를 빼앗았지만 국제 연맹은 막지 못했어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","4","E1933-01","독일에서는 불만을 이용한 히틀러가 권력을 잡았어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","5","A1937-01","일본이 중국 전체로 쳐들어가며 아시아의 전쟁이 커졌어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","6","E1938-01","영국과 프랑스가 양보했지만 히틀러는 멈추지 않았어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","7","W1939-01","독일이 폴란드로 쳐들어가자 영국과 프랑스가 맞섰어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","8","E1940-01","프랑스가 6주 만에 무너져 영국이 거의 혼자 남았어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","9","E1940-02","영국이 하늘에서 버텨 내자 독일은 눈을 동쪽으로 돌렸어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","10","E1941-01","독일이 약속을 깨고 소련으로 쳐들어갔어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","11","E1933-02","그사이 나치는 차지한 땅에서 유대인들을 끌고 가 죽였어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","12","N1941-01","일본이 진주만을 공격해 미국까지 전쟁에 들어왔어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","13","N1942-01","태평양에서 미국이 이기며 흐름이 바뀌기 시작했어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","14","E1942-01","동쪽에서도 소련이 독일군을 크게 이겼어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","15","E1944-01","연합군이 바다를 건너 서쪽에서도 밀고 들어갔어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","16","E1945-01","두 쪽에서 에워싸인 독일이 항복해 유럽의 전쟁이 끝났어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","17","A1945-01","남은 일본에 원자 폭탄이 떨어져 두 도시가 무너졌어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","18","K1945-01","일본이 항복하며 우리나라가 광복을 맞았어요.","초안"],
+    ["S03","제2차 세계 대전의 흐름","19","N1945-01","다시는 이런 전쟁이 없도록 나라들이 유엔을 만들었어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","1","K1876-01","군함을 앞세운 일본과 불평등한 조약을 맺고 나라의 문을 열었어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","2","K1894-01","살기 힘든 농민들이 일어나자 청나라와 일본 군대가 들어왔어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","3","A1894-01","두 나라가 우리 땅에서 싸웠고, 이긴 일본의 힘이 커졌어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","4","K1895-01","일본은 걸림돌로 여긴 명성 황후를 해쳤어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","5","K1897-01","고종은 황제의 나라를 세워 스스로 서 보려고 했어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","6","A1904-01","하지만 일본이 러시아까지 이기자 막아 줄 나라가 없어졌어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","7","K1905-01","일본은 외교권부터 빼앗았어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","8","K1907-01","고종은 세계에 알리려다 막혔고, 황제 자리에서 쫓겨났어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","9","K1909-01","안중근은 침략에 앞장선 이토 히로부미를 쏘아 우리의 뜻을 세계에 알렸어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","10","K1910-01","끝내 나라를 통째로 빼앗겼어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","11","K1919-01","9년 뒤 온 나라가 독립 만세를 외쳤어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","12","K1919-02","그 힘으로 독립운동을 이끌 임시 정부가 세워졌어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","13","K1920-01","만주에서는 독립군이 일본군을 크게 이겼어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","14","K1929-01","나라 안에서는 학생들이 차별에 맞서 일어났어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","15","K1932-01","윤봉길의 의거로 중국 정부가 우리를 돕기 시작했어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","16","K1940-01","임시 정부는 스스로의 군대를 만들어 싸울 준비를 했어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","17","M1943-01","연합국도 한국을 독립시키겠다고 약속했어요.","초안"],
+    ["S04","나라를 빼앗기고 되찾기까지","18","K1945-01","일본이 전쟁에서 지면서 마침내 나라를 되찾았어요.","초안"],
+    ["S05","냉전과 한반도","1","K1945-01","광복을 맞았지만 38도선 남쪽에는 미군이, 북쪽에는 소련군이 들어왔어요.","초안"],
+    ["S05","냉전과 한반도","2","N1947-01","미국과 소련이 등을 돌리며 냉전이 시작되었어요.","초안"],
+    ["S05","냉전과 한반도","3","E1948-01","독일에서도 두 편이 부딪쳤고, 나라가 둘로 갈라졌어요.","초안"],
+    ["S05","냉전과 한반도","4","K1948-01","한반도에도 남과 북에 따로 정부가 섰어요.","초안"],
+    ["S05","냉전과 한반도","5","A1949-01","중국까지 공산주의 나라가 되어 북한 편이 늘었어요.","초안"],
+    ["S05","냉전과 한반도","6","K1950-01","두 편의 다툼이 한반도에서는 진짜 전쟁이 되었어요.","초안"],
+    ["S05","냉전과 한반도","7","K1953-01","3년 만에 싸움을 멈추었지만 전쟁을 끝내지는 못했어요.","초안"],
+    ["S05","냉전과 한반도","8","E1961-02","독일에서는 사람들을 가로막는 벽까지 세워졌어요.","초안"],
+    ["S05","냉전과 한반도","9","N1962-01","이듬해 핵전쟁이 날 뻔한 뒤 두 편은 서로 조심하기 시작했어요.","초안"],
+    ["S05","냉전과 한반도","10","A1955-01","그래도 베트남에서는 전쟁이 이어졌고, 우리나라도 군대를 보냈어요.","초안"],
+    ["S05","냉전과 한반도","11","A1972-01","전쟁을 끝내고 싶던 미국이 중국과 만나며 냉전이 조금 풀렸어요.","초안"],
+    ["S05","냉전과 한반도","12","K1972-01","남과 북도 처음으로 함께 통일의 원칙을 알렸어요.","초안"],
+    ["S05","냉전과 한반도","13","K1988-01","서울 올림픽에는 두 편의 나라들이 오랜만에 함께 모였어요.","초안"],
+    ["S05","냉전과 한반도","14","W1989-01","이듬해 베를린 장벽이 무너졌어요.","초안"],
+    ["S05","냉전과 한반도","15","K1991-01","남과 북은 같은 날 유엔에 들어갔어요.","초안"],
+    ["S05","냉전과 한반도","16","E1991-01","그해 말 소련이 사라지며 냉전이 끝났어요.","초안"],
+    ["S05","냉전과 한반도","17","K2000-01","남과 북의 지도자가 처음으로 만났어요.","초안"],
+    ["S05","냉전과 한반도","18","K2018-01","다시 만나 평화를 약속했지만, 한반도의 전쟁은 아직 멈춘 상태예요.","초안"],
+    ["S06","미국의 형성 과정","1","W1492-01","유럽 사람들이 아메리카를 알게 되었어요. 그곳에는 이미 원주민들이 살고 있었어요.","초안"],
+    ["S06","미국의 형성 과정","2","N1607-01","영국 사람들이 건너와 오래 살 마을을 만들었어요.","초안"],
+    ["S06","미국의 형성 과정","3","N1620-01","종교의 자유를 찾는 사람들도 배를 타고 왔어요.","초안"],
+    ["S06","미국의 형성 과정","4","N1773-01","식민지가 커지자 영국의 세금에 맞서기 시작했어요.","초안"],
+    ["S06","미국의 형성 과정","5","N1776-01","열세 식민지가 힘을 모아 독립을 선언했어요.","초안"],
+    ["S06","미국의 형성 과정","6","N1787-01","전쟁에서 이긴 뒤 하나의 나라로 묶어 줄 헌법을 만들었어요.","초안"],
+    ["S06","미국의 형성 과정","7","N1789-01","헌법에 따라 첫 대통령을 뽑았어요.","초안"],
+    ["S06","미국의 형성 과정","8","N1803-01","프랑스에서 땅을 사 나라가 두 배쯤 커졌어요.","초안"],
+    ["S06","미국의 형성 과정","9","N1830-01","나라가 커지는 동안 원주민들은 살던 곳에서 쫓겨났어요.","초안"],
+    ["S06","미국의 형성 과정","10","N1846-01","멕시코와 싸워 이겨 태평양까지 땅을 넓혔어요.","초안"],
+    ["S06","미국의 형성 과정","11","N1849-01","새 땅에서 금이 나오자 사람들이 서쪽으로 몰려갔어요.","초안"],
+    ["S06","미국의 형성 과정","12","N1861-01","새 땅에 노예 제도를 둘지를 놓고 다투다 남과 북이 싸웠어요.","초안"],
+    ["S06","미국의 형성 과정","13","N1863-01","전쟁 중에 링컨이 노예 해방을 선언했어요.","초안"],
+    ["S06","미국의 형성 과정","14","N1869-01","전쟁 뒤 철도가 동쪽과 서쪽을 이었어요.","초안"],
+    ["S06","미국의 형성 과정","15","N1892-01","공장이 늘어나자 여러 나라에서 이민자가 몰려왔어요.","초안"],
+    ["S06","미국의 형성 과정","16","N1898-01","바다 건너까지 땅을 넓히며 강한 나라가 되었어요.","초안"],
+    ["S06","미국의 형성 과정","17","N1920-01","여성도 투표할 수 있게 되었어요.","초안"],
+    ["S06","미국의 형성 과정","18","N1963-01","남아 있던 인종 차별을 없애자고 시민들이 외쳤어요.","초안"],
+    ["S06","미국의 형성 과정","19","N1964-01","차별을 금지하는 법이 생겼어요. 모두가 평등한 나라를 만드는 일은 아직 이어지고 있어요.","초안"],
+    ["S07","달러 패권","1","E1816-01","달러 전에는 영국의 파운드가 세계의 돈이었어요.","초안"],
+    ["S07","달러 패권","2","N1913-01","미국은 달러를 맡아 돌볼 중앙은행을 만들었어요.","초안"],
+    ["S07","달러 패권","3","W1914-01","전쟁으로 유럽은 빚을 지고, 돈을 빌려준 미국은 부자가 되었어요.","초안"],
+    ["S07","달러 패권","4","N1929-01","대공황 때 나라들이 돈의 값을 놓고 다투며 모두 더 가난해졌어요.","초안"],
+    ["S07","달러 패권","5","N1944-01","다시는 그러지 않으려고 달러를 세계 돈의 중심으로 정했어요.","초안"],
+    ["S07","달러 패권","6","N1948-01","미국이 유럽에 달러를 보내며 달러가 널리 퍼졌어요.","초안"],
+    ["S07","달러 패권","7","A1955-01","하지만 베트남 전쟁에 돈을 너무 많이 써서 달러가 흔들렸어요.","초안"],
+    ["S07","달러 패권","8","N1971-01","미국은 달러를 금으로 바꾸어 주는 약속을 그만두었어요.","초안"],
+    ["S07","달러 패권","9","M1973-01","석유값이 크게 뛰자 석유를 파는 나라에 돈이 몰렸어요.","초안"],
+    ["S07","달러 패권","10","M1974-01","석유를 달러로 사고팔면서 많은 나라에 달러가 필요해졌어요.","초안"],
+    ["S07","달러 패권","11","N1985-01","미국은 다른 나라들과 달러의 값을 함께 조절했어요.","초안"],
+    ["S07","달러 패권","12","K1997-01","달러가 모자라면 어떤 일이 생기는지 우리나라도 겪었어요.","초안"],
+    ["S07","달러 패권","13","E1999-01","유럽은 달러와 겨룰 돈으로 유로를 만들었어요.","초안"],
+    ["S07","달러 패권","14","N2008-01","미국에서 위기가 터졌는데도 사람들은 달러를 더 찾았어요.","초안"],
+    ["S07","달러 패권","15","E2022-01","러시아의 달러가 묶이자 금을 더 모으는 나라도 생겼어요. 그래도 아직 달러가 가장 많이 쓰여요.","초안"],
+    ["S08","중동과 이스라엘","1","E1897-01","유럽에서 차별받던 유대인들이 자기들이 살 곳을 만들자고 모였어요.","초안"],
+    ["S08","중동과 이스라엘","2","M1916-01","제1차 세계 대전 때 영국은 아랍 사람들에게 독립을 약속했어요.","초안"],
+    ["S08","중동과 이스라엘","3","E1917-02","그런데 유대인에게도 팔레스타인에 보금자리를 만들도록 돕겠다고 했어요.","초안"],
+    ["S08","중동과 이스라엘","4","M1920-01","영국이 다스리는 동안 유대인이 늘었고 아랍 사람들과 다툼이 커졌어요.","초안"],
+    ["S08","중동과 이스라엘","5","E1933-02","나치에게 큰 희생을 당한 유대인들은 더욱 자기 나라를 바랐어요.","초안"],
+    ["S08","중동과 이스라엘","6","M1947-01","유엔이 땅을 둘로 나누자고 했지만 아랍 쪽은 불공평하다고 했어요.","초안"],
+    ["S08","중동과 이스라엘","7","M1948-01","이스라엘이 세워지자 전쟁이 났고, 많은 팔레스타인 사람이 집을 잃었어요.","초안"],
+    ["S08","중동과 이스라엘","8","M1956-01","수에즈 운하를 둘러싸고 이스라엘과 이집트가 다시 싸웠어요.","초안"],
+    ["S08","중동과 이스라엘","9","M1967-01","이스라엘이 엿새 만에 이겨 가자 지구와 요르단강 서안을 차지했어요.","초안"],
+    ["S08","중동과 이스라엘","10","M1973-01","땅을 되찾으려는 전쟁이 또 일어나 온 세계의 석유값이 뛰었어요.","초안"],
+    ["S08","중동과 이스라엘","11","M1978-01","싸움에 지친 이집트와 이스라엘은 평화를 약속했어요.","초안"],
+    ["S08","중동과 이스라엘","12","M1987-01","빠져 있던 팔레스타인 사람들은 점령에 맞서 일어났어요.","초안"],
+    ["S08","중동과 이스라엘","13","M1993-01","두 쪽이 서로를 인정했지만 약속은 다 지켜지지 못했어요.","초안"],
+    ["S08","중동과 이스라엘","14","M2020-01","다른 아랍 나라들이 이스라엘과 손을 잡았지만 팔레스타인 문제는 남았어요.","초안"],
+    ["S08","중동과 이스라엘","15","M2023-01","다시 큰 전쟁이 일어났어요. 함께 평화롭게 살 길은 아직 찾지 못했어요.","초안"],
+    ["S09","한국의 민주화","1","K1948-01","국민이 대표를 뽑는 민주 공화국이 시작되었어요.","초안"],
+    ["S09","한국의 민주화","2","K1960-01","정부가 선거를 속이자 학생과 시민이 일어나 대통령을 물러나게 했어요.","초안"],
+    ["S09","한국의 민주화","3","K1961-01","이듬해 군인들이 힘으로 정권을 잡았어요.","초안"],
+    ["S09","한국의 민주화","4","K1972-02","대통령은 헌법을 바꾸어 오래 다스리려고 했어요.","초안"],
+    ["S09","한국의 민주화","5","K1979-01","부산과 마산의 시민들이 맞섰고, 며칠 뒤 유신이 끝났어요.","초안"],
+    ["S09","한국의 민주화","6","K1980-01","다른 군인들이 권력을 잡으려 하자 광주 시민들이 맞섰어요.","초안"],
+    ["S09","한국의 민주화","7","K1987-01","온 나라의 시민이 일어나 대통령을 직접 뽑을 권리를 되찾았어요.","초안"],
+    ["S09","한국의 민주화","8","K1995-01","시장과 도지사도 주민이 직접 뽑게 되었어요.","초안"],
+    ["S09","한국의 민주화","9","K1997-02","선거로 처음 야당이 정권을 이어받았어요.","초안"],
+    ["S09","한국의 민주화","10","K2016-01","시민들이 촛불을 들었고, 대통령이 헌법에 따라 물러났어요.","초안"],
+    ["S09","한국의 민주화","11","K2024-01","대통령이 선포한 계엄을 국회가 막았어요. 민주주의는 계속 함께 지켜 가는 일이에요.","초안"],
+  ],
 };
 if (typeof module !== 'undefined') module.exports = BASE;
 </script>
@@ -1721,9 +1906,9 @@ const Links = (() => {
     g.globalAlpha = 1;
   }
 
-  function line({ points, color, width, dash, strong, arrow }) {
+  function line({ points, color, width, dash, strong, arrow, path }) {
     const draw = () => { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
-    g.globalAlpha = strong ? 1 : 0.28;
+    g.globalAlpha = strong ? 1 : path ? 0.55 : 0.28;
     g.lineCap = g.lineJoin = 'round';
     g.setLineDash(dash ? [7, 7] : []);
     if (strong) { g.strokeStyle = '#fff'; g.lineWidth = width + 4; draw(); } // 카드 위를 지나도 보이게 흰 테두리
@@ -1915,6 +2100,51 @@ const Panel = (() => {
     },
     top() { places.scrollTop = 0; world.focus({ preventScroll: true }); },
     hide() { world.hidden = true; },
+  };
+})();
+</script>
+<script>
+'use strict';
+// 테마 따라가기: 테마 목록과, 따라가는 동안 연표 위에 놓이는 줄. 연표를 움직이는 일은 app.js가 한다.
+const Theme = (() => {
+  const $ = id => document.getElementById(id), add = Bubble.add;
+  const list = $('themes'), bar = $('trail');
+  const on = { start() {}, step() {}, end() {} }; // app.js가 채운다
+  let themes = [], now = null;
+
+  function fill() {
+    list.replaceChildren();
+    add(list, 'p', '', '고르면 그 테마의 사건만 차례대로 이어서 보여 줘요.');
+    for (const t of themes) {
+      const el = add(list, 'button', 'item'), [a, b] = [t.stops[0].event, t.stops[t.stops.length - 1].event];
+      el.type = 'button';
+      add(el, 'b', '', t.name);
+      add(el, 'span', 'when', `${Table.when({ ...a, end: b.end ?? b.start, sure: '확실' })} · 사건 ${t.stops.length}개`);
+      if (now === t.id) el.setAttribute('aria-current', 'true');
+      el.addEventListener('click', () => { list.hidePopover(); on.start(t); });
+    }
+  }
+  list.addEventListener('beforetoggle', e => { if (e.newState === 'open') fill(); });
+  for (const [id, way] of [['prev', -1], ['next', 1]]) $(id).addEventListener('click', () => on.step(way));
+  $('leave').addEventListener('click', () => on.end());
+
+  // trail: { theme, at }. null이면 줄을 치운다.
+  function show(trail) {
+    now = trail?.theme.id;
+    bar.hidden = !trail;
+    if (!trail) return;
+    const { theme: { name, stops }, at } = trail, { event, text } = stops[at];
+    $('route').textContent = `${name} ${at + 1}/${stops.length}`;
+    $('stop').textContent = `${event.title} ${Table.when(event)}`;
+    $('word').textContent = text;
+    // 끝에 닿은 단추는 막되, 자판으로 누르던 자리를 잃지 않게 disabled는 쓰지 않는다
+    $('prev').setAttribute('aria-disabled', at === 0);
+    $('next').setAttribute('aria-disabled', at === stops.length - 1);
+  }
+
+  return {
+    on, show,
+    use(next) { themes = next; $('theme').hidden = !themes.length; if (list.matches(':popover-open')) fill(); },
   };
 })();
 </script>
@@ -2274,7 +2504,7 @@ const Story = (() => {
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
 
-  let all = { lands: [], events: [], eras: [], shortcuts: [], links: [] }, lands = [], events = [], eras = [], links = [], entries = [];
+  let all = { lands: [], events: [], eras: [], shortcuts: [], links: [], themes: [] }, lands = [], events = [], eras = [], links = [], entries = [];
   // 연표는 큰 판 한 장이다. 전체를 볼 때의 크기가 W×H(눈금과 이름 칸을 뺀 화면)이고, 다가가면 가로는 W*zoom, 세로는 H*grow()로 커진다.
   let lanes = [], items = [], seats = new Map(), W = 0, H = 0, most = 1, small = false, names = 0, wide = 0, tall = 0;
   let homes = new Map(); // 이어진 사건 번호 → 줄
@@ -2282,7 +2512,9 @@ const Story = (() => {
   let hub = null; // 돌리는 중심: 마지막으로 확대하거나 축소한 판의 자리 [가로, 세로]. 없으면 화면 가운데
   let zoom = 1, mid = 0.5, low = 0.5, real = false, frame = 0, glide = 0; // mid, low: 화면 가운데에 온 판의 자리(가로와 세로, 0~1)
   let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
-  const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
+  let trail = null; // 따라가는 테마 { theme, at: 몇 번째 사건 }. 그동안에는 그 테마의 사건만 보인다
+  const halt = () => trail?.theme.stops[trail.at].event;
+  const pins = () => [seek?.id, picked?.item.id, halt()?.id, ...(trail?.theme.stops || []).map(s => s.event.id)].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
   try {
@@ -2320,6 +2552,13 @@ const Story = (() => {
     chosen = chosen?.filter(k => entries.some(e => e.key === k)) || null;
     if (!chosen?.length) chosen = null;
     Panel.use({ lands, events, eras, shortcuts, entries, chosen });
+    const themes = all.themes.map(t => ({ ...t, stops: t.stops.filter(s => show(s) && events.includes(s.event)) })).filter(t => t.stops.length > 1);
+    Theme.use(themes);
+    if (trail) { // 표가 바뀌어도 보던 사건에서 이어 간다
+      const { id } = halt(), theme = themes.find(t => t.id === trail.theme.id);
+      trail = theme ? { theme, at: Math.max(0, theme.stops.findIndex(s => s.event.id === id)) } : null;
+      Theme.show(trail);
+    }
     cards.forEach(c => c.el.remove());
     cards.clear();
     for (const e of events) {
@@ -2352,12 +2591,14 @@ const Story = (() => {
   // 줄을 다시 만든다. 지역을 접거나 폈을 때도 부른다.
   function fold() {
     for (const box of [floor, words, tags, pinned]) box.replaceChildren();
-    lanes = Layout.lanesOf(lands, isClosed, chosen && ((region, land) => chosen.includes(`${region}/${land}`))).map(l => {
+    const route = trail?.theme.stops.map(s => s.event); // 테마를 따라갈 때는 거기 나오는 나라와 한국의 줄만 남긴다
+    const only = route ? [entries[0].key, ...route.map(e => `${e.region}/${e.land || HT.MANY}`)] : chosen;
+    lanes = Layout.lanesOf(lands, isClosed, only && ((region, land) => only.includes(`${region}/${land}`))).map(l => {
       const el = add(floor, 'section', `lane ${l.kind}`), color = Layout.strong(l.color);
       el.setAttribute('aria-label', l.name);
-      const name = add(tags, l.land || chosen ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
+      const name = add(tags, l.land || only ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
       for (const x of [el, name]) x.style.setProperty('--c', color);
-      add(name, 'span', '', l.name);
+      add(name, 'span', '', route && l.kind === 'open' ? l.region : l.name);
       if (name.type) {
         name.type = 'button';
         name.setAttribute('aria-expanded', l.kind === 'open');
@@ -2365,15 +2606,18 @@ const Story = (() => {
       }
       return { ...l, el, label: name, events: [], eras: [] };
     });
+    if (!!route !== fold.route) cards.forEach(c => { c.h = 0; }); // 테마에서는 연도를 새 줄에 써서 높이가 다르다
+    fold.route = !!route;
     for (const e of events) {
-      const { el } = cards.get(e.id), l = lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
-      el.classList.toggle('now', e.id === seek?.id);
+      const { el } = cards.get(e.id), l = route && !route.includes(e) ? null : lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
+      el.classList.toggle('now', e === (seek || halt()));
+      if (route?.includes(e)) el.firstChild.dataset.stop = route.indexOf(e) + 1; else delete el.firstChild.dataset.stop;
       if (!l) { el.remove(); continue; }
       l.events.push(e);
       el.style.setProperty('--c', Layout.strong(l.color)); // 색이 없으면 테두리도 없어 높이가 틀린다
       if (el.parentNode !== air) air.append(el);
     }
-    homes = new Map(links.flatMap(k => [k.from, k.to]).map(e => [e.id, lanes.find(l => l.events.includes(e)) || lanes.find(l => l.region === e.region && l.kind === 'closed')])); // 접은 지역에서 빠진 사건은 그 지역 줄로
+    homes = new Map(links.flatMap(k => [k.from, k.to]).concat(route || []).map(e => [e.id, lanes.find(l => l.events.includes(e)) || lanes.find(l => l.region === e.region && l.kind === 'closed')])); // 접은 지역에서 빠진 사건은 그 지역 줄로
     const korea = lanes[0]?.kind === 'home' && lanes[0];
     if (korea) {
       pinned.style.setProperty('--c', Layout.strong(korea.color));
@@ -2398,7 +2642,7 @@ const Story = (() => {
     const real = (chosen || []).filter(k => !k.endsWith('/' + HT.MANY)).length;
     $('choose').textContent = !chosen ? '나라 고르기' : real ? `나라 ${real}곳만 보는 중` : '여러 나라만 보는 중';
     $('choose').classList.toggle('on', !!chosen);
-    $('fold').hidden = !!chosen;
+    $('fold').hidden = !!only;
     $('everyone').hidden = !chosen;
     arrange();
   }
@@ -2437,7 +2681,7 @@ const Story = (() => {
     lanes.forEach(l => { l.size = [l.label.offsetWidth, l.label.offsetHeight]; l.eras.forEach(x => { x.w = x.word.offsetWidth; }); });
 
     const top = Math.max(0, ...(lanes[0]?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top);
-    most = rows.most;
+    most = trail ? 1 : rows.most; // 테마를 따라갈 때는 모든 줄이 늘 보이고 연도만 넓어진다
     lanes.forEach((l, i) => Object.assign(l, rows.rows[i]));
     items = lanes.flatMap(l => l.events.map(e => ({ e, h: cards.get(e.id).h, y: l.y, rowH: l.h })));
     seats = Layout.spread(items, W, most, real, pins());
@@ -2529,11 +2773,17 @@ const Story = (() => {
     clearTimeout(tell.wait);
     tell.wait = setTimeout(() => note.classList.remove('on'), 2600);
   };
-  $('back').addEventListener('click', () => { Bubble.close(); fly(1, 0.5, 0.5, true); }); // 고른 나라는 그대로 둔다
+  $('back').addEventListener('click', () => { // 고른 나라는 그대로 둔다. 테마를 따라갈 때는 그 길이 다 보이게
+    Bubble.close();
+    const [a, b] = trail ? [trail.theme.stops[0], trail.theme.stops[trail.theme.stops.length - 1]].map(s => Layout.place(s.event.t, real)) : [0, 1];
+    fly(trail ? 0.8 / Math.max(0.01, b - a) : 1, (a + b) / 2, 0.5, true);
+  });
 
   function choose(next) {
     Bubble.close();
     chosen = next;
+    trail = null;
+    Theme.show(null);
     low = 0;
     Panel.use({ chosen });
     pane();
@@ -2573,6 +2823,8 @@ const Story = (() => {
   }
   function pick(p) {
     Bubble.close();
+    trail = null;
+    Theme.show(null);
     reveal(p.item);
     picked = p;
     seek = null;
@@ -2602,7 +2854,12 @@ const Story = (() => {
   // away: 다른 목록에서 골랐다. 카드를 직접 눌렀으면 그 자리에 두고, 창에 가려질 때만 옮긴다.
   function explain(e, away) {
     Bubble.close();
-    reveal(e);
+    if (trail) { // 테마의 사건이면 그 차례로, 아니면 테마를 마친다
+      const at = trail.theme.stops.findIndex(s => s.event === e);
+      trail = at < 0 ? null : { ...trail, at };
+      Theme.show(trail);
+    }
+    if (!trail) reveal(e);
     seek = e;
     pane();
     Story.focus();
@@ -2618,6 +2875,25 @@ const Story = (() => {
     el.focus({ preventScroll: true });
   }
   const visit = e => explain(e, true);
+
+  /* ---------- 테마 따라가기 ---------- */
+  // at번째 사건으로. 앞뒤 사건까지 함께 보이는 배율로 간다.
+  function follow(theme, at) {
+    Bubble.close();
+    trail = { theme, at };
+    picked = null;
+    if (seek) seek = halt();
+    Theme.show(trail);
+    pane();
+    resize();
+    const u = s => Layout.place(s.event.t, real), near = [at - 1, at + 1].map(i => theme.stops[i]).filter(Boolean).map(s => Math.abs(u(s) - u(theme.stops[at])));
+    fly(0.36 / Math.max(0.006, ...near), u(theme.stops[at]), 0.5);
+  }
+  Object.assign(Theme.on, {
+    start: theme => follow(theme, 0),
+    step(way) { const at = trail.at + way; if (trail.theme.stops[at]) follow(trail.theme, at); },
+    end() { trail = null; Theme.show(null); resize(); $('theme').focus({ preventScroll: true }); },
+  });
   Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
   Object.assign(Story.on, { close, card: visit, world: e => pick(World.period(e)) });
 
@@ -2801,7 +3077,7 @@ const Story = (() => {
     return el;
   };
   const groups = () => {
-    if (groups.key !== zoom) { groups.now = Layout.bundle(items, seats, zoom, W, most, real); groups.key = zoom; } // 끄는 동안에는 그대로다
+    if (groups.key !== zoom) { groups.now = Layout.bundle(items, seats, zoom, W, most, real, pins()); groups.key = zoom; } // 끄는 동안에는 그대로다
     return groups.now;
   };
 
@@ -2813,25 +3089,25 @@ const Story = (() => {
       c.box = null;
       const [x, y] = shown(it) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
-      const top = y - POINT - h, more = held.get(e.id);
+      const top = y - POINT - h, more = held.get(e.id), long = c.long || !!trail; // 테마의 번호가 있으면 첫 줄이 좁아 묶음 단추를 아래에
       boxes.push(c.box = [x - 63, top, x + 63, top + h]);
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${top}px)`;
-      c.el.classList.toggle('has', !!more && !c.long);
+      c.el.classList.toggle('has', !!more && !long);
       c.el.lastChild.style.left = keep(names + W / 2 + px(e.t) - fx - x + HT.SLOT / 2, 10, HT.SLOT - 10) - 2 + 'px';
-      if (more) wanted.set(more.map(m => m.id).join() + c.long, { x: x + HT.SLOT / 2 - 45, y: c.long ? top + h - 35 : top - 9, more, low: c.long });
+      if (more) wanted.set(more.map(m => m.id).join() + long, { x: x + HT.SLOT / 2 - 45, y: long ? top + h - 35 : top - 9, more, low: long });
     }
     reuse(chips, wanted, chip);
   }
 
   // 3D의 카드: 판의 자기 연도와 줄에서 별 수만큼 높이 떠 있고, 늘 화면을 똑바로 본다.
   function drawAir(level, boxes, poles) {
-    const { fx, fy, v, roof } = view, list = [], wanted = new Map(), first = pins(), near = new Set(links.filter(l => seek && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
+    const { fx, fy, v, roof } = view, list = [], wanted = new Map(), first = pins(), near = new Set(links.filter(l => seek && !trail && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
     for (const it of items) {
-      const { e, h } = it, c = cards.get(e.id), a = px(e.t) - fx, b = (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) * v - fy, pin = first.indexOf(e.id) + 1 || (near.has(e.id) ? 5 : 9); // 고른 사건, 시기, 이어진 사건 차례로 자리를 잡는다
+      const { e, h } = it, c = cards.get(e.id), a = px(e.t) - fx, b = (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) * v - fy, pin = first.indexOf(e.id) + 1 || (near.has(e.id) ? 50 : 99); // 고른 사건, 시기, 이어진 사건 차례로 자리를 잡는다
       c.z = 0;
       c.box = null;
       const foot = cam.ahead(a, b) ? cam.to(a, b) : [-1, -1], high = roof + h + POINT + 2; // 카드가 화면 위로 넘지 않는 가장 높은 자리
-      if (foot[0] < names || foot[0] > wide || foot[1] < high + 8 || foot[1] > H || (6 - e.stars > level + 1 && pin === 9)) { hide(c.el, true); continue; } // 하늘에 빈자리가 있으면 한 단계만 먼저
+      if (foot[0] < names || foot[0] > wide || foot[1] < high + 8 || foot[1] > H || (6 - e.stars > level + 1 && pin === 99)) { hide(c.el, true); continue; } // 하늘에 빈자리가 있으면 한 단계만 먼저
       const spots = [0, 0.35, -0.35].flatMap(d => {
         let z = step * (e.stars + d) + 6, [x, y] = cam.to(a, b, z);
         if (y < high) { z = Math.max(4, z - (high - y) / Math.max(0.1, cam.up)); [x, y] = [cam.to(a, b, z)[0], high]; }
@@ -2840,13 +3116,13 @@ const Story = (() => {
         const aside = Math.max(...view.tags.filter(t => t[1] < y && t[3] > y - POINT - h && t[2] > cx - 65 && t[0] < cx + 65).map(t => t[2] + 68)); // 왼쪽 끝에서는 나라 이름을 비켜 간다
         return aside > cx && aside < foot[0] + 130 && aside < wide - 65 ? [seat(aside)] : [seat(cx)];
       });
-      list.push({ id: e.id, e, c, h, lane: it.y, b, near: cam.near(a, b), pin, early: 6 - e.stars > level && pin === 9, foot, spots });
+      list.push({ id: e.id, e, c, h, lane: it.y, b, near: cam.near(a, b), pin, early: 6 - e.stars > level && pin === 99, foot, spots });
     }
     list.sort((a, b) => a.pin - b.pin || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
     const { seats: sat, more } = Space.settle(list, [bars, ...view.tags], drawAir.was);
     drawAir.was = new Set(sat.keys());
     for (const it of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
-      const s = sat.get(it.id), { h, c: { el, long } } = it, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
+      const s = sat.get(it.id), { h, c: { el } } = it, long = it.c.long || !!trail, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
       if (hide(el, !s)) { if (!it.early) poles.push({ id: it.id, foot: it.foot, head: cam.to(px(it.e.t) - fx, it.b, step * 0.6), color, faint: true }); continue; }
       it.c.z = s.z;
       const top = s.y - POINT - h, held = more.get(it.id);
@@ -2872,16 +3148,17 @@ const Story = (() => {
       const [x, y] = cam.to(a, b);
       return { x, y, half: 4 };
     };
-    for (const k of links) {
-      const strong = !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
-      if (!a || !b || (!strong && !(a.card && b.card))) continue;
+    const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, width: 2, kind: '' })).slice(1);
+    for (const k of route || links) {
+      const strong = route ? k.near : !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
+      if (!a || !b || (!strong && !k.path && !(a.card && b.card))) continue;
       let points;
       if (deep) points = Space.arc(a.at, b.at, Math.min(step * 1.6, 24 + Math.abs(a.at[0] - b.at[0]) * 0.12)).map(p => cam.to(...p));
       else {
         const far = Math.abs(a.x - b.x) > a.half + b.half + 20, o0 = !far || b.x > a.x ? 1 : -1, o1 = far ? -o0 : 1;
         points = Space.bend([a.x + a.half * o0, a.y], [b.x + b.half * o1, b.y], o0, o1);
       }
-      out.push({ id: k.from.id + k.to.id, points, strong, color: Layout.strong(lands.find(l => l.region === k.from.region).color), width: 1 + k.width, dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
+      out.push({ id: k.from.id + k.to.id, points, strong, path: k.path, color: k.path ? '#1b5fc1' : Layout.strong(lands.find(l => l.region === k.from.region).color), width: 1 + k.width, dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
     }
     return out;
   }
@@ -2903,7 +3180,7 @@ const Story = (() => {
       const a = at(y) - fx, e = end(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length, half = room / 2 - 7;
       if (!e) return;
       const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
-      if (out.some(m => Space.cross(m.box, box)) || (!flat && [bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
+      if (out.some(m => Space.cross(m.box, box)) || (deep && [bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
       out.push({ a, x: e[0], y: top, mid, box, text });
     };
     knots.forEach(([y]) => put(y));
@@ -2998,7 +3275,7 @@ const Story = (() => {
   }
 
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !document.querySelector(':popover-open')) return seek ? close() : picked && unpick();
+    if (e.key === 'Escape' && !document.querySelector(':popover-open')) return seek ? close() : trail ? Theme.on.end() : picked && unpick();
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way || e.target === slider || e.target.closest('[popover], .side')) return;
     Bubble.close();
@@ -3039,7 +3316,7 @@ const Story = (() => {
   try { table = JSON.parse(localStorage.getItem(SAVE)); } catch { /* 저장이 막힌 브라우저에서는 기본 표로 시작한다 */ }
 
   function use(sheets) {
-    all = Table.all(Object.fromEntries(HT.SHEETS.map(n => [n, sheets[n].table])));
+    all = Table.all(Object.fromEntries(HT.SHEETS.map(n => [n, sheets[n]?.table])));
     const { errors } = all, box = $('errors');
     $('parent').textContent = errors.length ? `부모 메뉴 (틀린 줄 ${errors.length})` : '부모 메뉴';
     box.replaceChildren();
@@ -3064,6 +3341,8 @@ const Story = (() => {
       const items = [...Table.events(next.사건.table, lands).items, ...Table.eras(next.시대.table, lands).items];
       const last = { '바로 가기': t => Table.shortcuts(t, items).errors.length, 연결: t => Table.links(t, items).errors.length };
       await Promise.all(Object.keys(last).map(async n => { next[n] = await Sheet.read(n, table?.[n], last[n]); }));
+      const extra = '이야기 길'; // 이 장이 없거나 못 읽어도 연표는 그대로 쓴다
+      next[extra] = await Sheet.read(extra, table?.[extra], t => Table.themes(t, items).errors.length).catch(() => table?.[extra]);
       const same = table && HT.SHEETS.every(n => next[n] === table[n]);
       if (!same) use(next);
       table = { ...next, at: Date.now() };

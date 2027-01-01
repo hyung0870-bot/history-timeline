@@ -7,7 +7,7 @@
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
 
-  let all = { lands: [], events: [], eras: [], shortcuts: [], links: [] }, lands = [], events = [], eras = [], links = [], entries = [];
+  let all = { lands: [], events: [], eras: [], shortcuts: [], links: [], themes: [] }, lands = [], events = [], eras = [], links = [], entries = [];
   // 연표는 큰 판 한 장이다. 전체를 볼 때의 크기가 W×H(눈금과 이름 칸을 뺀 화면)이고, 다가가면 가로는 W*zoom, 세로는 H*grow()로 커진다.
   let lanes = [], items = [], seats = new Map(), W = 0, H = 0, most = 1, small = false, names = 0, wide = 0, tall = 0;
   let homes = new Map(); // 이어진 사건 번호 → 줄
@@ -15,7 +15,9 @@
   let hub = null; // 돌리는 중심: 마지막으로 확대하거나 축소한 판의 자리 [가로, 세로]. 없으면 화면 가운데
   let zoom = 1, mid = 0.5, low = 0.5, real = false, frame = 0, glide = 0; // mid, low: 화면 가운데에 온 판의 자리(가로와 세로, 0~1)
   let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
-  const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
+  let trail = null; // 따라가는 테마 { theme, at: 몇 번째 사건 }. 그동안에는 그 테마의 사건만 보인다
+  const halt = () => trail?.theme.stops[trail.at].event;
+  const pins = () => [seek?.id, picked?.item.id, halt()?.id, ...(trail?.theme.stops || []).map(s => s.event.id)].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
   try {
@@ -53,6 +55,13 @@
     chosen = chosen?.filter(k => entries.some(e => e.key === k)) || null;
     if (!chosen?.length) chosen = null;
     Panel.use({ lands, events, eras, shortcuts, entries, chosen });
+    const themes = all.themes.map(t => ({ ...t, stops: t.stops.filter(s => show(s) && events.includes(s.event)) })).filter(t => t.stops.length > 1);
+    Theme.use(themes);
+    if (trail) { // 표가 바뀌어도 보던 사건에서 이어 간다
+      const { id } = halt(), theme = themes.find(t => t.id === trail.theme.id);
+      trail = theme ? { theme, at: Math.max(0, theme.stops.findIndex(s => s.event.id === id)) } : null;
+      Theme.show(trail);
+    }
     cards.forEach(c => c.el.remove());
     cards.clear();
     for (const e of events) {
@@ -85,12 +94,14 @@
   // 줄을 다시 만든다. 지역을 접거나 폈을 때도 부른다.
   function fold() {
     for (const box of [floor, words, tags, pinned]) box.replaceChildren();
-    lanes = Layout.lanesOf(lands, isClosed, chosen && ((region, land) => chosen.includes(`${region}/${land}`))).map(l => {
+    const route = trail?.theme.stops.map(s => s.event); // 테마를 따라갈 때는 거기 나오는 나라와 한국의 줄만 남긴다
+    const only = route ? [entries[0].key, ...route.map(e => `${e.region}/${e.land || HT.MANY}`)] : chosen;
+    lanes = Layout.lanesOf(lands, isClosed, only && ((region, land) => only.includes(`${region}/${land}`))).map(l => {
       const el = add(floor, 'section', `lane ${l.kind}`), color = Layout.strong(l.color);
       el.setAttribute('aria-label', l.name);
-      const name = add(tags, l.land || chosen ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
+      const name = add(tags, l.land || only ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
       for (const x of [el, name]) x.style.setProperty('--c', color);
-      add(name, 'span', '', l.name);
+      add(name, 'span', '', route && l.kind === 'open' ? l.region : l.name);
       if (name.type) {
         name.type = 'button';
         name.setAttribute('aria-expanded', l.kind === 'open');
@@ -98,15 +109,18 @@
       }
       return { ...l, el, label: name, events: [], eras: [] };
     });
+    if (!!route !== fold.route) cards.forEach(c => { c.h = 0; }); // 테마에서는 연도를 새 줄에 써서 높이가 다르다
+    fold.route = !!route;
     for (const e of events) {
-      const { el } = cards.get(e.id), l = lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
-      el.classList.toggle('now', e.id === seek?.id);
+      const { el } = cards.get(e.id), l = route && !route.includes(e) ? null : lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
+      el.classList.toggle('now', e === (seek || halt()));
+      if (route?.includes(e)) el.firstChild.dataset.stop = route.indexOf(e) + 1; else delete el.firstChild.dataset.stop;
       if (!l) { el.remove(); continue; }
       l.events.push(e);
       el.style.setProperty('--c', Layout.strong(l.color)); // 색이 없으면 테두리도 없어 높이가 틀린다
       if (el.parentNode !== air) air.append(el);
     }
-    homes = new Map(links.flatMap(k => [k.from, k.to]).map(e => [e.id, lanes.find(l => l.events.includes(e)) || lanes.find(l => l.region === e.region && l.kind === 'closed')])); // 접은 지역에서 빠진 사건은 그 지역 줄로
+    homes = new Map(links.flatMap(k => [k.from, k.to]).concat(route || []).map(e => [e.id, lanes.find(l => l.events.includes(e)) || lanes.find(l => l.region === e.region && l.kind === 'closed')])); // 접은 지역에서 빠진 사건은 그 지역 줄로
     const korea = lanes[0]?.kind === 'home' && lanes[0];
     if (korea) {
       pinned.style.setProperty('--c', Layout.strong(korea.color));
@@ -131,7 +145,7 @@
     const real = (chosen || []).filter(k => !k.endsWith('/' + HT.MANY)).length;
     $('choose').textContent = !chosen ? '나라 고르기' : real ? `나라 ${real}곳만 보는 중` : '여러 나라만 보는 중';
     $('choose').classList.toggle('on', !!chosen);
-    $('fold').hidden = !!chosen;
+    $('fold').hidden = !!only;
     $('everyone').hidden = !chosen;
     arrange();
   }
@@ -170,7 +184,7 @@
     lanes.forEach(l => { l.size = [l.label.offsetWidth, l.label.offsetHeight]; l.eras.forEach(x => { x.w = x.word.offsetWidth; }); });
 
     const top = Math.max(0, ...(lanes[0]?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top);
-    most = rows.most;
+    most = trail ? 1 : rows.most; // 테마를 따라갈 때는 모든 줄이 늘 보이고 연도만 넓어진다
     lanes.forEach((l, i) => Object.assign(l, rows.rows[i]));
     items = lanes.flatMap(l => l.events.map(e => ({ e, h: cards.get(e.id).h, y: l.y, rowH: l.h })));
     seats = Layout.spread(items, W, most, real, pins());
@@ -262,11 +276,17 @@
     clearTimeout(tell.wait);
     tell.wait = setTimeout(() => note.classList.remove('on'), 2600);
   };
-  $('back').addEventListener('click', () => { Bubble.close(); fly(1, 0.5, 0.5, true); }); // 고른 나라는 그대로 둔다
+  $('back').addEventListener('click', () => { // 고른 나라는 그대로 둔다. 테마를 따라갈 때는 그 길이 다 보이게
+    Bubble.close();
+    const [a, b] = trail ? [trail.theme.stops[0], trail.theme.stops[trail.theme.stops.length - 1]].map(s => Layout.place(s.event.t, real)) : [0, 1];
+    fly(trail ? 0.8 / Math.max(0.01, b - a) : 1, (a + b) / 2, 0.5, true);
+  });
 
   function choose(next) {
     Bubble.close();
     chosen = next;
+    trail = null;
+    Theme.show(null);
     low = 0;
     Panel.use({ chosen });
     pane();
@@ -306,6 +326,8 @@
   }
   function pick(p) {
     Bubble.close();
+    trail = null;
+    Theme.show(null);
     reveal(p.item);
     picked = p;
     seek = null;
@@ -335,7 +357,12 @@
   // away: 다른 목록에서 골랐다. 카드를 직접 눌렀으면 그 자리에 두고, 창에 가려질 때만 옮긴다.
   function explain(e, away) {
     Bubble.close();
-    reveal(e);
+    if (trail) { // 테마의 사건이면 그 차례로, 아니면 테마를 마친다
+      const at = trail.theme.stops.findIndex(s => s.event === e);
+      trail = at < 0 ? null : { ...trail, at };
+      Theme.show(trail);
+    }
+    if (!trail) reveal(e);
     seek = e;
     pane();
     Story.focus();
@@ -351,6 +378,25 @@
     el.focus({ preventScroll: true });
   }
   const visit = e => explain(e, true);
+
+  /* ---------- 테마 따라가기 ---------- */
+  // at번째 사건으로. 앞뒤 사건까지 함께 보이는 배율로 간다.
+  function follow(theme, at) {
+    Bubble.close();
+    trail = { theme, at };
+    picked = null;
+    if (seek) seek = halt();
+    Theme.show(trail);
+    pane();
+    resize();
+    const u = s => Layout.place(s.event.t, real), near = [at - 1, at + 1].map(i => theme.stops[i]).filter(Boolean).map(s => Math.abs(u(s) - u(theme.stops[at])));
+    fly(0.36 / Math.max(0.006, ...near), u(theme.stops[at]), 0.5);
+  }
+  Object.assign(Theme.on, {
+    start: theme => follow(theme, 0),
+    step(way) { const at = trail.at + way; if (trail.theme.stops[at]) follow(trail.theme, at); },
+    end() { trail = null; Theme.show(null); resize(); $('theme').focus({ preventScroll: true }); },
+  });
   Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
   Object.assign(Story.on, { close, card: visit, world: e => pick(World.period(e)) });
 
@@ -534,7 +580,7 @@
     return el;
   };
   const groups = () => {
-    if (groups.key !== zoom) { groups.now = Layout.bundle(items, seats, zoom, W, most, real); groups.key = zoom; } // 끄는 동안에는 그대로다
+    if (groups.key !== zoom) { groups.now = Layout.bundle(items, seats, zoom, W, most, real, pins()); groups.key = zoom; } // 끄는 동안에는 그대로다
     return groups.now;
   };
 
@@ -546,25 +592,25 @@
       c.box = null;
       const [x, y] = shown(it) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
-      const top = y - POINT - h, more = held.get(e.id);
+      const top = y - POINT - h, more = held.get(e.id), long = c.long || !!trail; // 테마의 번호가 있으면 첫 줄이 좁아 묶음 단추를 아래에
       boxes.push(c.box = [x - 63, top, x + 63, top + h]);
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${top}px)`;
-      c.el.classList.toggle('has', !!more && !c.long);
+      c.el.classList.toggle('has', !!more && !long);
       c.el.lastChild.style.left = keep(names + W / 2 + px(e.t) - fx - x + HT.SLOT / 2, 10, HT.SLOT - 10) - 2 + 'px';
-      if (more) wanted.set(more.map(m => m.id).join() + c.long, { x: x + HT.SLOT / 2 - 45, y: c.long ? top + h - 35 : top - 9, more, low: c.long });
+      if (more) wanted.set(more.map(m => m.id).join() + long, { x: x + HT.SLOT / 2 - 45, y: long ? top + h - 35 : top - 9, more, low: long });
     }
     reuse(chips, wanted, chip);
   }
 
   // 3D의 카드: 판의 자기 연도와 줄에서 별 수만큼 높이 떠 있고, 늘 화면을 똑바로 본다.
   function drawAir(level, boxes, poles) {
-    const { fx, fy, v, roof } = view, list = [], wanted = new Map(), first = pins(), near = new Set(links.filter(l => seek && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
+    const { fx, fy, v, roof } = view, list = [], wanted = new Map(), first = pins(), near = new Set(links.filter(l => seek && !trail && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
     for (const it of items) {
-      const { e, h } = it, c = cards.get(e.id), a = px(e.t) - fx, b = (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) * v - fy, pin = first.indexOf(e.id) + 1 || (near.has(e.id) ? 5 : 9); // 고른 사건, 시기, 이어진 사건 차례로 자리를 잡는다
+      const { e, h } = it, c = cards.get(e.id), a = px(e.t) - fx, b = (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) * v - fy, pin = first.indexOf(e.id) + 1 || (near.has(e.id) ? 50 : 99); // 고른 사건, 시기, 이어진 사건 차례로 자리를 잡는다
       c.z = 0;
       c.box = null;
       const foot = cam.ahead(a, b) ? cam.to(a, b) : [-1, -1], high = roof + h + POINT + 2; // 카드가 화면 위로 넘지 않는 가장 높은 자리
-      if (foot[0] < names || foot[0] > wide || foot[1] < high + 8 || foot[1] > H || (6 - e.stars > level + 1 && pin === 9)) { hide(c.el, true); continue; } // 하늘에 빈자리가 있으면 한 단계만 먼저
+      if (foot[0] < names || foot[0] > wide || foot[1] < high + 8 || foot[1] > H || (6 - e.stars > level + 1 && pin === 99)) { hide(c.el, true); continue; } // 하늘에 빈자리가 있으면 한 단계만 먼저
       const spots = [0, 0.35, -0.35].flatMap(d => {
         let z = step * (e.stars + d) + 6, [x, y] = cam.to(a, b, z);
         if (y < high) { z = Math.max(4, z - (high - y) / Math.max(0.1, cam.up)); [x, y] = [cam.to(a, b, z)[0], high]; }
@@ -573,13 +619,13 @@
         const aside = Math.max(...view.tags.filter(t => t[1] < y && t[3] > y - POINT - h && t[2] > cx - 65 && t[0] < cx + 65).map(t => t[2] + 68)); // 왼쪽 끝에서는 나라 이름을 비켜 간다
         return aside > cx && aside < foot[0] + 130 && aside < wide - 65 ? [seat(aside)] : [seat(cx)];
       });
-      list.push({ id: e.id, e, c, h, lane: it.y, b, near: cam.near(a, b), pin, early: 6 - e.stars > level && pin === 9, foot, spots });
+      list.push({ id: e.id, e, c, h, lane: it.y, b, near: cam.near(a, b), pin, early: 6 - e.stars > level && pin === 99, foot, spots });
     }
     list.sort((a, b) => a.pin - b.pin || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
     const { seats: sat, more } = Space.settle(list, [bars, ...view.tags], drawAir.was);
     drawAir.was = new Set(sat.keys());
     for (const it of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
-      const s = sat.get(it.id), { h, c: { el, long } } = it, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
+      const s = sat.get(it.id), { h, c: { el } } = it, long = it.c.long || !!trail, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
       if (hide(el, !s)) { if (!it.early) poles.push({ id: it.id, foot: it.foot, head: cam.to(px(it.e.t) - fx, it.b, step * 0.6), color, faint: true }); continue; }
       it.c.z = s.z;
       const top = s.y - POINT - h, held = more.get(it.id);
@@ -605,16 +651,17 @@
       const [x, y] = cam.to(a, b);
       return { x, y, half: 4 };
     };
-    for (const k of links) {
-      const strong = !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
-      if (!a || !b || (!strong && !(a.card && b.card))) continue;
+    const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, width: 2, kind: '' })).slice(1);
+    for (const k of route || links) {
+      const strong = route ? k.near : !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
+      if (!a || !b || (!strong && !k.path && !(a.card && b.card))) continue;
       let points;
       if (deep) points = Space.arc(a.at, b.at, Math.min(step * 1.6, 24 + Math.abs(a.at[0] - b.at[0]) * 0.12)).map(p => cam.to(...p));
       else {
         const far = Math.abs(a.x - b.x) > a.half + b.half + 20, o0 = !far || b.x > a.x ? 1 : -1, o1 = far ? -o0 : 1;
         points = Space.bend([a.x + a.half * o0, a.y], [b.x + b.half * o1, b.y], o0, o1);
       }
-      out.push({ id: k.from.id + k.to.id, points, strong, color: Layout.strong(lands.find(l => l.region === k.from.region).color), width: 1 + k.width, dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
+      out.push({ id: k.from.id + k.to.id, points, strong, path: k.path, color: k.path ? '#1b5fc1' : Layout.strong(lands.find(l => l.region === k.from.region).color), width: 1 + k.width, dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
     }
     return out;
   }
@@ -636,7 +683,7 @@
       const a = at(y) - fx, e = end(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length, half = room / 2 - 7;
       if (!e) return;
       const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
-      if (out.some(m => Space.cross(m.box, box)) || (!flat && [bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
+      if (out.some(m => Space.cross(m.box, box)) || (deep && [bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
       out.push({ a, x: e[0], y: top, mid, box, text });
     };
     knots.forEach(([y]) => put(y));
@@ -731,7 +778,7 @@
   }
 
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !document.querySelector(':popover-open')) return seek ? close() : picked && unpick();
+    if (e.key === 'Escape' && !document.querySelector(':popover-open')) return seek ? close() : trail ? Theme.on.end() : picked && unpick();
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way || e.target === slider || e.target.closest('[popover], .side')) return;
     Bubble.close();
@@ -772,7 +819,7 @@
   try { table = JSON.parse(localStorage.getItem(SAVE)); } catch { /* 저장이 막힌 브라우저에서는 기본 표로 시작한다 */ }
 
   function use(sheets) {
-    all = Table.all(Object.fromEntries(HT.SHEETS.map(n => [n, sheets[n].table])));
+    all = Table.all(Object.fromEntries(HT.SHEETS.map(n => [n, sheets[n]?.table])));
     const { errors } = all, box = $('errors');
     $('parent').textContent = errors.length ? `부모 메뉴 (틀린 줄 ${errors.length})` : '부모 메뉴';
     box.replaceChildren();
@@ -797,6 +844,8 @@
       const items = [...Table.events(next.사건.table, lands).items, ...Table.eras(next.시대.table, lands).items];
       const last = { '바로 가기': t => Table.shortcuts(t, items).errors.length, 연결: t => Table.links(t, items).errors.length };
       await Promise.all(Object.keys(last).map(async n => { next[n] = await Sheet.read(n, table?.[n], last[n]); }));
+      const extra = '이야기 길'; // 이 장이 없거나 못 읽어도 연표는 그대로 쓴다
+      next[extra] = await Sheet.read(extra, table?.[extra], t => Table.themes(t, items).errors.length).catch(() => table?.[extra]);
       const same = table && HT.SHEETS.every(n => next[n] === table[n]);
       if (!same) use(next);
       table = { ...next, at: Date.now() };

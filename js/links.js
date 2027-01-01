@@ -28,9 +28,9 @@ const Links = (() => {
     g.globalAlpha = 1;
   }
 
-  function line({ points, color, width, dash, strong, arrow }) {
+  function line({ points, color, width, dash, strong, arrow, path }) {
     const draw = () => { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
-    g.globalAlpha = strong ? 1 : 0.28;
+    g.globalAlpha = strong ? 1 : path ? 0.55 : 0.28;
     g.lineCap = g.lineJoin = 'round';
     g.setLineDash(dash ? [7, 7] : []);
     if (strong) { g.strokeStyle = '#fff'; g.lineWidth = width + 4; draw(); } // 카드 위를 지나도 보이게 흰 테두리

@@ -20,7 +20,7 @@ async function open(w, h, sheets, context, reducedMotion, own, url = page0) {
   if (!context) await ctx.route('https://docs.google.com/**', route => {
     if (!ctx.sheets) return route.abort();
     const q = new URL(route.request().url()).searchParams, back = /responseHandler:(\w+)/.exec(q.get('tqx'))[1];
-    let rows = ctx.sheets[q.get('sheet')], n = +q.get('headers');
+    let rows = ctx.sheets[q.get('sheet')] || ctx.sheets.나라, n = +q.get('headers');
     ctx.asked = (ctx.asked || 0) + 1;
     const range = /^A(\d+):/.exec(q.get('range') || '');
     if (range) rows = [rows[range[1] - 1] || []];
@@ -38,7 +38,7 @@ async function open(w, h, sheets, context, reducedMotion, own, url = page0) {
   const page = await ctx.newPage();
   page.on('pageerror', e => problems.push(`${w}: ${e.message}`));
   await page.goto(url);
-  await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent));
+  await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent) && document.querySelector('.whole i').style.width); // 첫 장면이 그려진 뒤에
   await page.waitForTimeout(100);
   return page;
 }
@@ -240,7 +240,7 @@ async function table() {
   await page.click('#parent'); await page.screenshot({ path: png('1600x900-errors') });
   // 바뀐 것이 없으면 한 줄씩 다시 읽지 않는다
   ctx.asked = 0; await page.click('#again'); await done();
-  assert.equal(ctx.asked, 10);
+  assert.equal(ctx.asked, 12);
   // 고치면 바뀌고, 인터넷이 끊기면 마지막 표를 쓴다
   const u = copy(); u[1][at('제목')] = '글자의 시작'; ctx.sheets.사건 = u;
   await page.click('#again'); await page.waitForFunction(() => [...document.querySelectorAll('.card b')].some(b => b.textContent === '글자의 시작'));
@@ -753,6 +753,42 @@ async function speed(w, h, slow, in3d) {
   await page.context().browser().close();
 }
 
+// 테마 따라가기: 그 테마의 사건만 차례대로 길로 이어지고, 넘길 때마다 그 사건으로 가며 한마디가 나온다
+async function theme(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 테마`, note = x => problems.push(`${name}: ${x}`), want = ALL.themes.map(t => ({ ...t, stops: t.stops.filter(s => s.state !== '숨김') })).filter(t => t.stops.length > 1);
+  await page.evaluate(() => { const d = Links.draw; Links.draw = a => { window.drawn = a; d(a); }; });
+  await page.click('#theme');
+  assert.deepEqual(await page.locator('#themes b').allTextContents(), want.map(t => t.name));
+  for (const r of await page.evaluate(() => [...document.querySelectorAll('#themes .item')].map(e => e.getBoundingClientRect().height))) assert(r >= 43.9);
+  await page.screenshot({ path: png(`${w}x${h}-themes`) }); await page.keyboard.press('Escape');
+  const see = () => page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), c = document.querySelector('.card.now'), r = c?.getBoundingClientRect(), bar = document.getElementById('trail'); return {
+    now: c?.checkVisibility() && r.left >= s.left + 60 && r.right <= s.right && r.top >= s.top && r.bottom <= s.bottom && c.contains(document.elementFromPoint(r.left + 60, r.bottom - 8)) ? c.querySelector('b').textContent : '안 보임', text: document.getElementById('word').textContent, route: document.getElementById('route').textContent,
+    cards: document.querySelectorAll('.air .card').length, path: drawn.ties.length, strong: drawn.ties.filter(t => t.strong).length, cut: [...bar.querySelectorAll('p')].some(p => p.scrollWidth > p.clientWidth + 1) || bar.scrollHeight > bar.clientHeight + 1, all: [...document.querySelectorAll('.lane')].every(l => !l.hidden) }; });
+  for (const t of want) {
+    await page.click('#theme'); await page.locator('#themes .item', { hasText: t.name }).click();
+    for (const [i, s] of t.stops.entries()) {
+      await settle(page); await page.waitForTimeout(40);
+      const v = await see(), at = `${t.name} ${i + 1}`;
+      assert.deepEqual([v.now, v.text, v.route], [s.event.title, s.text, `${t.name} ${i + 1}/${t.stops.length}`], at); assert.equal(v.cards, new Set(t.stops.map(s => s.event.id)).size, at); assert.equal(v.path, t.stops.length - 1, at); assert.equal(v.strong, i && i < t.stops.length - 1 ? 2 : 1, at);
+      if (v.cut) note(`${at} 글이 잘림`); if (!v.all) note(`${at} 안 보이는 줄`);
+      if (i % 5 === 0) (await inspect(page, true)).out.filter(x => !x.includes('스페인·포르투갈 잘림')).forEach(x => note(`${at} ${x}`)); // 번호가 들어가 이 이름만 끝이 …로 줄어든다
+      await page.evaluate(() => document.getElementById('next').click()); // 끝에서는 눌러도 그대로여야 한다
+    }
+    await settle(page); assert.equal((await see()).route, `${t.name} ${t.stops.length}/${t.stops.length}`, '끝에서는 더 가지 않는다');
+  }
+  // 카드를 누르면 설명이 열리고 차례도 그리로, 넘기면 설명도 따라간다. 테마에 없는 것으로 가면 테마를 마친다
+  await page.click('#prev'); await settle(page); await page.locator('.card.now').click(); await settle(page);
+  const last = want.at(-1).stops; assert.equal(await page.textContent('#title'), last.at(-2).event.title); await page.click('#prev'); await settle(page); assert.equal(await page.textContent('#title'), last.at(-3).event.title);
+  await page.screenshot({ path: png(`${w}x${h}-theme`) }); await page.keyboard.press('Escape');
+  await page.click('#back'); await settle(page); await page.click('#deep'); await settle(page); await page.click('#next'); await settle(page); assert.equal((await see()).route.split(' ').at(-1), `${last.length - 1}/${last.length}`); (await inspect(page, true)).out.forEach(x => note(`3D ${x}`)); await page.click('#deep');
+  await page.click('#leave'); await settle(page); assert(await page.locator('#trail').isHidden()); assert(await page.locator('.air .card').count() > 100); assert.equal(await page.locator('[data-stop]').count(), 0);
+  await page.click('#theme'); await page.locator('#themes .item').first().click(); await choose(page, '임진왜란'); assert(await page.locator('#trail').isHidden());
+  await page.context().close();
+  // 장이 아직 없거나 비어 있어도 연표는 그대로
+  if (w === 1600) for (const sheet of [undefined, [BASE['이야기 길'][0]]]) { const p = await open(w, h, { ...BASE, '이야기 길': sheet }, null, 'reduce'); assert(/구글 시트에서 읽었어요/.test(await p.textContent('#source')), await p.textContent('#source')); assert(await p.locator('.air .card').count() > 100); assert.equal(await p.locator('#theme').isVisible(), false); await p.context().close(); }
+  console.log(`${name} ${want.length}개, 사건 ${want.reduce((n, t) => n + t.stops.length, 0)}번 넘겨 봄`);
+}
+
 const sizes = [[1600, 900], [1180, 820], [844, 390], [390, 844]].filter(s => !process.env.SIZE || process.env.SIZE === s.join('x')); // SIZE=390x844이면 그 크기만
 const parts = {
   closed: () => [...sizes.map(s => levels(...s, true)), levels(390, 844, true, true)], // 지역을 접은 채 다섯 단계
@@ -766,6 +802,7 @@ const parts = {
   deep: () => [...sizes, [820, 1180]].map(s => deep(...s)),
   anchor: () => sizes.map(s => anchor(...s)),
   over: () => sizes.map(s => over(...s)),
+  theme: () => sizes.map(s => theme(...s)),
   head: () => [head(false), head(true)],
   twice: () => [twice()],
   file: () => [file()],

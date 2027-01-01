@@ -49,6 +49,14 @@ assert.deepEqual(tie({}).items.map(l => [l.from.title, l.to.title, l.kind, l.why
 assert.equal(T.links(BASE.연결, pool).errors.length, 0);
 for (const [change, part] of [[{ '앞 번호': 'X-1' }, '없거나'], [{ '뒤 번호': '' }, '뒤 번호'], [{ '뒤 번호': 'K1910-01' }, '같아요'], [{ 종류: '친구' }, '종류'], [{ 굵기: '4' }, '굵기']]) assert(tie(change).errors[0]?.why.includes(part), JSON.stringify(change) + tie(change).errors[0]?.why);
 
+// 이야기 길 장(테마): 번호로 묶고 순서대로. 장이 없거나 비었거나 열 이름이 달라도 오류 없이 테마만 없다
+const R = ['번호', '이름', '순서', '사건 번호', '한마디', '상태'], walkTo = (...rows) => T.themes([R, ...rows], pool);
+const two = walkTo(['S1', '길', '2', 'K1919-01', '둘', '초안'], [], ['S1', '길', '1', 'K1910-01', '하나', '초안'], ['S2', '다른 길', '1', 'K1592-01', '', '숨김']);
+assert.deepEqual(two.items.map(t => [t.name, t.stops.map(s => s.text + s.event.id)]), [['길', ['하나K1910-01', '둘K1919-01']], ['다른 길', ['K1592-01']]]); assert.equal(two.errors.length, 0);
+for (const t of [undefined, [], [R], BASE.나라]) assert.deepEqual(T.themes(t, pool), { items: [], errors: [] });
+for (const [r, part] of [[['S1', '길', '첫째', 'K1919-01', '', '초안'], '순서'], [['S1', '길', '1', 'X-1', '', '초안'], '없거나'], [['S1', '', '1', 'K1919-01', '', '초안'], '이름'], [['S1', '길', '1', 'K1919-01', '', ''], '상태']]) assert(walkTo(r).errors[0].why.includes(part), part);
+assert.equal(T.themes(BASE['이야기 길'], pool).errors.length, 0);
+
 const when = (change, full) => T.when(EVENTS([head, row(change)]).items[0], full);
 assert.equal(when({}), '약 기원전 3100년');
 assert.equal(when({ '연도 확실함': '전해짐', '시작 연도': '-2333' }), '전해짐 기원전 2333년');

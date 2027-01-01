@@ -73,7 +73,7 @@
         if (seats.has(it.e.id) || (6 - it.e.stars > level + 1 && !pins.includes(it.e.id))) continue; // 빈자리가 있으면 한 단계만 먼저
         const room = it.rowH * v, need = it.h + C.POINT + 2, tips = [];
         for (let y = room - 3; y - need >= C.STRIP; y -= need / 2) tips.push(y / room); // 줄이 넉넉하면 시대 이름 아래에 층층이
-        if (!tips.length) tips.push(0.8, 0.4); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
+        if (!tips.length) tips.push(0.8, 0.4, (room - 3) / room); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
         seek: for (const f of tips) for (const dx of SHIFTS) {
           const b = box(it, f, dx);
           if (b.y < b.h - 2 || taken.some(o => Math.abs(o.x - b.x) < C.SLOT && o.y - o.h < b.y && b.y - b.h < o.y)) continue;
@@ -87,11 +87,11 @@
   }
 
   /* 나올 때가 됐는데 자리가 없는 사건을 가장 가까운 카드에 묶는다. 같은 줄의 카드를 먼저 본다. 결과: Map(카드의 사건 id → [사건]) */
-  function bundle(items, seats, zoom, W, most, real) {
+  function bundle(items, seats, zoom, W, most, real, pins = []) {
     const level = levelOf(zoom), v = grow(zoom, most), out = new Map(), on = it => seats.get(it.e.id)?.zoom <= zoom * 1.0001;
     const at = it => [place(it.e.t, real) * W * zoom, (it.y + it.rowH / 2) * v], shown = items.filter(on).map(it => [it, at(it)]);
     for (const it of [...items].sort((a, b) => a.e.t - b.e.t)) {
-      if (6 - it.e.stars > level || on(it) || !shown.length) continue;
+      if ((6 - it.e.stars > level && !pins.includes(it.e.id)) || on(it) || !shown.length) continue;
       const [x, y] = at(it), far = ([o, [a, b]]) => Math.abs(a - x) + Math.abs(b - y) + (o.y === it.y ? 0 : 400);
       const [{ e: { id } }] = shown.reduce((a, b) => far(b) < far(a) ? b : a);
       out.set(id, [...(out.get(id) || []), it.e]);

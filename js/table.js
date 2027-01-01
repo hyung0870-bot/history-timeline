@@ -118,12 +118,25 @@
     return { from, to, kind: oneOf(get, '종류', ['원인', '영향', '견주기']), why: get('까닭 한 줄'), width: get('굵기') ? whole(get, '굵기', 1, 3) : 1, state: oneOf(get, '상태', STATES) };
   });
 
+  // 테마: 번호가 같은 줄끼리 순서대로 이은 길. 장이 없거나 비어 있으면 테마가 없을 뿐이다.
+  function themes(table, events) {
+    if (!table?.length || !['번호', '이름', '순서', '사건 번호', '한마디', '상태'].every(k => table[0].includes(k))) return { items: [], errors: [] };
+    const { items, errors } = walk('이야기 길', table, [], get => {
+      if (!/^\d+(\.\d+)?$/.test(get('순서'))) fail(`순서 칸은 숫자여야 해요 (지금: ${get('순서') || '빈칸'})`);
+      const event = events.find(e => e.id === needText(get, '사건 번호')) || fail(`사건 번호 ${get('사건 번호')}가 '사건' 장에 없거나 그 줄이 틀렸어요`);
+      return { id: needText(get, '번호'), name: needText(get, '이름'), order: +get('순서'), event, text: get('한마디'), state: oneOf(get, '상태', STATES) };
+    });
+    const all = new Map();
+    for (const s of items) all.set(s.id, { id: s.id, name: s.name, stops: [...(all.get(s.id)?.stops || []), s].sort((a, b) => a.order - b.order) });
+    return { items: [...all.values()], errors };
+  }
+
   // 장을 모두 한꺼번에. tables: { 장 이름: 표 }
   function all(tables) {
     const l = lands(tables.나라), a = events(tables.사건, l.items), b = eras(tables.시대, l.items);
     const s = shortcuts(tables['바로 가기'], [...a.items, ...b.items]);
-    const c = links(tables.연결, a.items);
-    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, links: c.items, errors: [l, a, b, s, c].flatMap(x => x.errors) };
+    const c = links(tables.연결, a.items), d = themes(tables['이야기 길'], a.items);
+    return { lands: l.items, events: a.items, eras: b.items, shortcuts: s.items, links: c.items, themes: d.items, errors: [l, a, b, s, c, d].flatMap(x => x.errors) };
   }
 
   // "약", "전해짐"은 앞에. full이면 월일까지.
@@ -137,6 +150,6 @@
     return (e.sure === '확실' ? '' : e.sure + ' ') + s;
   }
 
-  const api = { lands, events, eras, shortcuts, links, all, when };
+  const api = { lands, events, eras, shortcuts, links, themes, all, when };
   if (node) module.exports = api; else root.Table = api;
 })(this);
