@@ -11,7 +11,8 @@
   // 연표는 큰 판 한 장이다. 전체를 볼 때의 크기가 W×H(눈금과 이름 칸을 뺀 화면)이고, 다가가면 가로는 W*zoom, 세로는 H*grow()로 커진다.
   let lanes = [], items = [], seats = new Map(), W = 0, H = 0, most = 1, small = false, names = 0, wide = 0, tall = 0;
   let homes = new Map(); // 이어진 사건 번호 → 줄
-  let deep = false, tilt = LEAN, turn = 0, cam = null, fit = 1, step = 0, bars = null, heading = null, pivot = null; // 카메라, 3D에서 판이 다 들어오는 배율, 별 하나의 높이, 돌리는 동안 보이는 축
+  let deep = false, tilt = LEAN, turn = 0, cam = null, fit = 1, step = 0, bars = [], room = 0, heading = null, pivot = null; // 카메라, 3D에서 판이 다 들어오는 배율, 별 하나의 높이, 연표 위에 놓인 단추와 지구본, 지구본이 차지한 오른쪽 너비, 돌리는 동안 보이는 축
+  let ball = 'auto'; // 지구본: 켬(true), 끔(false), auto는 넓은 화면에서 사건을 골랐을 때만
   let hub = null; // 돌리는 중심: 마지막으로 확대하거나 축소한 판의 자리 [가로, 세로]. 없으면 화면 가운데
   let zoom = 1, mid = 0.5, low = 0.5, real = false, frame = 0, glide = 0; // mid, low: 화면 가운데에 온 판의 자리(가로와 세로, 0~1)
   let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
@@ -24,6 +25,7 @@
     const v = JSON.parse(localStorage.getItem(VIEW));
     if (v) ({ zoom, mid, low = 0.5, real, closed, deep = false, tilt = LEAN, turn = 0 } = v);
     if (Array.isArray(v?.chosen)) chosen = v.chosen;
+    if (typeof v?.ball === 'boolean') ball = v.ball;
   } catch { /* 저장이 막힌 브라우저 */ }
   const isClosed = region => closed[region] ?? Math.min(innerWidth, innerHeight) < 600;
 
@@ -190,7 +192,8 @@
     seats = Layout.spread(items, W, most, real, pins());
     groups.key = '';
     step = keep(tall * 0.07, 12, 56);
-    bars = deep && [turns.offsetLeft - 4, 0, wide, turns.offsetTop + turns.offsetHeight + 4];
+    room = $('globe').offsetWidth ? wide - $('globe').offsetLeft : 0;
+    bars = [turns, $('globe')].filter(b => b.offsetWidth).map(b => [b.offsetLeft - 4, 0, wide, b.offsetTop + b.offsetHeight + 4]);
     fit = 1;
     if (deep) { // 처음 기울기에서 연표 전체가 다 들어오는 배율. 그 뒤로는 기울이거나 돌려도 다시 맞추지 않는다.
       const c = camera(LEAN, 0), [a] = c.to(-W / 2, H / 2), [b, y] = c.to(W / 2, H / 2);
@@ -209,12 +212,12 @@
   const under = ([x, y]) => { const [a, b] = cam.from(x, y); return [mid + a / (W * zoom), low + b / (H * grow())]; };
   const spot = (u, w) => cam.to((u - mid) * W * zoom, (w - low) * H * grow());
 
-  const within = (v, size, was = 0.5) => keep(v, Math.min(0.5 / size, was), Math.max(1 - 0.5 / size, was)); // 판이 화면보다 클 때만 움직인다
+  const within = (v, size, was = 0.5, more = 0) => keep(v, Math.min(0.5 / size, was), Math.max(1 - 0.5 / size + more, was)); // 판이 화면보다 클 때만 움직인다
   // 이미 끝을 넘어가 있으면 더 나가지만 않게 한다(soft). 3D에서 끌 때는 판의 끝까지 가운데로 가져올 수 있다.
   function go(z, m, l, soft) {
     zoom = keep(z, least(), MAX);
     const [a, b] = deep && soft ? [1e9, 1e9] : [zoom, grow()].map(v => Math.max(1, v));
-    mid = within(m, a, soft ? mid : 0.5);
+    mid = within(m, a, soft ? mid : 0.5, room / (W * zoom));
     low = within(l, b, soft ? low : 0.5);
     redraw();
   }
@@ -258,7 +261,7 @@
   function fly(z, m, l, home) {
     z = keep(z, 1, MAX);
     hub = home ? null : [m, l];
-    [m, l] = [within(m, z), within(l, Layout.grow(z, most))];
+    [m, l] = [within(m, z, 0.5, room / (W * z)), within(l, Layout.grow(z, most))];
     const [t0, r0] = [tilt, turn], [t, r] = home && deep ? [LEAN, Math.round(turn / 360) * 360] : [t0, r0]; // 전체 보기는 처음 각도로도 돌아간다
     const [z0, m0, l0] = [zoom, mid, low], [a, b] = [Math.log(z0), Math.log(z)];
     const dip = Math.max(0, (a + b) / 2 - Math.max(0, -Math.log(Math.abs(m - m0) || 1e-9)));
@@ -347,7 +350,22 @@
   function pane() {
     if (seek) Story.show(seek, linked(seek)); else Story.hide();
     if (picked && !seek) Panel.show(picked); else Panel.hide();
+    globe();
   }
+  function globe() {
+    const e = seek || halt() || picked?.item, place = e?.spot || null, on = ball === 'auto' ? !!place && Math.min(innerWidth, innerHeight) >= 600 : ball;
+    if (on) Globe.show(place); else Globe.hide();
+    $('ball').setAttribute('aria-pressed', on);
+  }
+  function fixGlobe(on) {
+    ball = on;
+    globe();
+    arrange();
+    if (on && (seek || halt())) bring(seek || halt());
+    remember();
+  }
+  $('ball').addEventListener('click', () => fixGlobe($('globe').hidden));
+  $('fold-globe').addEventListener('click', () => { fixGlobe(false); $('ball').focus(); });
   // 이어진 사건. 숨긴 나라의 것도 넣는다.
   function linked(e) {
     const pair = (name, other, same) => ({ name, items: links.filter(l => same(l) && other(l)).map(l => ({ event: other(l), why: l.why })) });
@@ -367,8 +385,14 @@
     pane();
     Story.focus();
     resize();
+    bring(e, away);
+  }
+  // 카드를 지구본이 덮지 않은 왼쪽의 가운데에 두는 자리
+  const beside = (u, z) => u + room / 2 / (W * keep(z, 1, MAX));
+  // 고른 카드가 안 보이거나 단추, 지구본 밑에 있으면 그리로 간다
+  function bring(e, away) {
     const u = Layout.place(e.t, real), it = items.find(i => i.e === e), w = it ? (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) / H : low, [x, y] = spot(u, w);
-    if (away || x < names + HT.SLOT / 2 || x > wide - HT.SLOT / 2 || y > H || y < (it?.h || 0) + POINT + (away ? 0 : PINNED)) fly(zoom, u, w);
+    if (away || x < names + HT.SLOT / 2 || x > wide - HT.SLOT / 2 || bars.some(b => x > b[0] - HT.SLOT / 2 && y - (it?.h || 0) < b[3]) || y > H || y < (it?.h || 0) + POINT + (away ? 0 : PINNED)) fly(zoom, beside(u, zoom), w);
   }
   function close() {
     const { el } = cards.get(seek.id);
@@ -390,12 +414,13 @@
     pane();
     resize();
     const u = s => Layout.place(s.event.t, real), near = [at - 1, at + 1].map(i => theme.stops[i]).filter(Boolean).map(s => Math.abs(u(s) - u(theme.stops[at])));
-    fly(0.36 / Math.max(0.006, ...near), u(theme.stops[at]), 0.5);
+    const z = 0.36 / Math.max(0.006, ...near);
+    fly(z, beside(u(theme.stops[at]), z), 0.5);
   }
   Object.assign(Theme.on, {
     start: theme => follow(theme, 0),
     step(way) { const at = trail.at + way; if (trail.theme.stops[at]) follow(trail.theme, at); },
-    end() { trail = null; Theme.show(null); resize(); $('theme').focus({ preventScroll: true }); },
+    end() { trail = null; Theme.show(null); pane(); resize(); $('theme').focus({ preventScroll: true }); },
   });
   Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
   Object.assign(Story.on, { close, card: visit, world: e => pick(World.period(e)) });
@@ -469,7 +494,7 @@
     if (level3()) view.tags.push(...labels.map(m => m.box));
     (deep ? drawAir : drawCards)(level, boxes, poles);
 
-    Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H] });
+    Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, ...bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H] });
     reuse(ticks, new Map(labels.map(m => [m.text, { x: m.x - names, y: m.y - H, text: m.text }])), ({ text }) => {
       const el = add(axis, 'span', 'tick');
       add(el, 'span', '', text);
@@ -565,7 +590,7 @@
       if (hide(name, own.length < 3)) continue;
       const [from, to] = Space.range(own, 1), row = (from + to) / 2, ends = Space.chord(own, 1, row);
       const [x, y] = cam.to(ends[way[0] * cam.right[0] < 0 ? 0 : 1], row), left = keep(x + way[0] * (w / 2 + 4) - w / 2, 4, wide - w - 4), top = keep(y + (level3() ? way[1] * (h / 2 + 4) : 0), h / 2, H - h / 2 + 8) - h / 2, box = [left, top, left + w, top + h];
-      if (hide(name, y < roof + 8 || used.some(u => Space.cross(u, box, -1)) || Space.cross(bars, box))) continue; // 겹치면 지역 이름이 먼저
+      if (hide(name, y < roof + 8 || used.some(u => Space.cross(u, box, -1)) || bars.some(b => Space.cross(b, box)))) continue; // 겹치면 지역 이름이 먼저
       used.push(box);
       name.style.transform = `translate(${Math.round(left)}px, ${Math.round(box[1])}px)`;
     }
@@ -615,14 +640,14 @@
         let z = step * (e.stars + d) + 6, [x, y] = cam.to(a, b, z);
         if (y < high) { z = Math.max(4, z - (high - y) / Math.max(0.1, cam.up)); [x, y] = [cam.to(a, b, z)[0], high]; }
         const seat = cx => ({ z, x: keep(x, cx - 55, cx + 55), y, cx, box: [cx - 65, y - POINT - h, cx + 65, y] });
-        const cx = keep(x, 65, (y - POINT - h < bars[3] ? bars[0] : wide) - 65); // 돌리는 단추 밑으로 들어가지 않는다
+        const cx = keep(x, 65, Math.min(wide, ...bars.filter(b => y - POINT - h < b[3]).map(b => b[0])) - 65); // 돌리는 단추와 지구본 밑으로 들어가지 않는다
         const aside = Math.max(...view.tags.filter(t => t[1] < y && t[3] > y - POINT - h && t[2] > cx - 65 && t[0] < cx + 65).map(t => t[2] + 68)); // 왼쪽 끝에서는 나라 이름을 비켜 간다
         return aside > cx && aside < foot[0] + 130 && aside < wide - 65 ? [seat(aside)] : [seat(cx)];
       });
       list.push({ id: e.id, e, c, h, lane: it.y, b, near: cam.near(a, b), pin, early: 6 - e.stars > level && pin === 99, foot, spots });
     }
     list.sort((a, b) => a.pin - b.pin || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
-    const { seats: sat, more } = Space.settle(list, [bars, ...view.tags], drawAir.was);
+    const { seats: sat, more } = Space.settle(list, [...bars, ...view.tags], drawAir.was);
     drawAir.was = new Set(sat.keys());
     for (const it of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
       const s = sat.get(it.id), { h, c: { el } } = it, long = it.c.long || !!trail, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
@@ -683,7 +708,7 @@
       const a = at(y) - fx, e = end(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length, half = room / 2 - 7;
       if (!e) return;
       const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
-      if (out.some(m => Space.cross(m.box, box)) || (deep && [bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
+      if (out.some(m => Space.cross(m.box, box)) || (deep && [...bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
       out.push({ a, x: e[0], y: top, mid, box, text });
     };
     knots.forEach(([y]) => put(y));
@@ -704,6 +729,7 @@
 
   stage.addEventListener('wheel', e => {
     e.preventDefault();
+    if (e.target.closest('#globe')) return;
     stop();
     Bubble.close();
     const unit = e.deltaMode ? 33 : 1;
@@ -714,7 +740,7 @@
   }, { passive: false });
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.turns') || (e.button && !(deep && e.button === 2))) return;
+    if (e.target.closest('.turns, #globe') || (e.button && !(deep && e.button === 2))) return;
     stop();
     if (!touches.size) { moved = false; shut = !!document.querySelector(':popover-open'); }
     const [x, y] = at(e);
@@ -753,7 +779,7 @@
 
   // 카드가 없는 곳을 누르면 그 시대로 간다.
   stage.addEventListener('click', e => {
-    if (e.target.closest('.card, .chip, .name, .turns')) return;
+    if (e.target.closest('.card, .chip, .name, .turns, #globe')) return;
     if (!e.detail) { // 자판
       const era = lanes.flatMap(l => l.eras).find(x => x.el === e.target);
       return era && toEra(era);
@@ -802,7 +828,7 @@
   });
   // 보던 자리와 접은 상태를 기기에 기억한다.
   function remember() {
-    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, low, real, closed, chosen, deep, tilt, turn: turn % 360 })); } catch { /* 저장이 막힌 브라우저 */ }
+    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, low, real, closed, chosen, deep, tilt, turn: turn % 360, ball })); } catch { /* 저장이 막힌 브라우저 */ }
   }
   addEventListener('pagehide', remember);
   let seen = '';

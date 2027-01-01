@@ -28,7 +28,14 @@
   <button id="leave" type="button" aria-label="테마 그만 보기">✕</button>
 </section>
 
-<main id="stage" aria-label="연표"></main>
+<main id="stage" aria-label="연표">
+  <section id="globe" aria-label="지구본" hidden>
+    <canvas role="img"></canvas>
+    <p id="spot" role="status"></p>
+    <p class="about">나라 모양은 지금 기준</p>
+    <button id="fold-globe" class="x" type="button" aria-label="지구본 접기">✕</button>
+  </section>
+</main>
 
 <aside id="story" class="side" aria-labelledby="title" tabindex="-1" hidden>
   <header>
@@ -54,6 +61,7 @@
   <datalist id="steps"><option value="1"><option value="2"><option value="3"><option value="4"><option value="5"></datalist>
   <span class="far" aria-hidden="true">가까이</span>
   <output id="level" for="zoom">전체</output>
+  <button id="ball" type="button" aria-pressed="false" aria-label="지구본"><span aria-hidden="true">🌐</span><span class="far" aria-hidden="true"> 지구본</span></button>
   <button id="deep" type="button">3D 보기</button>
   <button id="back" type="button">전체 보기</button>
 </footer>
@@ -89,6 +97,8 @@
 <script src="js/links.js"></script>
 <script src="js/panel.js"></script>
 <script src="js/theme.js"></script>
+<script src="js/globe-data.js"></script>
+<script src="js/globe.js"></script>
 <script src="js/pictures.js"></script>
 <script src="js/event-window.js"></script>
 <!-- quiz.js(퀴즈)는 자리만 있고 아직 부르지 않는다. -->

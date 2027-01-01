@@ -197,8 +197,8 @@ async function hands() {
   await page.mouse.move(box.x + 30, box.y + 20); await page.mouse.wheel(0, 30); await wait();
   assert(Math.abs(await top() - y1 + 30) < 2, '이름 칸 휠은 세로로'); assert.equal(await level(), '시대');
   assert.deepEqual((await inspect(page)).out, [], '한국사는 넘겨도 맨 위');
-  const old = await tick();
-  await page.locator('#real').focus(); await page.keyboard.press('ArrowRight'); await wait();
+  await settle(page); const old = await tick();
+  await page.locator('#real').focus(); await page.keyboard.press('ArrowRight'); await settle(page); await wait();
   assert.notEqual(await tick(), old, '화살표 키로 옮기기');
   // 넘긴 자리와 접은 상태를 기억한다
   await page.waitForTimeout(500);
@@ -484,7 +484,7 @@ async function deep(w, h) {
   await page.keyboard.press('Escape'); await page.click('#choose'); await page.locator('#chooser label', { hasText: '일본' }).first().click(); await page.keyboard.press('Escape'); await wait();
   assert.equal(await page.locator('.lane').count(), 1 + 0 * (await check('일본만'))); await page.click('#choose'); await page.click('#everyone'); await page.keyboard.press('Escape'); await wait();
   // 자판, 기억, 평면으로
-  const before = await state(); await page.locator('#stage').focus(); await page.keyboard.press('Shift+ArrowUp'); await wait(); assert.notEqual((await state())[0], before[0], '자판으로 기울임');
+  const before = await state(); await page.locator('#stage').focus(); await page.keyboard.press('Shift+ArrowUp'); await settle(page); await wait(); assert.notEqual((await state())[0], before[0], '자판으로 기울임');
   await page.reload(); await wait(); assert.equal(await page.locator('#deep').textContent(), '평면 보기', '다시 열어도 3D');
   await page.click('#deep'); await wait(); assert.equal(await page.locator('.turns:visible').count(), 0); (await inspect(page)).out.forEach(note);
   await page.context().close();
@@ -747,9 +747,9 @@ async function speed(w, h, slow, in3d) {
   const along = await run(async () => { await page.mouse.move(w * 0.5, h * 0.3); await page.mouse.down(); for (let i = 0; i < 60; i++) { await page.mouse.move(w * 0.5 - i * 3, h * 0.3); await page.waitForTimeout(8); } await page.mouse.up(); });
   const lean = in3d && await run(async () => { await page.mouse.move(w * 0.5, h * 0.6); await page.mouse.down({ button: 'right' }); for (let i = 0; i < 60; i++) { await page.mouse.move(w * 0.5 + (i > 5 ? i - 5 : 0), h * 0.6 - 60 * Math.sin(i / 10)); await page.waitForTimeout(8); } await page.mouse.up({ button: 'right' }); });
   console.log(`${w}x${h}${in3d ? ` 3D 기울이기 ${JSON.stringify(lean)}` : ''}${slow > 1 ? ` CPU ${slow}배 느리게` : ''} 사건 ${EVENTS.length}개, 장면 사이 ms: 끌기 ${JSON.stringify(drag)} 확대 ${JSON.stringify(zoom)} 시기로 가기 ${JSON.stringify(flight)} 띠를 두고 끌기 ${JSON.stringify(along)}`);
-  // 그래픽카드를 안 쓰는 가장 나쁜 조건이라, 기울인 판을 그리는 3D는 51(그래픽카드를 쓰면 19), 목록이 열리고 닫히는 순간이 든 시기로 가기는 102까지 본다
+  // 그래픽카드를 안 쓰는 가장 나쁜 조건이라, 기울인 판을 그리는 3D는 51(그래픽카드를 쓰면 19, 사건으로 날아갈 때는 지구본도 함께 돈다), 목록이 열리고 닫히는 순간이 든 시기로 가기는 102까지 본다
   const most = in3d ? 51 : 34;
-  if ([drag, zoom, along, lean].some(g => g && g['95%'] > most) || flight['95%'] > (slow > 1 ? 102 : 34)) problems.push(`${w}x${h}${in3d ? ' 3D' : ''} 끌기나 확대가 끊김`);
+  if ([drag, zoom, along, lean].some(g => g && g['95%'] > most) || flight['95%'] > (slow > 1 ? 102 : most)) problems.push(`${w}x${h}${in3d ? ' 3D' : ''} 끌기나 확대가 끊김`);
   await page.context().browser().close();
 }
 
@@ -789,6 +789,47 @@ async function theme(w, h) {
   console.log(`${name} ${want.length}개, 사건 ${want.reduce((n, t) => n + t.stops.length, 0)}번 넘겨 봄`);
 }
 
+// 지구본: 고른 사건의 곳이 한가운데에 오고 칠해지는지, 다른 것을 가리지 않는지, 접고 펴기, 테마와 함께, 자리 칸이 없을 때
+async function globe(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 지구본`, note = x => problems.push(`${name}: ${x}`), small = Math.min(w, h) < 600;
+  const see = async () => { await settle(page); await page.waitForTimeout(60); return page.evaluate(() => {
+    const el = document.getElementById('globe'), box = e => e.getBoundingClientRect(), b = box(el), c = el.querySelector('canvas'), on = el.checkVisibility(), hit = q => [...document.querySelectorAll(q)].some(e => { const r = box(e); return e.checkVisibility({ visibilityProperty: true }) && r.left < b.right - 1 && b.left < r.right - 1 && r.top < b.bottom - 1 && b.top < r.bottom - 1; });
+    const now = document.querySelector('.air .card.now'), d = on ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : []; let orange = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] > 70 && d[i + 1] < 175 && d[i + 2] < 90) orange++; // 칠한 나라와 그 테두리(점은 빨강)
+    return { on, pressed: document.getElementById('ball').getAttribute('aria-pressed') === 'true', center: Globe.center(), text: document.getElementById('spot').textContent, orange, sharp: on && c.width >= c.clientWidth, over: on && (hit('#story, .turns, .bar, #trail, .axis') || b.right > innerWidth || [...el.children].some(e => e.scrollWidth > e.clientWidth + 1)), covers: on && !!now && hit('.air .card.now'), blank: el.querySelector('.x').getBoundingClientRect().width };
+  }); };
+  const check = async (e, what) => {
+    const v = await see();
+    if (!v.on || !v.pressed) return note(`${what} 안 보임`);
+    if (v.text !== e.spot.name) note(`${what} 글 ${v.text}`);
+    if (v.center.some((x, i) => Math.abs(x - e.spot.at[i]) > 0.01)) note(`${what} 가운데 ${v.center}`);
+    if (e.title !== '남북 유엔 동시 가입' && v.orange < 4) /* 그 사건은 뉴욕에서 있었고 칠할 나라는 지구 반대편 */ note(`${what} 안 칠해짐 ${v.orange}`);
+    if (v.over) note(`${what} 단추나 설명을 가림`); if (v.covers) note(`${what} 고른 카드를 가림`); if (!v.sharp) note(`${what} 흐림`); if (v.blank < 43.9) note('접는 단추 작음');
+  };
+  assert.equal((await see()).on, false, '처음에는 사건을 고를 때까지 접혀 있다');
+  const find = async (page, e) => { await page.click('#when'); await page.locator('#find').fill(e.title); await page.locator('#found .item', { has: page.locator(`b:text-is("${e.title}")`) }).first().click(); await settle(page); await page.locator('#places [aria-current]').click(); await settle(page); }, pick = e => find(page, e);
+  const some = ['문자 발명', '제2차 세계 대전', '임진왜란', '우크라이나 전쟁', '미국 독립 선언'].map(t => EVENTS.find(e => e.title === t));
+  await pick(some[0]);
+  if (small) { assert.equal((await see()).on, false, '좁은 화면은 접힌 채로 시작'); await page.click('#ball'); }
+  for (const e of some) { await pick(e); await check(e, e.title); }
+  await page.screenshot({ path: png(`${w}x${h}-globe`) });
+  const before = await where(page), b = await page.locator('#globe canvas').boundingBox(); // 지구본 위에서 누르거나 끌거나 굴려도 연표는 그대로
+  await page.mouse.move(b.x + 50, b.y + 50); await page.mouse.down(); await page.mouse.move(b.x + 20, b.y + 80, { steps: 4 }); await page.mouse.up(); await page.mouse.wheel(0, -300); await settle(page);
+  assert.deepEqual(await where(page), before); assert(await page.locator('#story').isVisible());
+  await page.click('#deep'); await pick(some[1]); await check(some[1], '3D'); await page.screenshot({ path: png(`${w}x${h}-globe-3d`) }); await page.click('#deep');
+  await page.click('#fold-globe'); assert.equal((await see()).on, false); await pick(some[2]); assert.equal((await see()).on, false, '접으면 다시 펼 때까지 접혀 있다');
+  await page.reload(); await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent)); await pick(some[0]); assert.equal((await see()).on, false, '접은 것을 기억');
+  await page.click('#ball'); await check(some[0], '다시 펴기');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  for (const t of ALL.themes.map(t => ({ ...t, stops: t.stops.filter(s => s.state !== '숨김') })).filter(t => t.stops.length > 1)) { await page.click('#theme'); await page.locator('#themes .item', { hasText: t.name }).click(); for (const [i, s] of t.stops.entries()) { await check(s.event, `${t.name} ${i + 1}`); await page.evaluate(() => document.getElementById('next').click()); } }
+  await page.context().close();
+  // 자리 칸이 비었거나 아예 없으면 표시하지 않을 뿐 연표는 그대로
+  const cols = ['장소', '위도', '경도', '나라 코드'].map(k => BASE.사건[0].indexOf(k)), none = await open(w, h, { ...BASE, 사건: BASE.사건.map(r => r.filter((_, i) => !cols.includes(i))) }, null, 'reduce');
+  await find(none, some[2]); assert.equal(await none.locator('#globe').isVisible(), false); assert(/구글 시트에서 읽었어요/.test(await none.textContent('#source')));
+  await none.click('#ball'); assert.match(await none.textContent('#spot'), /사건을 누르면/); await none.context().close();
+  console.log(`${name} 봄`);
+}
+
 const sizes = [[1600, 900], [1180, 820], [844, 390], [390, 844]].filter(s => !process.env.SIZE || process.env.SIZE === s.join('x')); // SIZE=390x844이면 그 크기만
 const parts = {
   closed: () => [...sizes.map(s => levels(...s, true)), levels(390, 844, true, true)], // 지역을 접은 채 다섯 단계
@@ -803,6 +844,7 @@ const parts = {
   anchor: () => sizes.map(s => anchor(...s)),
   over: () => sizes.map(s => over(...s)),
   theme: () => sizes.map(s => theme(...s)),
+  globe: () => sizes.map(s => globe(...s)),
   head: () => [head(false), head(true)],
   twice: () => [twice()],
   file: () => [file()],

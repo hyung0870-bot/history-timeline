@@ -72,6 +72,12 @@
     return land ? { region, land: land.name } : fail(`'나라' 장의 ${region}에 없는 나라예요 (지금: ${name})`);
   }
 
+  // 지구본에 표시할 자리. 비었거나 숫자가 틀리면 표시하지 않을 뿐, 사건은 그대로 둔다.
+  function spot(get) {
+    const [lat, lon] = ['위도', '경도'].map(k => get(k) ? Number(get(k)) : NaN);
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { name: get('장소'), at: [lat, lon], codes: get('나라 코드').toUpperCase().split(/[,\s]+/).filter(Boolean) } : null;
+  }
+
   function events(table, lands) {
     const ids = new Set();
     return walk('사건', table, ['번호', '지역', '나라', '제목', '시작 연도', '끝 연도', '월일', '연도 확실함', '분야', '한 줄 설명', ...POINTS, '보정', '상태'], get => {
@@ -85,7 +91,7 @@
         field: needText(get, '분야'), line: get('한 줄 설명'), state: oneOf(get, '상태', STATES),
         // 설명 창에만 쓰는 칸. 비어 있거나 열이 없어도 된다.
         why: get('왜'), how: get('무슨 일'), so: get('그래서'), sources: [...new Set([get('출처'), get('설명 출처')])].filter(Boolean),
-        picture: { file: get('그림'), text: get('그림 설명'), from: get('그림 출처'), use: get('그림 이용 조건') },
+        picture: { file: get('그림'), text: get('그림 설명'), from: get('그림 출처'), use: get('그림 이용 조건') }, spot: spot(get),
       };
       ids.add(id);
       return event;
