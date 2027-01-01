@@ -21,7 +21,7 @@
       const [px, py, p0, g0, f0] = [-sr * t, -cr * t, 1 - (sr * ox + cr * oy) * t, cr * ox - sr * oy, sr * ox + cr * oy];
       return `matrix3d(${[k * cr + cx * px, k * sr * ct + cy * px, 0, px, -k * sr + cx * py, k * cr * ct + cy * py, 0, py, 0, 0, 1, 0, k * g0 + cx * p0, k * f0 * ct + cy * p0, 0, p0]})`;
     };
-    return { to, from, down, matrix, ahead: (a, b) => 1 - (sr * a + cr * b) * t > 0.1, near: (a, b) => sr * a + cr * b, up: st * k, right: [cr, sr], below: [-sr, cr] }; // right, below: 판의 오른쪽과 아래가 화면에서 가는 쪽
+    return { to, from, down, matrix, ahead: (a, b) => 1 - (sr * a + cr * b) * t > 0.1, near: (a, b) => sr * a + cr * b, up: st * k, right: [cr, sr], below: [-sr, cr], eye: { cx, cy, d, k, ct, st, cr, sr } }; // right, below: 판의 오른쪽과 아래가 화면에서 가는 쪽. eye: 모형(models.js)을 같은 눈으로 그리는 값
   }
 
   // 볼록한 조각(점들)을 네모 [x0, y0, x1, y1] 안만 남기고 자른다.
@@ -59,10 +59,11 @@
     const seats = new Map(), more = new Map(), placed = [];
     for (const it of items) {
       const pad = was.has(it.id) ? 0 : 6;
-      const spot = it.spots.find(s => !blocks.some(b => cross(s.box, b)) && !placed.some(p => cross(s.box, p.box, pad))) || (!placed.length && it.spots[0]); // 맨 앞의 것(고른 사건)은 꼭 앉는다
+      const spot = it.spots.find(s => !blocks.some(b => cross(s.box, b)) && !placed.some(p => cross(s.box, p.box, pad))) || (!placed.length && it.pin !== 99 && it.spots[0]); // 맨 앞의 것(고른 사건)은 꼭 앉는다
       if (spot) { placed.push({ id: it.id, lane: it.lane, box: spot.box }); seats.set(it.id, spot); continue; }
       if (it.early) continue;
       const [a] = it.spots, far = p => Math.abs(p.box[0] - a.box[0]) + Math.abs(p.box[1] - a.box[1]) + (p.lane === it.lane ? 0 : 400);
+      if (!placed.length) continue;
       const { id } = placed.reduce((m, p) => far(p) < far(m) ? p : m);
       more.set(id, [...(more.get(id) || []), it.id]);
     }

@@ -12,14 +12,15 @@ const Links = (() => {
   }
 
   function posts(list) {
-    for (const { foot, head, color, faint } of list) {
+    for (const { foot, head, color, faint, from } of list) { // from: 모형이 서 있으면 기둥은 그 꼭대기에서
       g.globalAlpha = faint ? 0.35 : 0.75;
       g.strokeStyle = g.fillStyle = color;
       g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(...foot);
+      g.moveTo(...from || foot);
       g.lineTo(...head);
       g.stroke();
+      if (from) continue;
       g.beginPath();
       g.ellipse(foot[0], foot[1], 3.5, 2.2, 0, 0, 7);
       g.fill();

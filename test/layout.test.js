@@ -44,7 +44,7 @@ for (const H of [276, 342, 730, 786]) for (const closed of [false, true]) {
 assert.equal(L.rows([{ kind: 'land' }], 500, 70).rows[0].h, 500);
 // 테마: 사건 수만큼 높고, 없는 줄은 얇고, 모두 더하면 화면 높이
 for (const H of [212, 240, 440, 760]) for (const counts of [[0, 1, 18], [5, 0, 0, 2], [0, 1, 1, 1, 1, 1, 1, 9], [0, 2, 1, 1, 2, 1, 7, 1]]) {
-  const r = L.rows(counts.map(() => ({ kind: 'land' })), H, 70, counts).rows, sum = r.reduce((a, b) => a + b.h, 0);
+  const r = L.rows(counts.map(() => ({ kind: 'land' })), H, counts.map(() => 70), counts).rows, sum = r.reduce((a, b) => a + b.h, 0);
   assert(Math.abs(sum - H) < 1e-6 && Math.abs(r.at(-1).y + r.at(-1).h - H) < 1e-6, `${H} ${sum}`);
   r.forEach((a, i) => r.forEach((b, j) => assert(!(counts[i] > counts[j] && i && j) || a.h >= b.h, `${counts} ${H}`))); assert(r.every((a, i) => a.h > 0 && (!i || counts[i] || a.h <= 30)));
   const k = counts.findIndex(n => n); assert(r[k].y + r[k].h > 69.9, `${counts} ${H}: 첫 사건 줄까지 카드가 들어갈 높이`);

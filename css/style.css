@@ -178,6 +178,9 @@ button.name:focus-visible { outline-offset: -3px; }
 .axis.askew .tick { border-color: transparent; }
 .tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
 
+.models { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#stage.on-model { cursor: pointer; }
+
 /* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .why {
