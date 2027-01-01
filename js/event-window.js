@@ -28,7 +28,7 @@ const Story = (() => {
     const src = /^https:\/\//.test(file) ? file : `img/${name(file || known.file)}`;
     return {
       src: SMALL[e.id] && known.file ? SMALL[e.id] : src, text: text || known.text || '', by: words(from) || known.by || '',
-      page: urls(from)[0] || known.page, use: words(use) || known.use || '', useAt: urls(use)[0] || known.useAt,
+      page: urls(from)[0] || known.page, use: words(use) || known.use || '', useAt: urls(use)[0] || known.useAt, less: !!known.file,
     };
   }
   function credit(parent, p) {
@@ -36,6 +36,7 @@ const Story = (() => {
     const row = add(parent, 'p', 'credit');
     if (p.by) add(row, 'span', '', `만든 이: ${p.by}`);
     if (p.use) p.useAt ? link(row, p.useAt, p.use) : add(row, 'span', '', p.use);
+    if (p.less) add(row, 'span', '', '크기를 줄임'); // CC 조건: 바꾼 것을 밝힌다
     if (p.page) link(row, p.page, '그림이 있던 곳');
   }
   function picture(e) {

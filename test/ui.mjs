@@ -430,7 +430,7 @@ async function story(w, h) {
   assert.deepEqual(await page.locator('#tale .source a').evaluateAll(a => a.map(e => [e.href, e.target, e.rel])), ['a', 'b'].map(x => [`https://example.org/${x}`, '_blank', 'noopener noreferrer']));
   const want = BASE.연결.slice(1).filter(r => r[0] === 'K1919-01' || r[2] === 'K1919-01'), item = r => { const e = EVENTS.find(e => e.id === (r[0] === 'K1919-01' ? r[2] : r[0])); return `${e.title}${e.land || e.region + ' 여러 나라'} · ${T.when(e)}${r[5]}`; };
   assert.deepEqual((await page.locator('#tale .item').allTextContents()).sort(), want.map(item).sort());
-  assert.equal(await page.locator('figure').count(), 1); assert.deepEqual(await page.locator('.credit').first().locator('> *').allTextContents(), ['만든 이: 어느 화가', 'CC BY 4.0', '그림이 있던 곳']);
+  assert.equal(await page.locator('figure').count(), 1); assert.deepEqual(await page.locator('.credit').first().locator('> *').allTextContents(), ['만든 이: 어느 화가', 'CC BY 4.0', '크기를 줄임', '그림이 있던 곳']);
   const bad = await page.evaluate(() => {
     const out = [], s = document.getElementById('story').getBoundingClientRect(), stage = document.getElementById('stage').getBoundingClientRect(), tale = document.getElementById('tale');
     if (s.left < stage.right - 1 && s.top < stage.bottom - 1 || s.right > innerWidth + 0.5 || s.bottom > innerHeight) out.push('창이 연표를 덮거나 화면 밖');
