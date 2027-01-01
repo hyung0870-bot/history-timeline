@@ -65,7 +65,7 @@ header.bar { padding-left: 0; }
 .lane.home { border-bottom: 2px solid #1d273366; }
 .words, .air, .names { position: absolute; inset: 0; pointer-events: none; }
 .words span { position: absolute; left: 0; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
-.names { z-index: 2; }
+.names { z-index: 4; }
 #stage:not(.deep) .names { right: auto; bottom: calc(var(--axis) + 4px); width: var(--names); overflow: clip; background: #fff; }
 .name {
   position: absolute; left: 0; top: 0; width: var(--names); margin: 0; padding: 0 6px; display: flex; align-items: center; pointer-events: auto;
@@ -78,7 +78,7 @@ button.name { z-index: 1; }
 button.name::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 44px); translate: 0 -50%; } /* 줄이 얇아도 누르는 곳은 44px */
 .deep .name { width: max-content; min-height: 20px; padding: 2px 6px; border-radius: 6px; white-space: nowrap; box-shadow: 0 1px 4px #1d273340; }
 /* 한국 줄이 위로 넘어갔을 때 맨 위에 남는 한국 시대 */
-.pinned { position: absolute; z-index: 2; inset: 0 0 auto; height: 24px; overflow: clip; background: color-mix(in srgb, var(--c) 8%, #fff); box-shadow: 0 2px 5px #1d273333; }
+.pinned { position: absolute; z-index: 4; inset: 0 0 auto; height: 24px; overflow: clip; background: color-mix(in srgb, var(--c) 8%, #fff); box-shadow: 0 2px 5px #1d273333; }
 .pinned b { position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--names); padding-left: 12px; line-height: 24px; color: #fff; background: var(--c); }
 .pinned i { position: absolute; inset: 0 auto 0 0; padding-left: 6px; overflow: clip; line-height: 24px; white-space: nowrap; font-style: normal; font-weight: 600; color: var(--soft); box-shadow: inset 1px 0 #fff; }
 .pinned i.bare { color: transparent; padding: 0; }
@@ -98,11 +98,13 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .card b { overflow-wrap: anywhere; }
 .card .when { color: var(--soft); letter-spacing: -.3px; }
 /* 첫 줄: 나라, 분야, 확인 전 표시. 자리가 모자라면 뒤의 것부터 숨는다. 오른쪽은 묶음 단추 자리. */
-.meta { display: flex; flex-wrap: wrap; column-gap: 3px; height: 16px; overflow: hidden; }
+.meta { display: flex; column-gap: 3px; height: 16px; overflow: hidden; }
 .has .meta { padding-right: 34px; }
+.has .draft { display: none; }
 .meta span { height: 16px; }
 /* 카드가 다른 줄 위로 겹칠 수 있어 나라 이름을 늘 적는다 */
-.place { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
+.meta span { flex: none; }
+.meta .place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
 .icon { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .draft { color: var(--soft); }
 .star5 { background: var(--c); color: #fff; }
@@ -138,14 +140,14 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .meta[data-stop]::before { content: attr(data-stop); min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-weight: 700; color: #fff; background: #1b5fc1; }
 /* 누른 시대의 이름과 연도, 켠 나라를 잠깐 알린다 */
 .note {
-  position: absolute; z-index: 3; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
+  position: absolute; z-index: 6; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
   border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s;
 }
 .note.on { opacity: 1; }
 .deep .note { top: 52px; }
 
 /* 늘 보이는 아래쪽: 전체에서 지금 보는 곳과 연도 눈금 */
-.foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: calc(var(--axis) + 4px); background: #fff; pointer-events: none; }
+.foot { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(var(--axis) + 4px); background: #fff; pointer-events: none; }
 .deep .foot { background: none; }
 .whole { position: absolute; left: var(--names); right: 0; top: 0; height: 4px; background: var(--line); }
 .deep .whole { top: auto; bottom: 0; }
@@ -159,7 +161,7 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 /* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .why {
-  position: absolute; z-index: 1; left: 0; top: 0; margin: 0; padding: 3px 8px; width: max-content; max-width: min(230px, 46%); border: 2px solid; border-radius: 10px;
+  position: absolute; left: 0; top: 0; margin: 0; padding: 3px 8px; width: max-content; max-width: min(230px, 46%); border: 2px solid; border-radius: 10px;
   background: #fffffff2; font-weight: 600; line-height: 1.25; pointer-events: none;
 }
 .why[hidden] { display: none; }
@@ -171,17 +173,20 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .air .card { animation: none; } /* 끄는 동안 자주 들고 나서, 서서히 나타나면 느린 폰에서 끊긴다 */
 .deep .air .card { box-shadow: 0 3px 10px #1d273330; }
 .air .now { z-index: 1; }
-.turns { position: absolute; z-index: 3; top: 4px; right: 4px; display: flex; gap: 2px; border-radius: 10px; background: #ffffffd9; box-shadow: 0 1px 4px #1d273340; }
+.air .chip { z-index: 2; } /* 지금 카드의 테두리보다 위 */
+.why { z-index: 3; }
+.turns { position: absolute; z-index: 5; top: 4px; right: 4px; display: flex; gap: 2px; border-radius: 10px; background: #ffffffd9; box-shadow: 0 1px 4px #1d273340; }
 .turns[hidden] { display: none; }
 .turns button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
 .turns button:hover { background: #eef2f6; }
 
 /* 지구본: 연표의 오른쪽 위. 3D에서는 돌리는 단추 아래 */
-#globe { position: absolute; z-index: 3; top: 6px; right: 6px; width: 188px; padding: 6px 8px 8px; border-radius: 14px; background: #fffffff0; box-shadow: 0 2px 10px #1d273340; text-align: center; line-height: 1.25; cursor: default; }
+#globe { position: absolute; z-index: 5; top: 6px; right: 6px; width: 188px; padding: 6px 8px 8px; border-radius: 14px; background: #fffffff0; box-shadow: 0 2px 10px #1d273340; text-align: center; line-height: 1.25; cursor: default; }
 #globe[hidden] { display: none; }
 .deep #globe { top: 56px; }
 #globe canvas { display: block; width: 168px; height: 168px; margin: 0 auto 4px; }
 #globe p { margin: 0; }
+#globe .chip span { right: auto; left: 6px; top: 6px; }
 #spot { font-size: 15px; font-weight: 700; }
 #globe .about { color: var(--soft); }
 #globe .x { top: 0; right: 0; translate: none; }

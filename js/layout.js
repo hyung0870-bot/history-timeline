@@ -48,8 +48,15 @@
   for (let d = 6; d <= C.NUDGE; d += 6) SHIFTS.push(-d, d);
 
   /* 연표 전체를 볼 때(1배)의 줄 높이. 모두 더하면 H이고, 맨 윗줄은 카드 한 장(first)이 들어가게 한다.
+     counts(테마를 따라갈 때 줄마다의 사건 수)가 있으면 사건이 많은 줄이 높고, 없는 줄은 이름만 보이게 얇다.
      most는 세로로 커지는 한도: 그보다 더 다가가면 줄이 다섯 개쯤 보이는 높이에서 멈추고 연도만 넓어진다. */
-  function rows(lanes, H, first) {
+  function rows(lanes, H, first, counts) {
+    if (counts) {
+      const all = counts.reduce((a, b) => a + b, 0), thin = Math.min(30, H / lanes.length), least = Math.min(72, H / lanes.length);
+      const low = counts.map((n, i) => n ? i ? least : Math.min(first, H / 2) : thin), rest = Math.max(0, H - low.reduce((a, b) => a + b, 0)), fit = Math.min(1, H / low.reduce((a, b) => a + b, 0));
+      let y = 0;
+      return { rows: low.map((h, i) => { h = h * fit + rest * counts[i] / (all || 1); y += h; return { y: y - h, h }; }), most: 1 };
+    }
     const share = l => l.kind === 'home' ? 2 : l.kind === 'closed' ? 1.5 : 1, sum = list => list.reduce((n, l) => n + share(l), 0);
     const top = lanes.length > 1 ? Math.min(H / 2, Math.max(first, H * share(lanes[0]) / sum(lanes))) : H, unit = (H - top) / (sum(lanes.slice(1)) || 1);
     let y = 0;

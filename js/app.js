@@ -185,7 +185,7 @@
     fresh.forEach(c => { c.h = c.el.offsetHeight; c.long ??= c.el.querySelector('.place').scrollWidth > 76; }); // 나라 이름이 길면 묶음 단추를 카드 아래쪽에 둔다
     lanes.forEach(l => { l.size = [l.label.offsetWidth, l.label.offsetHeight]; l.eras.forEach(x => { x.w = x.word.offsetWidth; }); });
 
-    const top = Math.max(0, ...(lanes[0]?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top);
+    const top = Math.max(0, ...(lanes[0]?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top, trail && lanes.map(l => l.events.length));
     most = trail ? 1 : rows.most; // 테마를 따라갈 때는 모든 줄이 늘 보이고 연도만 넓어진다
     lanes.forEach((l, i) => Object.assign(l, rows.rows[i]));
     items = lanes.flatMap(l => l.events.map(e => ({ e, h: cards.get(e.id).h, y: l.y, rowH: l.h })));
@@ -290,10 +290,23 @@
     chosen = next;
     trail = null;
     Theme.show(null);
-    low = 0;
     Panel.use({ chosen });
     pane();
     fold();
+    crowd();
+  }
+  // 나라를 고른 뒤: 보던 때의 카드가 가장 많이 보이는 높이로. 그때에 카드가 없으면 가장 가까운 카드가 있는 때로 간다
+  function crowd() {
+    const on = items.filter(shown).map(it => [Layout.place(it.e.t, real), (it.y + seats.get(it.e.id).f * it.rowH - it.h / 2 / grow()) / H]), half = (0.5 - HT.SLOT / 2 / W) / zoom, high = 0.5 / grow(); // 반만 걸친 카드는 세지 않는다
+    if (!on.length) return;
+    let here = on.filter(([u]) => Math.abs(u - mid) < half);
+    if (!here.length) {
+      const [u] = on.reduce((a, b) => Math.abs(b[0] - mid) < Math.abs(a[0] - mid) ? b : a);
+      here = on.filter(c => Math.abs(c[0] - u) < half);
+      mid = here.reduce((n, c) => n + c[0], 0) / here.length;
+    }
+    const count = w => here.filter(c => Math.abs(c[1] - w) < high * 0.9).length, best = here.map(c => within(c[1], grow())).reduce((a, b) => count(b) > count(a) ? b : a);
+    go(zoom, mid, best);
   }
   $('everyone').addEventListener('click', () => { choose(null); $('choose').focus(); });
   // 숨긴 나라의 것으로 가려면 그 나라를 켠다.
@@ -611,12 +624,13 @@
 
   // 평면의 카드: 꼭지가 제 연도와 제 줄에 닿는다.
   function drawCards(level, boxes) {
-    const { fx, fy, v } = view, held = groups(), wanted = new Map();
+    const { fx, fy, v } = view, held = groups(), wanted = new Map(), behind = [];
     for (const it of items) {
       const { e, h } = it, c = cards.get(e.id), s = seats.get(e.id);
       c.box = null;
       const [x, y] = shown(it) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
+      if (bars.some(b => Space.cross(b, [x - 63, y - POINT - h, x + 63, y]))) { behind.push(e, ...held.get(e.id) || []); hide(c.el, true); continue; } // 지구본 밑에 놓일 카드는 지구본의 +n에 묶는다
       const top = y - POINT - h, more = held.get(e.id), long = c.long || !!trail; // 테마의 번호가 있으면 첫 줄이 좁아 묶음 단추를 아래에
       boxes.push(c.box = [x - 63, top, x + 63, top + h]);
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${top}px)`;
@@ -625,10 +639,22 @@
       if (more) wanted.set(more.map(m => m.id).join() + long, { x: x + HT.SLOT / 2 - 45, y: long ? top + h - 35 : top - 9, more, low: long });
     }
     reuse(chips, wanted, chip);
+    tuck(behind);
   }
+  // 지구본에 가린 사건을 여는 단추
+  function tuck(list) {
+    tuck.list = list.sort((a, b) => a.t - b.t);
+    if (hide($('behind'), !list.length)) return;
+    const text = `+${list.length}`;
+    if ($('behind').textContent === text) return;
+    $('behind').firstChild.textContent = text;
+    $('behind').setAttribute('aria-label', `지구본 뒤에 있는 사건 ${list.length}개 펼치기`);
+  }
+  $('behind').addEventListener('click', () => Bubble.list(tuck.list, $('behind').getBoundingClientRect(), explain));
 
   // 3D의 카드: 판의 자기 연도와 줄에서 별 수만큼 높이 떠 있고, 늘 화면을 똑바로 본다.
   function drawAir(level, boxes, poles) {
+    tuck([]);
     const { fx, fy, v, roof } = view, list = [], wanted = new Map(), first = pins(), near = new Set(links.filter(l => seek && !trail && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
     for (const it of items) {
       const { e, h } = it, c = cards.get(e.id), a = px(e.t) - fx, b = (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) * v - fy, pin = first.indexOf(e.id) + 1 || (near.has(e.id) ? 50 : 99); // 고른 사건, 시기, 이어진 사건 차례로 자리를 잡는다
@@ -708,6 +734,7 @@
       const a = at(y) - fx, e = end(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length, half = room / 2 - 7;
       if (!e) return;
       const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
+      if (flat && (Math.abs(e[1] - onLine(a)[1]) > 12 || mid - half < (deep ? 2 : names - half) || mid + half > wide)) return; // 아래가 아니라 옆으로 빠져나간 줄과, 글자가 잘리는 끝에는 적지 않는다
       if (out.some(m => Space.cross(m.box, box)) || (deep && [...bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
       out.push({ a, x: e[0], y: top, mid, box, text });
     };
