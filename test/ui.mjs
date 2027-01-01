@@ -1,4 +1,4 @@
-// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [closed|opened|hands|world|seek|story|lands|eras|file|speed …]
+// 화면 시험과 그림 찍기. 쓰는 법: node test/ui.mjs [playwright-core의 index.mjs 주소(file://…)] [closed|opened|hands|world|seek|story|lands|eras|deep|over|head|twice|file|speed …]
 // 뒤에 이름을 적으면 그 부분만 한다. speed는 다른 시험과 함께 돌리지 말고 혼자 잰다.
 // 구글 시트는 가짜 답으로 바꿔 시험한다. 그림은 docs/shots에 둔다.
 import assert from 'assert';
@@ -619,6 +619,53 @@ async function file() {
 }
 
 // 끌기와 확대가 매끄러운지. 폰 흉내는 CPU를 4배 느리게 한다. 다른 시험이 끝난 뒤에 혼자 잰다.
+// 평면에서 한국 줄까지 가는 관계선이 줄에 가려지지 않고, 까닭 글은 선 위에 남는지. 선을 껐다 켜며 같은 자리의 그림을 견준다
+async function over(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 평면 관계선`;
+  await page.evaluate(() => { const d = Links.draw; Links.draw = a => { window.drawn = a; d(a); }; });
+  await choose(page, '몽골 제국'); await page.locator('#places [aria-current]').click(); await settle(page); await page.waitForTimeout(150);
+  const { home, notes } = await page.evaluate(() => {
+    const st = document.getElementById('stage').getBoundingClientRect(), low = document.querySelector('.home').getBoundingClientRect().bottom, box = e => e.getBoundingClientRect();
+    const has = (r, [x, y], m) => x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m, why = [...document.querySelectorAll('.why')].filter(e => e.checkVisibility()).map(box), card = [...document.querySelectorAll('.home .card, .home .chip')].filter(e => e.checkVisibility()).map(box);
+    const points = drawn.ties.filter(t => t.strong && t.id.includes('K')).flatMap(t => t.points.slice(1).flatMap(([x, y], i) => [0, 0.25, 0.5, 0.75].map(k => [x + (t.points[i][0] - x) * k + st.left, y + (t.points[i][1] - y) * k + st.top])));
+    return { home: points.filter(p => p[1] < low - 6 && p[1] > st.top + 6 && p[0] > box(document.querySelector('.name')).right + 6 && p[0] < st.right - 6 && ![...why, ...card].some(r => has(r, p, 5))), notes: points.filter(p => why.some(r => has(r, p, -6))) };
+  });
+  const look = async ([x, y]) => (await page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } })).toString('base64');
+  const pick = list => [0, 0.5, 1].map(t => list[Math.round(t * (list.length - 1))]), at = [...pick(home), ...(notes.length ? pick(notes) : [])];
+  assert(home.length, `${name}: 한국 줄 안에 선이 없음`);
+  await page.addStyleTag({ content: '.why { background: #fff !important; }' }); // 살짝 비치는 바탕은 빼고 앞뒤만 본다
+  const on = []; for (const p of at) on.push(await look(p));
+  await page.screenshot({ path: png(`${w}x${h}-lines`) });
+  await page.addStyleTag({ content: '.lines { visibility: hidden; }' });
+  for (const [i, p] of at.entries()) { const same = await look(p) === on[i]; if (i < 3 ? same : !same) problems.push(`${name}: ${i < 3 ? '한국 줄에 가려짐' : '까닭 글 위로 지나감'} ${p.map(Math.round)}`); }
+  await page.context().close(); console.log(`${name} 봄, 한국 줄 안 ${home.length}곳, 까닭 글 밑 ${notes.length}곳`);
+}
+
+// 위쪽 단추의 글자가 어느 폭에서나 칸 안에 다 들어가는지
+async function head(some) {
+  const page = await open(1000, 700, BASE, null, 'reduce');
+  if (some) { await page.click('#choose'); await page.locator('#chooser label', { hasText: '일본' }).first().click(); await page.keyboard.press('Escape'); }
+  for (let w = 320; w <= 1000; w += 5) {
+    await page.setViewportSize({ width: w, height: 700 });
+    const bad = await page.evaluate(() => [...document.querySelectorAll('header.bar button')].filter(e => e.checkVisibility()).filter(e => { const g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(), r = e.getBoundingClientRect(); return q.top < 0 || q.bottom > 44 || q.left < r.left - 1 || q.right > r.right + 1 || r.right > innerWidth + 1; }).map(e => e.textContent));
+    if (bad.length) problems.push(`폭 ${w}${some ? ' 나라 고름' : ''}: 위쪽 단추가 잘림 ${bad}`);
+  }
+  await page.context().close(); console.log(`위쪽 단추 폭 320~1000${some ? ' 나라 고름' : ''} 봄`);
+}
+
+// 3D에서 단추나 화살표를 빠르게 두 번 눌러도 두 칸만큼 움직이는지
+async function twice() {
+  const page = await open(1180, 820, BASE), now = async () => { await page.waitForTimeout(900); return page.evaluate(() => { const v = JSON.parse(localStorage.getItem('history-timeline.view')); return [v.tilt, v.turn].map(n => Math.round(n * 100) / 100); }); };
+  await page.click('#deep'); assert.deepEqual(await now(), [50, 0]);
+  const press = (n, times) => page.evaluate(async ([n, times]) => { for (let i = 0; i < times; i++) { document.querySelectorAll('.turns button')[n].click(); await new Promise(r => setTimeout(r, 80)); } }, [n, times]);
+  await press(0, 2); assert.deepEqual(await now(), [50, 12], '돌리기 두 번');
+  await press(3, 2); assert.deepEqual(await now(), [40, 12], '기울이기 두 번');
+  await press(0, 3); await press(1, 1); assert.deepEqual(await now(), [40, 12], '끝에서 더 누른 것은 쌓이지 않음');
+  await page.evaluate(() => { const b = document.querySelectorAll('.turns button'); b[1].click(); b[2].click(); }); assert.deepEqual(await now(), [45, 6], '돌리며 기울이기');
+  await page.locator('#stage').focus(); await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); assert.deepEqual(await now(), [55, 6], '화살표 두 번');
+  await page.context().close(); console.log('3D 단추 빠르게 두 번 통과');
+}
+
 async function speed(w, h, slow, in3d) {
   const page = await open(w, h, null, null, undefined, await chromium.launch({ channel: 'msedge', args: ['--disable-gpu'] })), // 그래픽카드로 화면을 넘기는 시간은 빼고
     cdp = await page.context().newCDPSession(page);
@@ -655,6 +702,9 @@ const parts = {
   lands: () => sizes.map(s => lands(...s)),
   eras: () => sizes.map(s => eras(...s)),
   deep: () => [...sizes, [820, 1180]].map(s => deep(...s)),
+  over: () => sizes.map(s => over(...s)),
+  head: () => [head(false), head(true)],
+  twice: () => [twice()],
   file: () => [file()],
 };
 const want = process.argv.slice(3), run = k => !want.length || want.includes(k);

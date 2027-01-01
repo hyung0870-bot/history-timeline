@@ -10,7 +10,7 @@
   let all = { lands: [], events: [], eras: [], shortcuts: [], links: [] }, lands = [], events = [], eras = [], links = [], entries = [];
   let lanes = [], W = 0, H = 0, homeH = 0, restH = 0, longH = 0, small = false, names = 0, wide = 0, tall = 0;
   let homes = new Map(); // 이어진 사건 번호 → 줄
-  let deep = false, tilt = LEAN, turn = 0, cam = null, depth = 0, step = 0, leaned = false, bars = null; // 3D: 카메라, 바닥판의 세로 길이, 별 하나의 높이
+  let deep = false, tilt = LEAN, turn = 0, cam = null, depth = 0, step = 0, leaned = false, bars = null, heading = null; // 3D: 카메라, 바닥판의 세로 길이, 별 하나의 높이
   let zoom = 1, left = 0, mid = 0.5, top = 0, real = false, frame = 0, glide = 0;
   let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
   const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
@@ -227,7 +227,7 @@
   // at(화면의 x) 아래에 있는 때를 그대로 두고 배율만 바꾼다.
   const zoomAt = (z, at) => { z = Math.min(Math.max(z, 1), MAX); go(z, (left + at) * z / zoom - at); };
 
-  const stop = () => { cancelAnimationFrame(glide); glide = 0; };
+  const stop = () => { cancelAnimationFrame(glide); glide = 0; heading = null; };
   // step에 0~1을 차례로 준다. 손을 대면(stop) 멈추고, 끝까지 가면 그린 뒤에 done을 부른다.
   function animate(ms, step, done) {
     stop();
@@ -357,18 +357,24 @@
 
   /* ---------- 3D: 기울이고 돌리기 ---------- */
   function lean(t, r) {
-    tilt = Math.min(Math.max(t, LOW), HIGH);
-    turn = Math.min(Math.max(r, -SIDE), SIDE);
+    tilt = keep(t, LOW, HIGH);
+    turn = keep(r, -SIDE, SIDE);
     leaned = true;
     if (!frame) frame = requestAnimationFrame(draw);
   }
-  const leanTo = (t, r) => { const [a, b] = [tilt, turn]; animate(300, p => { const e = 1 - (1 - p) ** 3; lean(a + (t - a) * e, b + (r - b) * e); }); };
+  const keep = (v, a, b) => Math.min(Math.max(v, a), b);
+  function leanTo(t, r) {
+    const [a, b] = [tilt, turn], to = [keep(t, LOW, HIGH), keep(r, -SIDE, SIDE)];
+    animate(300, p => { const e = 1 - (1 - p) ** 3; lean(a + (to[0] - a) * e, b + (to[1] - b) * e); if (p === 1) heading = null; });
+    heading = to;
+  }
+  const leanBy = (t, r) => { const [a, b] = heading || [tilt, turn]; leanTo(a + t, b + r); }; // 움직이는 중이면 가려던 각도에 더한다
   for (const [text, name, t, r] of [['↺', '왼쪽으로 돌려 보기', 0, 6], ['↻', '오른쪽으로 돌려 보기', 0, -6], ['▲', '더 눕혀서 보기', 5, 0], ['▼', '더 위에서 보기', -5, 0]]) {
     const el = add(turns, 'button', '', text);
     el.type = 'button';
     el.title = name;
     el.setAttribute('aria-label', name);
-    el.addEventListener('click', () => leanTo(tilt + t, turn + r));
+    el.addEventListener('click', () => leanBy(t, r));
   }
   turns.setAttribute('role', 'group');
   turns.setAttribute('aria-label', '3D 보는 쪽 바꾸기');
@@ -384,7 +390,7 @@
     top = 0;
     sayDeep();
     fold();
-    if (deep) { const t = tilt; tilt = LOW; leanTo(t, turn); }
+    if (deep) { const [t, r] = heading || [tilt, turn]; tilt = LOW; leanTo(t, r); }
     if (seek) top = topOf(lanes.find(l => l.events.includes(seek)));
   });
 
@@ -682,9 +688,9 @@
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way || e.target === slider || e.target.closest('[popover], .side')) return;
     if (way[0] && e.target.matches('.band')) { e.preventDefault(); return toNext(e.target, way[0]); }
-    stop();
     Bubble.close();
-    if (deep && way[1]) return leanTo(tilt - way[1] * 5, turn);
+    if (deep && way[1]) return leanBy(-way[1] * 5, 0);
+    stop();
     go(zoom, left + way[0] * W / 4, top + way[1] * 80);
   });
   slider.addEventListener('input', () => { Bubble.close(); glideTo(HT.SCALES[slider.value - 1], W / 2); });

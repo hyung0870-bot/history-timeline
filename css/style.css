@@ -119,6 +119,7 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 /* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */
 .floor { position: absolute; left: 0; right: 0; top: 0; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#stage:not(.deep) .lines { z-index: 1; } /* 평면에서는 한국 줄(.home) 위로 */
 .why {
   position: absolute; z-index: 1; left: 0; top: 0; margin: 0; padding: 3px 8px; width: max-content; max-width: min(230px, 46%); border: 2px solid; border-radius: 10px;
   background: #fffffff2; font-weight: 600; line-height: 1.25; pointer-events: none;
@@ -229,5 +230,5 @@ figcaption p, #big p { margin: 0; }
 .error { color: #a3261c; }
 /* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
 @media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
-@media (max-width: 480px) { .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
+@media (max-width: 600px) { .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
