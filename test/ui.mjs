@@ -621,7 +621,11 @@ async function file() {
   assert(seen && seen === await page.evaluate(() => Object.keys(SMALL).length), '인터넷 없이 안 보이는 그림이 있음'); // 그림이 아직 없는 새 사건은 pictures.test.js가 알려 준다
   await page.evaluate(() => document.querySelector('.card:not([hidden])').click());
   await page.waitForFunction(() => document.querySelector('#tale figure img')?.naturalWidth > 300);
-  await page.screenshot({ path: png('one-file-offline') }); await ctx.close();
+  await page.screenshot({ path: png('one-file-offline') });
+  // 표에 인터넷 주소가 적힌 사건도 가진 그림이 있으면 그것을 보여 준다
+  const away = await page.evaluate(async () => { const no = []; for (const c of document.querySelectorAll('.card')) { c.click(); await new Promise(r => setTimeout(r, 20)); const i = document.querySelector('#tale figure img'); if (!i || i.src.startsWith('http')) no.push(document.getElementById('title').textContent); } return no.sort(); });
+  assert.deepEqual(away, EVENTS.filter(e => !need('../js/pictures.js')[e.id]).map(e => e.title).sort());
+  await ctx.close();
   const rows = BASE.사건.map(r => [...r]); rows[1][BASE.사건[0].indexOf('제목')] = '시트에서 온 제목';
   const on = await open(390, 844, { ...BASE, 사건: rows }, null, null, null, url);
   assert.equal(await on.locator('.card b', { hasText: '시트에서 온 제목' }).count(), 1);

@@ -2862,9 +2862,10 @@ const Story = (() => {
   // 시트에 적힌 그림이 먼저. 시트의 칸이 비었으면 img/credits.json(js/pictures.js)의 것을 쓴다.
   function pictureOf(e) {
     const { file, text, from, use } = e.picture, name = s => (s || '').split(/[\\/]/).pop();
-    const own = PICTURES[e.id], known = own && (!file || name(file) === name(own.file)) ? own : {};
+    const wiki = s => plain((s || '').split(/FilePath\/|File:/)[1] || '').replace(/\?.*/, '').replace(/%2C/gi, ',').replace(/ /g, '_'); // 위키미디어의 파일 이름
+    const own = PICTURES[e.id], known = own && (!file || name(file) === name(own.file) || (wiki(file) && wiki(file) === wiki(own.page))) ? own : {}; // 표에 적힌 것이 가진 그림과 같은 그림인지
     if (!file && !known.file) return null;
-    const src = /^https:\/\//.test(file) ? file : `img/${name(file || known.file)}`;
+    const src = known.file ? `img/${known.file}` : /^https:\/\//.test(file) ? file : `img/${name(file)}`;
     return {
       src: SMALL[e.id] && known.file ? SMALL[e.id] : src, text: text || known.text || '', by: words(from) || known.by || '',
       page: urls(from)[0] || known.page, use: words(use) || known.use || '', useAt: urls(use)[0] || known.useAt, less: !!known.file,
