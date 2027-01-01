@@ -2,6 +2,7 @@
 :root {
   color-scheme: light;
   --names: 88px; /* 왼쪽 나라 이름 칸 */
+  --axis: 22px; /* 눈금 칸의 높이 */
   --ink: #1d2733; --soft: #55606e; --line: #cdd5de; --paper: #fff;
 }
 * { box-sizing: border-box; }
@@ -30,8 +31,8 @@ header.bar { padding-left: 0; }
 .bar #choose { flex: none; width: var(--names); padding: 0 4px; border-radius: 0; font-size: 14px; line-height: 1.15; background: #e3e8ee; }
 .bar #choose:hover { background: #d5dce4; }
 .bar #choose.on { background: #ffb700; }
-.bar #back { position: relative; flex: none; }
-.bar #back::after { content: ""; position: absolute; inset: 4px 0; border: 1.5px solid; border-radius: 8px; }
+.bar #back, .bar #deep { position: relative; flex: none; }
+.bar #back::after, .bar #deep::after { content: ""; position: absolute; inset: 4px 0; border: 1.5px solid; border-radius: 8px; }
 #zoom { flex: 0 1 420px; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; border-radius: 8px; }
 #zoom:focus-visible { outline-offset: -3px; }
 #level { font-weight: 700; min-width: 3.2em; font-variant-numeric: tabular-nums; }
@@ -109,11 +110,39 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .note.on { opacity: 1; }
 
 /* 전체에서 지금 보는 곳 */
-.whole { position: absolute; left: var(--names); right: 0; bottom: 22px; height: 4px; background: var(--line); }
+.whole { position: absolute; left: var(--names); right: 0; bottom: var(--axis); height: 4px; background: var(--line); }
 .whole i { position: absolute; inset: 0 auto 0 0; background: #1b6fe0; border-radius: 2px; }
-.axis { position: absolute; left: var(--names); right: 0; bottom: 0; height: 22px; }
+.axis { position: absolute; left: var(--names); right: 0; bottom: 0; height: var(--axis); }
 .tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid var(--soft); height: 5px; }
 .tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */
+.floor { position: absolute; left: 0; right: 0; top: 0; }
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.why {
+  position: absolute; z-index: 1; left: 0; top: 0; margin: 0; padding: 3px 8px; width: max-content; max-width: min(230px, 46%); border: 2px solid; border-radius: 10px;
+  background: #fffffff2; font-weight: 600; line-height: 1.25; pointer-events: none;
+}
+.why[hidden] { display: none; }
+
+/* 3D: 연표 판은 바닥에 눕고 카드는 .air에 뜬다. 바닥의 글자는 세로로 늘려 누워도 제 모양으로 보이게 한다 */
+.deep { background: linear-gradient(#dfeaf5, #f7f9fb 45%); }
+.deep .floor { transform-origin: 0 0; box-shadow: 0 0 0 1px var(--line); background: #fff; }
+.deep .floor .name, .deep .band span, .deep .tick span { font-size: var(--type); line-height: 1.2; }
+.deep .home { box-shadow: 0 1px #1d273360; }
+.deep .name { display: block; padding-block: 0; white-space: nowrap; line-height: 1.2; }
+.deep .name > span { display: inline-block; transform: scaleY(var(--tall)); transform-origin: 0 0; }
+.deep button.name::before { display: inline-block; margin: 0 5px 0 0; }
+.deep .band span { transform: scaleY(var(--tall)); transform-origin: 0 0; }
+.deep .tick span { transform: translateX(-50%) scaleY(var(--tall)); transform-origin: 50% 0; }
+.air { position: absolute; inset: 0; pointer-events: none; }
+.air .place { display: block; }
+.air .card { box-shadow: 0 3px 10px #1d273330; animation: none; } /* 끄는 동안 자주 들고 나서, 서서히 나타나면 느린 폰에서 끊긴다 */
+.air .now { z-index: 1; }
+.turns { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; gap: 2px; border-radius: 10px; background: #ffffffd9; box-shadow: 0 1px 4px #1d273340; }
+.turns[hidden] { display: none; }
+.turns button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
+.turns button:hover { background: #eef2f6; }
 
 [popover] {
   margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--paper);

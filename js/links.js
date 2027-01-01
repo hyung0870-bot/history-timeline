@@ -1,1 +1,98 @@
-// 다음 단계: 연결선과 이야기 길. config.js의 SHEETS에 '연결', '이야기 길'을 더하면 표가 함께 읽힌다.
+'use strict';
+// 카드 위에 겹치는 그림: 관계선과 까닭, 3D의 기둥. 자리 계산은 app.js와 space.js가 한다.
+const Links = (() => {
+  const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), notes = new Map();
+  canvas.className = 'lines';
+  let dpr = 1, w = 0, h = 0;
+
+  function size(width, height) {
+    [w, h, dpr] = [width, height, Math.min(2, devicePixelRatio || 1)];
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+  }
+
+  function posts(list) {
+    for (const { foot, head, color, faint } of list) {
+      g.globalAlpha = faint ? 0.45 : 1;
+      g.strokeStyle = g.fillStyle = color;
+      g.lineWidth = faint ? 1.5 : 2;
+      g.beginPath();
+      g.moveTo(...foot);
+      g.lineTo(...head);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(foot[0], foot[1], 5, 3, 0, 0, 7);
+      g.fill();
+      if (faint) { g.beginPath(); g.arc(head[0], head[1], 4, 0, 7); g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+
+  function line({ points, color, width, dash, strong, arrow }) {
+    const draw = () => { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
+    g.globalAlpha = strong ? 1 : 0.28;
+    g.lineCap = g.lineJoin = 'round';
+    g.setLineDash(dash ? [7, 7] : []);
+    if (strong) { g.strokeStyle = '#fff'; g.lineWidth = width + 4; draw(); } // 카드 위를 지나도 보이게 흰 테두리
+    g.strokeStyle = g.fillStyle = color;
+    g.lineWidth = width;
+    draw();
+    g.setLineDash([]);
+    if (arrow) {
+      const [x, y] = points[points.length - 1], [a, b] = points[points.length - 4], t = Math.atan2(y - b, x - a), s = 6 + width * 1.6;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (const d of [0.45, -0.45]) g.lineTo(x - s * Math.cos(t + d), y - s * Math.sin(t + d));
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  /* 고른 사건의 선에 까닭을 적는다. 화면 안에서 카드와 다른 글을 가리지 않는 곳을 찾고, 없으면 가장 덜 가리는 곳에.
+     keep: 가리면 안 되는 것(고른 사건의 카드, 돌리는 단추). 굵은 관계부터 적고, 자리가 없어 카드를 많이 가리게 되면 적지 않는다(설명 창에는 모두 있다). */
+  function label(ties, boxes, area, keep) {
+    const used = [], want = new Set();
+    for (const t of [...ties].sort((a, b) => b.width - a.width)) {
+      if (!t.strong || !t.text) continue;
+      want.add(t.id);
+      if (!notes.has(t.id)) {
+        const el = Bubble.add(canvas.parentNode, 'p', 'why', t.text);
+        notes.set(t.id, { el, w: el.offsetWidth, h: el.offsetHeight });
+      }
+      const n = notes.get(t.id);
+      const cover = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+      const seen = t.points.filter(p => p[0] > area[0] && p[0] < area[2] && p[1] > area[1] && p[1] < area[3]);
+      let best = null;
+      for (const at of seen.length ? [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95] : []) for (const dy of [0, -30, 30, -60, 60, -95, 95]) for (const dx of [0, -0.6, 0.6]) {
+        const p = seen[Math.round(at * (seen.length - 1))];
+        const x = Math.min(Math.max(p[0] + (dx - 0.5) * n.w, area[0] + 2), area[2] - n.w - 2), y = Math.min(Math.max(p[1] + dy - n.h / 2, area[1] + 2), area[3] - n.h - 2), box = [x, y, x + n.w, y + n.h];
+        if (used.some(u => cover(box, u)) || keep.some(u => cover(box, u))) continue;
+        const over = boxes.reduce((s, b) => s + cover(box, b), 0);
+        if (used.length && over > n.w * n.h * 0.3) continue;
+        const cost = over + Math.abs(at - 0.5) * 60 + Math.abs(dy) + Math.abs(dx) * 40; // 선에서 멀수록 나쁘다
+        if (!best || cost < best.cost) best = { box, cost };
+      }
+      n.el.hidden = !best;
+      if (!best) continue;
+      used.push(best.box);
+      n.el.style.transform = `translate(${best.box[0]}px, ${best.box[1]}px)`;
+      n.el.style.borderColor = t.color;
+    }
+    for (const [id, n] of notes) if (!want.has(id)) { n.el.remove(); notes.delete(id); }
+  }
+
+  // area: 선이 보일 곳 [왼쪽, 위, 오른쪽, 아래], boxes: 보이는 카드들
+  function draw({ poles, ties, boxes, area, keep }) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.save();
+    g.beginPath();
+    g.rect(area[0], area[1], area[2] - area[0], area[3] - area[1]);
+    g.clip();
+    posts(poles);
+    [...ties].sort((a, b) => a.strong - b.strong).forEach(line); // 고른 사건의 선이 맨 위에
+    g.restore();
+    label(ties, boxes, area, keep);
+  }
+  return { canvas, size, draw };
+})();
