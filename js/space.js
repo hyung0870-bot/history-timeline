@@ -11,7 +11,7 @@
       const far = sr * a + cr * b, s = k * d / (d - far * st - z * ct);
       return [cx + (cr * a - sr * b) * s, cy + (far * ct - z * st) * s, s];
     };
-    const farAt = sy => { const y = Math.max((sy - cy) / k, t ? (0.05 - ct) / t : -Infinity); return y / (ct + y * t); }; // 지평선 위는 아주 먼 곳으로 친다
+    const farAt = sy => { const y = Math.max((sy - cy) / k, t ? -0.95 * ct / t : -Infinity); return y / (ct + y * t); }; // 지평선 위는 아주 먼 곳으로 친다
     // 화면의 점 아래에 있는 판의 점
     const from = (sx, sy) => { const f = farAt(sy), g = (sx - cx) / k * (1 - f * t); return [cr * g + sr * f, cr * f - sr * g]; };
     // 세로줄 a가 화면의 가로선 sy와 만나는 b. 거의 옆으로 돌렸을 때는 쓰지 않는다

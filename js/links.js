@@ -86,18 +86,13 @@ const Links = (() => {
   }
 
   // area: 선이 보일 곳 [왼쪽, 위, 오른쪽, 아래], boxes: 보이는 카드들
-  function draw({ grid, poles, ties, boxes, area, keep, pivot, quiet }) {
+  function draw({ poles, ties, boxes, area, keep, pivot, quiet }) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.save();
     g.beginPath();
     g.rect(area[0], area[1], area[2] - area[0], area[3] - area[1]);
     g.clip();
-    g.strokeStyle = '#1f243012'; // 연도를 따라 올려다보는 옅은 줄
-    g.lineWidth = 1;
-    g.beginPath();
-    for (const [a, b] of grid) { g.moveTo(...a); g.lineTo(b[0], b[1]); }
-    g.stroke();
     posts(poles);
     [...ties].sort((a, b) => a.strong - b.strong).forEach(line); // 고른 사건의 선이 맨 위에
     if (pivot) { // 돌리는 축

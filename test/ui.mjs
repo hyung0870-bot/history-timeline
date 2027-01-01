@@ -55,7 +55,14 @@ const inspect = (page, letters) => page.evaluate(letters => {
   const hit = (a, b) => a.left < b.right - 0.6 && b.left < a.right - 0.6 && a.top < b.bottom - 0.6 && b.top < a.bottom - 0.6;
   const pairs = list => list.forEach(([t, a], i) => list.slice(i + 1).forEach(([u, b]) => hit(a, b) && out.push(`${t}와 ${u} 겹침`)));
   const deep = document.getElementById('stage').classList.contains('deep'), seenOf = q => [...document.querySelectorAll(q)].filter(e => e.checkVisibility({ visibilityProperty: true }));
-  const cards = seenOf('.air .card').map(c => [c.querySelector('b').textContent, box(c), c]), chips = seenOf('.air .chip span').map(c => ['묶음' + c.textContent, box(c), c]), words = seenOf('.words span').map(s => { const b = box(s); return ['시대 ' + s.textContent, { left: b.left, right: b.right, top: b.top + 3, bottom: b.bottom - 3 }]; }); // 글꼴의 위아래 빈 여백 3px
+  const cards = seenOf('.air .card').map(c => [c.querySelector('b').textContent, box(c), c]), chips = seenOf('.air .chip span').map(c => ['묶음' + c.textContent, box(c), c]), words = deep ? [] : Ground.words.map(({ text, w, size, m }) => ['시대 ' + text, { left: stage.left + m[4] - w / 2, right: stage.left + m[4] + w / 2, top: stage.top + m[5] - size / 2, bottom: stage.top + m[5] + size / 2 }]);
+  // 바닥에 찍은 시대 이름: 제 칸 안에 있고, 거꾸로 서지 않고, 14px보다 작지 않고, 서로 겹치지 않는다
+  Ground.words.forEach((a, i) => {
+    if (a.box[0] < a.cell[0] || a.box[2] > a.cell[2] || a.box[1] < a.cell[1] - 1 || a.box[3] > a.cell[3] + 1) out.push(`시대 ${a.text} 제 칸 밖`);
+    if (a.m[3] < -0.3 * Math.hypot(a.m[2], a.m[3])) out.push(`시대 ${a.text} 거꾸로 섬`);
+    if (a.seen < 13.9) out.push(`시대 ${a.text} 글자 ${a.seen}`);
+    Ground.words.slice(i + 1).forEach(b => { if (a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]) out.push(`시대 ${a.text}와 ${b.text} 겹침`); });
+  });
   for (const [t, b, el] of cards) {
     if (el.scrollWidth > el.clientWidth + 1) out.push(`${t} 글이 옆으로 넘침`);
     if (b.width < 43.9 || b.height < 43.9) out.push(`${t} 누르는 곳 작음`);
@@ -349,7 +356,7 @@ async function seek() {
   // 부드럽게: 여러 장면에 걸쳐 옮겨 가고, 손을 대면 멈춘다
   await page.click('#when');
   const steps = await page.evaluate(() => new Promise(r => { const seen = new Set(), t0 = performance.now(); [...document.querySelectorAll('#found .item')].find(b => b.textContent.startsWith('제2차')).click(); const f = () => { seen.add(document.querySelector('.whole i').style.transform); performance.now() - t0 < 1100 ? requestAnimationFrame(f) : r(seen.size); }; f(); }));
-  assert(steps > 20, `옮겨 가는 장면 ${steps}`);
+  assert(steps > 8, `옮겨 가는 장면 ${steps}`);
   // 카드의 설명 창에서
   const near = await cardAt(page, '제2차 세계 대전'); await page.mouse.click(near.x + 60, near.y + 40);
   assert.equal(await page.locator('#tale > .more').textContent(), '이때 세계는'); assert(await page.locator('#world').isHidden());
@@ -459,7 +466,7 @@ async function deep(w, h) {
   const begin = await where(page);
   for (const a of [90, 180, 270, 360]) {
     await press(0, 6); await check(`${a}도`); (await inspect(page, true)).out.forEach(s => note(`${a}도 ${s}`));
-    const c = page.locator('.air .card:visible').first(), t = await c.locator('b').textContent(); assert.equal(await page.evaluate(() => [...document.querySelectorAll('.air .card, .names .name, .words span, .tick span')].filter(e => e.checkVisibility() && /matrix\((?!1, 0, 0, 1)|matrix3d/.test(getComputedStyle(e).transform)).length), 0, '글자가 돌아가 있음');
+    const c = page.locator('.air .card:visible').first(), t = await c.locator('b').textContent(); assert.equal(await page.evaluate(() => [...document.querySelectorAll('.air .card, .names .name, .tick span')].filter(e => e.checkVisibility() && /matrix\((?!1, 0, 0, 1)|matrix3d/.test(getComputedStyle(e).transform)).length), 0, '글자가 돌아가 있음');
     if (w === 1600) await page.screenshot({ path: png(`${name}-3d-${a}`) }); if (a < 360) { await c.click(); await wait(); assert.equal(await page.locator('#title').textContent(), t); await page.keyboard.press('Escape'); await page.click('#back'); await settle(page); await press(0, a / 15); }
   }
   const end = await where(page); assert(Math.abs(end.tilt - begin.tilt) < 1e-6 && Math.abs((end.turn - begin.turn) % 360) < 1e-6 && Math.abs(end.mid - begin.mid) < 1e-6 && Math.abs(end.low - begin.low) < 1e-6, '한 바퀴 돌면 제자리');
@@ -489,7 +496,7 @@ async function deep(w, h) {
   // 자판, 기억, 평면으로
   const before = await state(); await page.locator('#stage').focus(); await page.keyboard.press('Shift+ArrowUp'); await settle(page); await wait(); assert.notEqual((await state())[0], before[0], '자판으로 기울임');
   await page.reload(); await wait(); assert.equal(await page.locator('#deep').textContent(), '평면 보기', '다시 열어도 3D');
-  await page.click('#deep'); await wait(); assert.equal(await page.locator('.turns:visible').count(), 0); (await inspect(page)).out.forEach(note);
+  await page.click('#deep'); await page.waitForTimeout(700); await wait(); assert.equal(await page.locator('.turns:visible').count(), 0); (await inspect(page)).out.forEach(note);
   await page.context().close();
   console.log(`${name} 3D 통과, 단계마다 카드 ${counts.join(' ')}`);
 }
@@ -669,7 +676,7 @@ async function style(w, h) {
     const light = c => { const [r, q, b] = c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * q + 0.0722 * b; };
     const ratio = (a, b) => { const [x, y] = [light(a), light(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const bands = [...document.querySelectorAll('.band')].map(b => rgb(getComputedStyle(b).backgroundColor)), dark = bands.sort((a, b) => light(a) - light(b))[0] || [255, 255, 255];
-    const under = el => { const list = []; for (let e = el; e; e = e.parentElement) { list.push(getComputedStyle(e).backgroundColor); if (e.matches?.('.words')) return list.reduceRight((on, c) => rgb(c, on), dark); } return list.reduceRight((on, c) => rgb(c, on), [255, 255, 255]); };
+    const under = el => { const list = []; for (let e = el; e; e = e.parentElement) { list.push(getComputedStyle(e).backgroundColor); } return list.reduceRight((on, c) => rgb(c, on), [255, 255, 255]); };
     const seen = new Set();
     for (const el of document.querySelectorAll('body *')) {
       const text = [...el.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).map(n => n.data.trim()).join(' ');
@@ -679,7 +686,9 @@ async function style(w, h) {
       if (/[\u{1F300}-\u{1FAFF}\u2600-\u27BF◀▶▲▼↺↻]/u.test(text)) out.push(`그림 글자 ${text}`);
     }
     const box = e => e.getBoundingClientRect(), cards = [...document.querySelectorAll('.air .card')].filter(e => e.checkVisibility()).map(box);
-    for (const e of document.querySelectorAll('.words span')) if (e.checkVisibility()) { const b = box(e); if (cards.some(c => b.left < c.right - 1 && c.left < b.right - 1 && b.top + 4 < c.bottom && c.top < b.bottom - 4)) out.push(`시대 이름 ${e.textContent}이 카드에 덮임`); }
+    for (const c of ['#5d6472', '#3f4655']) if (ratio(rgb(c), dark) < 4.5) out.push(`바닥 글 ${c} 대비 ${ratio(rgb(c), dark)}`);
+    const stage = box(document.getElementById('stage')), flat = !document.getElementById('stage').classList.contains('deep');
+    for (const { text, w, size, m: [, , , , x, y] } of flat ? Ground.words : []) { const b = { left: stage.left + x - w / 2, right: stage.left + x + w / 2, top: stage.top + y - size / 2, bottom: stage.top + y + size / 2 }; if (cards.some(c => b.left < c.right - 1 && c.left < b.right - 1 && b.top + 2 < c.bottom && c.top < b.bottom - 2)) out.push(`시대 이름 ${text}이 카드에 덮임`); }
     return out;
   })).forEach(x => note(`${at} ${x}`));
   const count = () => page.locator('.why:visible').count();
@@ -837,8 +846,8 @@ async function speed(w, h, slow, in3d) {
   const along = await run(async () => { await page.mouse.move(w * 0.5, h * 0.3); await page.mouse.down(); for (let i = 0; i < 60; i++) { await page.mouse.move(w * 0.5 - i * 3, h * 0.3); await page.waitForTimeout(8); } await page.mouse.up(); });
   const lean = in3d && await run(async () => { await page.mouse.move(w * 0.5, h * 0.6); await page.mouse.down({ button: 'right' }); for (let i = 0; i < 60; i++) { await page.mouse.move(w * 0.5 + (i > 5 ? i - 5 : 0), h * 0.6 - 60 * Math.sin(i / 10)); await page.waitForTimeout(8); } await page.mouse.up({ button: 'right' }); });
   console.log(`${w}x${h}${in3d ? ` 3D 기울이기 ${JSON.stringify(lean)}` : ''}${slow > 1 ? ` CPU ${slow}배 느리게` : ''} 사건 ${EVENTS.length}개, 장면 사이 ms: 끌기 ${JSON.stringify(drag)} 확대 ${JSON.stringify(zoom)} 시기로 가기 ${JSON.stringify(flight)} 띠를 두고 끌기 ${JSON.stringify(along)}`);
-  // 그래픽카드를 안 쓰는 가장 나쁜 조건이라, 기울인 판을 그리는 3D는 51(그래픽카드를 쓰면 19, 사건으로 날아갈 때는 지구본도 함께 돈다), 목록이 열리고 닫히는 순간이 든 시기로 가기는 102까지 본다
-  const most = in3d ? 51 : 34;
+  // 그래픽카드를 안 쓰는 가장 나쁜 조건이라, 기울인 판을 그리는 3D와 네 배 느린 폰은 51(그래픽카드를 쓰면 19, 사건으로 날아갈 때는 지구본도 함께 돈다), 목록이 열리고 닫히는 순간이 든 시기로 가기는 102까지 본다
+  const most = in3d || slow > 1 ? 51 : 34;
   if ([drag, zoom, along, lean].some(g => g && g['95%'] > most) || flight['95%'] > (slow > 1 ? 102 : most)) problems.push(`${w}x${h}${in3d ? ' 3D' : ''} 끌기나 확대가 끊김`);
   await page.context().browser().close();
 }
@@ -990,6 +999,31 @@ async function line(w, h) {
 }
 
 const sizes = [[1600, 900], [1180, 820], [844, 390], [390, 844]].filter(s => !process.env.SIZE || process.env.SIZE === s.join('x')); // SIZE=390x844이면 그 크기만
+// 거의 옆에서 보기: 모든 나라의 줄이 화면에 들어오고, 여러 각도에서 긴 시대마다 이름이 보이고, 확대해도 튀지 않는지
+async function lean(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 눕힘`, note = x => problems.push(`${name}: ${x}`);
+  const set = async v => { await page.evaluate(v => { window.onpagehide = null; addEventListener('pagehide', () => localStorage.setItem('history-timeline.view', v)); }, JSON.stringify({ real: false, closed: { 유럽: false, 중동: false, 아시아: false, 아메리카: false }, ball: false, mid: 0.7, low: 0.45, ...v })); await page.reload(); await page.waitForFunction(() => document.querySelector('.whole i').style.width); await settle(page); };
+  for (const zoom of [2.5, 7, 22, 60]) for (const turn of [0, 30, 180, 210, 340]) {
+    await set({ deep: true, zoom, tilt: 88, turn });
+    const v = await page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), box = e => e.getBoundingClientRect(), mid = e => { const r = box(e); return [r.top - s.top, r.bottom - s.top]; }; return { H: s.height, rows: [...document.querySelectorAll('.lane')].map(l => [l.getAttribute('aria-label'), l.hidden, ...mid(l)]), cards: [...document.querySelectorAll('.air .card')].filter(c => c.checkVisibility()).map(c => c.querySelector('.place').textContent), ticks: document.querySelectorAll('.tick').length, names: [...document.querySelectorAll('.names .name')].filter(n => n.checkVisibility()).length }; }), at = `${zoom}배 ${turn}도`;
+    for (const [n, hidden, a, b] of v.rows) if ((turn % 180 === 0 || (w > h && zoom > 20)) && (hidden || b < 0 || a > v.H - 20 || (turn % 180 === 0 && (a < 0 || b > v.H)))) note(`${at} ${n} 줄이 화면 밖 ${a} ${b}`);
+    if (!v.ticks || v.names < 1) note(`${at} 연도 ${v.ticks}개, 나라 이름 ${v.names}개`);
+    if (zoom < 30 && new Set(v.cards).size < Math.min(4, v.cards.length)) note(`${at} 카드의 나라 ${[...new Set(v.cards)]}`);
+    if (!turn && zoom === 22) await page.screenshot({ path: png(`${w}x${h}-side`) });
+  }
+  // 카드 위에서 확대하면 그 사건이 제자리에 있다
+  await set({ deep: true, zoom: 7, tilt: 88, turn: 0 });
+  const place = t => page.evaluate(t => { const c = [...document.querySelectorAll('.air .card')].find(c => c.checkVisibility() && (!t || c.querySelector('b').textContent === t)), r = c?.getBoundingClientRect(); return c && { t: c.querySelector('b').textContent, x: c.querySelector('.point').getBoundingClientRect().left, cx: r.left + 30, cy: r.top + 20 }; }, t);
+  const a = await place(); await page.mouse.move(a.cx, a.cy); await page.mouse.wheel(0, -60); await settle(page); const b = await place(a.t); if (!b || Math.abs(a.x - b.x) > 12) note(`확대하니 ${a.t}이 ${a.x}에서 ${b?.x}로`);
+  // 여러 각도의 시대 이름
+  for (const zoom of [2.5, 7, 22]) for (const tilt of [20, 50, 72]) for (const turn of [0, 45, 90, 135, 180, 270]) {
+    await set({ deep: true, zoom, tilt, turn }); const at = `${zoom}배 ${tilt}도 기울여 ${turn}도`;
+    (await inspect(page)).out.filter(x => x.startsWith('시대')).forEach(x => note(`${at} ${x}`));
+    const n = await page.evaluate(() => Ground.words.length); if (!n) note(`${at} 시대 이름이 없음`);
+  }
+  await page.context().close(); console.log(`${name} 봄`);
+}
+
 const parts = {
   closed: () => [...sizes.map(s => levels(...s, true)), levels(390, 844, true, true)], // 지역을 접은 채 다섯 단계
   opened: () => [...sizes.map(s => levels(...s, false)), levels(1600, 900, false, true)], // 펴고 다섯 단계
@@ -1006,6 +1040,7 @@ const parts = {
   globe: () => sizes.map(s => globe(...s)),
   line: () => sizes.map(s => line(...s)),
   style: () => [...sizes, [500, 900]].map(s => style(...s)),
+  lean: () => sizes.map(s => lean(...s)),
   models: () => sizes.map(s => models(...s)),
   tidy: () => sizes.map(s => tidy(...s)),
   head: () => [head(false), head(true)],

@@ -1,7 +1,7 @@
 // 3D 계산 시험. 쓰는 법: node test/space.test.js
 const assert = require('assert'), S = require('../js/space.js');
 const near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m}: ${a}, 맞는 값 ${b}`);
-for (const [cx, cy, d, k] of [[844, 471, 4838, 0.93], [231, 438, 2419, 0.88], [458, 175, 2700, 0.9]]) for (const tilt of [0, 35, 50, 72]) for (const turn of [-18, 0, 12, 90, 180, 270, 405]) {
+for (const [cx, cy, d, k] of [[844, 471, 4838, 0.93], [231, 438, 2419, 0.88], [458, 175, 2700, 0.9], [844, 700, 51200, 0.93]]) for (const tilt of d > 9999 ? [80, 88] : [0, 35, 50, 72]) for (const turn of [-18, 0, 12, 90, 180, 270, 405]) {
   const cam = S.camera({ cx, cy, d, k, tilt, turn }), name = `${cx},${cy} ${tilt}도 ${turn}도`, W = cx * 2, H = cy * 1.7;
   assert.deepEqual(cam.to(0, 0).map(v => +v.toFixed(9)), [cx, cy, k], name + ' 초점은 제자리');
   for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H], [W * 0.3, H * 0.7]]) {
