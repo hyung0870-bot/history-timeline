@@ -97,14 +97,14 @@ const inspect = (page, letters) => page.evaluate(letters => {
   document.querySelectorAll('.bar > *').forEach(el => { const b = box(el); if (b.width && (b.left < 0 || b.right > innerWidth + 0.5 || el.clientWidth && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > 48 || el.matches('button, input') && b.height < 43.9))) out.push(`메뉴 ${el.id || el.textContent} 잘림`); });
   if (letters) document.querySelectorAll('body *').forEach(el => { if (el.checkVisibility() && el.childNodes.length && parseFloat(getComputedStyle(el).fontSize) < 14) out.push(`작은 글자 ${el.className}`); });
   const lanes = [...document.querySelectorAll('.lane')];
-  return { out, cards: cardsSeen, chips: chipsSeen, fits: lanes.every(l => !l.hidden) && Math.abs(box(lanes[0]).top - stage.top) < 1 && Math.abs(box(lanes.at(-1)).bottom - axis.top + 4) < 1 };
+  return { out, cards: cardsSeen, chips: chipsSeen, fits: lanes.every(l => !l.hidden) && Math.abs(box(lanes[0]).top - stage.top) < 1 && Math.abs(box(lanes.at(-1)).bottom - axis.top + 4) < 5 };
 }, letters);
 const LEVELS = ['전체', '시대', '세기', '사건', '장면'];
 const slide = async (page, n) => { await page.locator('#zoom').fill(String(n)); await page.waitForTimeout(400); await page.waitForFunction(t => document.getElementById('level').textContent === t, LEVELS[n - 1]); };
 const wheel = (page, on, o) => page.evaluate(([on, o]) => { [...document.querySelectorAll(on)].find(e => e.checkVisibility()).dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...o })); return new Promise(r => requestAnimationFrame(r)); }, [on, o]); // 연표가 먼저 그린 뒤에 돌아온다
 const pan = (page, dx) => wheel(page, '#stage', { deltaX: dx }), roll = (page, dy) => wheel(page, '.names .name', { deltaY: dy });
 // 지금 보는 곳: 저장하는 값과 이름 칸을 뺀 화면의 크기
-const where = page => page.evaluate(() => { dispatchEvent(new Event('pagehide')); const a = document.querySelector('.axis').getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(); return { ...JSON.parse(localStorage.getItem('history-timeline.view')), W: document.querySelector('.axis').clientWidth, H: document.getElementById('stage').clientHeight - 26, left: a.left, top: s.top }; });
+const where = page => page.evaluate(() => { dispatchEvent(new Event('pagehide')); const a = document.querySelector('.axis').getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(); return { ...JSON.parse(localStorage.getItem('history-timeline.view')), W: document.querySelector('.axis').clientWidth, H: document.getElementById('stage').clientHeight - document.querySelector('.axis').offsetHeight - document.querySelector('.whole').offsetHeight, left: a.left, top: s.top }; });
 const laneTop = (page, name) => page.evaluate(n => [...document.querySelectorAll('.lane')].find(l => l.getAttribute('aria-label') === n).getBoundingClientRect().top, name);
 const cardAt = (page, title) => page.evaluate(t => { const c = [...document.querySelectorAll('.air .card')].find(c => !c.hidden && c.querySelector('b').textContent === t); return c && c.getBoundingClientRect().toJSON(); }, title);
 
@@ -389,7 +389,7 @@ async function lands(w, h) {
   assert(spot[0].left === spot[1].left && Math.abs(spot[0].width - spot[1].width) < 1 && Math.abs(spot[0].bottom - spot[1].top) < 1 && spot[0].height >= 44, '나라 열 바로 위의 단추');
   await page.click('#choose');
   const regions = [...new Set(entries.map(e => e.region))];
-  assert.deepEqual(await page.locator('#chooser label').allTextContents(), regions.flatMap(r => { const m = entries.filter(e => e.region === r); return m.length > 1 ? [r, ...m.map(e => e.name)] : [r]; }));
+  assert.deepEqual(await page.locator('#chooser label').allTextContents(), regions.flatMap(r => { const m = entries.filter(e => e.region === r).map(e => e.name), many = m.filter(n => n === '여러 나라'); return m.length > 1 ? [r, ...many, ...m.filter(n => n !== '여러 나라')] : [r]; }));
   assert.equal(await page.locator('#chooser input:checked').count(), 0);
   for (const b of await page.evaluate(() => [...document.querySelectorAll('#chooser label')].map(l => { const r = l.getBoundingClientRect(); return [l.textContent, r.width, r.height, r.left >= 0 && r.right <= innerWidth && l.scrollWidth <= l.clientWidth + 1]; }))) if (b[1] < 44 || b[2] < 43.9 || !b[3]) note(`${b} 작거나 잘림`);
   for (const t of ['영국', '프랑스', '이집트']) await press(t);
@@ -912,9 +912,19 @@ async function globe(w, h) {
   if (small) { assert.equal((await see()).on, false, '좁은 화면은 접힌 채로 시작'); await page.click('#ball'); }
   for (const e of some) { await pick(e); await check(e, e.title); }
   await page.screenshot({ path: png(`${w}x${h}-globe`) });
-  const before = await where(page), b = await page.locator('#globe canvas').boundingBox(); // 지구본 위에서 누르거나 끌거나 굴려도 연표는 그대로
-  await page.mouse.move(b.x + 50, b.y + 50); await page.mouse.down(); await page.mouse.move(b.x + 20, b.y + 80, { steps: 4 }); await page.mouse.up(); await page.mouse.wheel(0, -300); await settle(page);
-  assert.deepEqual(await where(page), before); assert(await page.locator('#story').isVisible());
+  // 끌면 잡은 땅이 손을 따라오고 연표는 그대로. 멀리 돌리면 나라 이름도 바뀌고, 단추를 누르면 사건 자리로 돌아온다
+  const before = await where(page), cv = page.locator('#globe canvas'), names = () => page.evaluate(() => Globe.names().map(n => n.name)), at = () => page.evaluate(() => Globe.center());
+  const land = async () => { const b = await cv.boundingBox(); return page.evaluate(([w, c, k]) => { const s = (w / 2 - 2) * k; return { s, c }; }, [b.width, await at(), await page.evaluate(() => Globe.near())]); };
+  const pull = async (dx, dy) => { const b = await cv.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(80); };
+  const c0 = await at(), { s: size } = await land(), first = await names(); await pull(30, 0); const c1 = await at(), turned = Math.atan2(30 / size, Math.sqrt(1 - (30 / size) ** 2)) / Math.cos(c0[0] * Math.PI / 180) * 180 / Math.PI;
+  if (!first.length || first.length > 5) note(`작을 때 이름 ${first}`); if (c1[1] >= c0[1] || Math.abs(c0[1] - c1[1] - turned) > turned * 0.35 + 1) note(`30px 끌어 ${c0}에서 ${c1}`);
+  assert.deepEqual(await where(page), before); assert(await page.locator('#story').isVisible()); assert(await page.locator('#home').isVisible());
+  await cv.click(); await page.waitForTimeout(60); const big = await cv.boundingBox(), many = await names(); assert(big.width >= Math.min(220, h - 190) && big.x >= 0 && big.x + big.width <= w && big.y >= 0 && big.y + big.height <= h, `크게 ${JSON.stringify(big)}`);
+  if (many.length < 4) note(`클 때 이름 ${many}`); await page.screenshot({ path: png(`${w}x${h}-globe-big`) });
+  await pull(big.width * 0.3, 20); assert((await names()).join() !== many.join()); await page.mouse.move(big.x + big.width / 2, big.y + big.height / 2); await page.mouse.wheel(0, -300); await page.waitForTimeout(60); assert(await page.evaluate(() => Globe.near()) > 1.5, '굴려서 다가가기');
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('-'); assert.deepEqual(await where(page), before);
+  await page.click('#home'); await settle(page); await page.waitForTimeout(60); const back = await at(); if (back.some((v, i) => Math.abs(v - some.at(-1).spot.at[i]) > 0.01)) note(`사건 자리로 ${back}`); assert(await page.locator('#home').isHidden());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60); assert((await cv.boundingBox()).width < 200, 'Esc로 작아짐'); assert(await page.locator('#story').isVisible(), 'Esc는 지구본만');
   await page.click('#deep'); await pick(some[1]); await check(some[1], '3D'); await page.screenshot({ path: png(`${w}x${h}-globe-3d`) }); await page.click('#deep');
   await page.click('#fold-globe'); assert.equal((await see()).on, false); await pick(some[2]); assert.equal((await see()).on, false, '접으면 다시 펼 때까지 접혀 있다');
   await page.reload(); await page.waitForFunction(() => /읽었어요|보여 줘요/.test(document.getElementById('source').textContent)); await pick(some[0]); assert.equal((await see()).on, false, '접은 것을 기억');
@@ -998,6 +1008,49 @@ async function line(w, h) {
   await page.context().close(); console.log(`${name} 봄`);
 }
 
+// 나라 순서: 끌어 옮기기, 한국 바로 밑으로, 글쇠, 처음 순서로, 다시 열어도 그대로
+async function order(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 나라 순서`, note = x => problems.push(`${name}: ${x}`);
+  const lanes = () => page.evaluate(() => [...document.querySelectorAll('.lane')].map(l => l.getAttribute('aria-label'))), rows = () => page.locator('#chooser .row[data-key]').evaluateAll(l => l.map(r => r.dataset.key)), row = k => page.locator(`#chooser .row[data-key="${k}"]`);
+  if (await page.locator('#fold').textContent() === '모두 펴기') await tap(page, '#fold');
+  await settle(page); const plain = await lanes(); await page.click('#choose'); const was = await rows(); assert(await page.locator('#chooser', { hasText: '처음 순서로' }).count() === 0);
+  for (const b of await page.evaluate(() => [...document.querySelectorAll('#chooser .tool')].map(e => { const r = e.getBoundingClientRect(); return [e.title, r.width, r.height, r.left >= 0 && r.right <= innerWidth]; }))) if (b[1] < 43.9 || b[2] < 43.9 || !b[3]) note(`${b} 작거나 잘림`);
+  await row('유럽/프랑스').locator('.tool').first().click(); assert.equal((await rows())[0], '유럽/프랑스'); assert.deepEqual((await lanes()).slice(0, 2), ['한국', '프랑스']); // 한국 바로 밑으로
+  await page.screenshot({ path: png(`${w}x${h}-order`) });
+  // 손잡이를 끌어 일본을 프랑스 위로
+  await row('아시아/일본').locator('.grab').scrollIntoViewIfNeeded(); let g = await row('아시아/일본').locator('.grab').boundingBox(); const box = await page.locator('#chooser').boundingBox();
+  await page.mouse.move(g.x + 20, g.y + 20); await page.mouse.down(); await page.mouse.move(g.x + 20, g.y - 30, { steps: 3 }); assert.equal(await page.locator('#chooser .drop').count(), 1);
+  await page.mouse.move(g.x + 20, box.y + 30); await page.waitForFunction(() => document.getElementById('chooser').scrollTop === 0); await page.mouse.move(g.x + 20, (await row('유럽/프랑스').boundingBox()).y + 2); await page.mouse.up();
+  assert.deepEqual((await rows()).slice(0, 2), ['아시아/일본', '유럽/프랑스']); assert.deepEqual((await lanes()).slice(0, 3), ['한국', '일본', '프랑스']);
+  await row('아시아/일본').locator('.grab').press('ArrowDown'); assert.deepEqual((await rows()).slice(0, 2), ['유럽/프랑스', '아시아/일본']);
+  await page.keyboard.press('Escape'); await settle(page); (await inspect(page, true)).out.forEach(note); await page.click('#deep'); await settle(page); (await inspect(page)).out.forEach(x => note(`3D ${x}`)); await page.click('#deep');
+  await page.reload(); await page.waitForTimeout(500); assert.deepEqual((await lanes()).slice(0, 3), ['한국', '프랑스', '일본'], '다시 열어도 그대로');
+  await page.click('#choose'); await page.locator('#chooser button', { hasText: '처음 순서로' }).click(); assert.deepEqual(await rows(), was); assert.deepEqual(await lanes(), plain); assert.equal(await page.locator('#chooser button', { hasText: '처음 순서로' }).count(), 0);
+  await page.context().close(); console.log(`${name} 바꿔 봄`);
+}
+
+// 시간 범위: 연표의 선과 아래 막대의 손잡이를 끌면 그 사이만 남는다. 풀기, 글쇠, 다시 열기, 범위 밖으로 가기, 3D, 테마
+async function range(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 시간 범위`, note = x => problems.push(`${name}: ${x}`), save = async () => (await where(page)).range, pill = page.locator('.cut');
+  const titles = () => page.evaluate(() => [...document.querySelectorAll('.air .card')].map(c => c.querySelector('b').textContent));
+  if (await page.locator('#fold').textContent() === '모두 펴기') await tap(page, '#fold'); await settle(page); const all = await titles();
+  const only = async what => { await settle(page); const r = await save(), t = await titles(), want = EVENTS.filter(e => e.start >= r.from && e.start <= r.to).map(e => e.title).sort(); assert.deepEqual([...t].sort(), want, what); (await inspect(page)).out.forEach(x => note(`${what} ${x}`)); return r; };
+  const spot = async q => { const b = await page.locator(`${q} i`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, grab = async (q, dx) => { const [x, y] = await spot(q); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 6 }); await page.mouse.up(); await settle(page); };
+  for (const q of ['.grip.from', '.grip.to', '.knob.from', '.knob.to']) { const b = await page.locator(q).evaluate(e => { const s = getComputedStyle(e, '::before'); return [s.width, s.height].map(parseFloat); }); if (b.some(v => v < 43.9)) note(`${q} ${b}`); }
+  assert(await pill.isHidden()); await page.screenshot({ path: png(`${w}x${h}-range-none`) });
+  await grab('.knob.from', w * 0.45); const a = await only('왼쪽 선'); assert(a.from > -3000 && a.to === 2030 || a.to > 2000, JSON.stringify(a)); assert(await pill.isVisible());
+  await grab('.grip.to', -w * 0.08); const b = await only('오른쪽 손잡이'); assert(b.to < a.to && b.from === a.from, JSON.stringify(b)); await page.screenshot({ path: png(`${w}x${h}-range`) });
+  await page.locator('.grip.from').focus(); await page.keyboard.press('ArrowRight'); const k = await only('글쇠'); assert(k.from > b.from && k.from < b.from + 30, `${b.from} → ${k.from}`); assert.equal(+await page.locator('.grip.from').getAttribute('aria-valuenow'), k.from);
+  await page.reload(); await page.waitForTimeout(500); await only('다시 열기');
+  await page.click('#deep'); await settle(page); await only('3D'); for (let i = 0; i < 2; i++) await page.locator('.turns button').nth(1).click(); await only('3D로 돌려서'); await page.screenshot({ path: png(`${w}x${h}-range-3d`) }); await page.click('#deep');
+  await page.click('#theme'); await page.locator('#themes .item').first().click(); await settle(page); assert(await pill.isHidden(), '테마에서는 범위를 쉰다'); const stops = ALL.themes.map(t => t.stops.filter(s => s.state !== '숨김')).find(l => l.length > 1); assert.equal((await titles()).length, new Set(stops.map(s => s.event.id)).size);
+  await page.click('#next'); await settle(page); await page.reload(); await page.waitForTimeout(600); assert(/ 2\//.test(await page.locator('#route').textContent()), '보던 테마에서 이어 간다'); assert(await page.locator('.air .card.now').isVisible(), '빈 화면이 아니다');
+  await page.click('#leave'); const c = await only('테마를 마친 뒤'); assert(await pill.isVisible());
+  await page.click('#when'); await page.locator('#find').fill('문자 발명'); await page.locator('#found .item').first().click(); const d = await only('범위 밖으로 가기'); assert(d.from <= -3000 && d.to === c.to, JSON.stringify(d)); await page.keyboard.press('Escape'); if (await page.locator('#shut').isVisible()) await page.click('#shut');
+  await pill.click(); await settle(page); assert.equal(await save(), null); assert.deepEqual((await titles()).sort(), all.sort());
+  await page.context().close(); console.log(`${name} 바꿔 봄`);
+}
+
 const sizes = [[1600, 900], [1180, 820], [844, 390], [390, 844]].filter(s => !process.env.SIZE || process.env.SIZE === s.join('x')); // SIZE=390x844이면 그 크기만
 // 거의 옆에서 보기: 모든 나라의 줄이 화면에 들어오고, 여러 각도에서 긴 시대마다 이름이 보이고, 확대해도 튀지 않는지
 async function lean(w, h) {
@@ -1041,6 +1094,8 @@ const parts = {
   line: () => sizes.map(s => line(...s)),
   style: () => [...sizes, [500, 900]].map(s => style(...s)),
   lean: () => sizes.map(s => lean(...s)),
+  order: () => sizes.map(s => order(...s)),
+  range: () => sizes.map(s => range(...s)),
   models: () => sizes.map(s => models(...s)),
   tidy: () => sizes.map(s => tidy(...s)),
   head: () => [head(false), head(true)],

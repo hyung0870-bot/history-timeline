@@ -31,6 +31,24 @@ assert.deepEqual(some('한국/한국', '유럽/여러 나라'), ['home 한국', 
 const part = L.lanesOf(few, () => true, (r, l) => l === '독일');
 assert.deepEqual([at(part, '유럽', '독일', 1), at(part, '유럽', null, 5), at(part, '중동', '이집트', 5)], [0, -1, -1]);
 
+// 차례 바꾸기: 나라를 지역 밖으로 빼면 따로 서고, 접어도 남고, 시트가 바뀌어도 깨지지 않는다
+const more = [...few, land(3.5, '유럽', '영국'), land(5, '중동', '이란')], keysOf = s => L.orderOf(more, s).map(t => t.key), base = ['유럽', '유럽/독일', '유럽/영국', '중동', '중동/이집트', '중동/이란'];
+assert.deepEqual(keysOf(), base);
+const top = L.moveTo(L.orderOf(more), '중동/이란', 0); assert.deepEqual(top, ['중동/이란', ...base.slice(0, 5)]); assert.deepEqual(L.orderOf(more, top).map(t => t.own), [false, false, true, true, false, true]);
+const shown = (s, shut) => L.lanesOf(more, () => shut, null, s).map(l => `${l.kind} ${l.name}`);
+assert.deepEqual(shown(top, true), ['home 한국', 'land 이란', 'closed 유럽', 'closed 중동']);
+assert.equal(L.laneFor(L.lanesOf(more, () => true, null, top), { region: '중동', land: '이란', stars: 1 }), 1); assert.equal(L.laneFor(L.lanesOf(more, () => true, null, top), { region: '중동', land: null, stars: 5 }), 3);
+assert.deepEqual(L.lanesOf(more, () => true, (r, l) => ['이란', '독일'].includes(l), top).map(l => l.name), ['이란', '독일']);
+// 다른 지역 사이에 놓아도 그 지역의 나머지 나라는 묶여 있다
+const mid = L.moveTo(L.orderOf(more), '유럽/독일', 5); assert.deepEqual(mid, ['유럽', '유럽/영국', '중동', '중동/이집트', '유럽/독일', '중동/이란']); assert.deepEqual(shown(mid, true), ['home 한국', 'closed 유럽', 'closed 중동', 'land 독일']);
+// 지역을 옮기면 제 나라를 데리고 가고, 다른 지역의 가운데에는 놓지 못한다
+const swap = L.moveTo(L.orderOf(more), '중동', 0); assert.deepEqual(swap, ['중동', '중동/이집트', '중동/이란', '유럽', '유럽/독일', '유럽/영국']); assert.deepEqual([0, 1, 2, 3, 6].map(i => L.canDrop(L.orderOf(more), '중동', i)), [true, false, false, true, true]);
+// 시트에 나라가 새로 생기거나 없어졌을 때
+assert.deepEqual(keysOf(['중동/이란', '유럽', '유럽/영국', '없어진 곳/나라', '중동', '중동/이집트']), ['중동/이란', '유럽', '유럽/독일', '유럽/영국', '중동', '중동/이집트']);
+assert.deepEqual(keysOf([]), base); assert.deepEqual(keysOf(['유럽/영국']), ['유럽', '유럽/독일', '유럽/영국', '중동', '중동/이집트', '중동/이란']);
+// 범위의 선: 자리를 해로 바꾸면 그 해가 다시 그 자리에 온다
+for (const real of [false, true]) for (const y of [-3500, -300, -1, 1, 500, 1592, 1910, 2029]) assert.equal(L.yearAtPlace(L.place(L.time(y), real), real), y, `${y} ${real}`);
+
 // 시대 띠 누르기: 좁은 띠도 손가락 너비로, 겹치면 좁은 것 먼저
 const spans = { 넓음: [0, 400], 좁음: [400, 406], 더좁음: [406, 410], 끝: [410, 900] }, hit = x => L.eraAt(Object.keys(spans), x, k => spans[k]);
 assert.deepEqual([hit(200), hit(390), hit(403), hit(409), hit(425), hit(600), hit(-5)], ['넓음', '좁음', '좁음', '더좁음', '더좁음', '끝', undefined]);

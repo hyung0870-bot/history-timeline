@@ -25,6 +25,9 @@
     return y < 0 ? y : y + 1;
   }
 
+  // 0~1 자리에 있는 해. 시간 범위의 선을 끌 때 쓴다
+  const yearAtPlace = (p, real) => { if (!real) return yearAt(p); const [a, z] = [KNOTS[0][0], KNOTS[KNOTS.length - 1][0]], y = Math.floor(a + (z - a) * Math.min(Math.max(p, 0), 1) + 1e-6); return y < 0 ? y : y + 1; };
+
   // 시트의 색이 옅어도 흰 글자가 읽히게 어둡게 한다.
   function strong(hex) {
     let c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -111,33 +114,56 @@
     return out;
   }
 
-  /* '나라' 장의 차례대로 줄을 만든다. 첫 지역(한국사)은 늘 위에 고정한다.
-     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄)
-     only(지역, 나라)가 있으면 고른 나라의 줄만 남긴다. 그때는 접지 않는다. */
-  function lanesOf(lands, closed, only) {
-    const regions = [];
-    for (const l of [...lands].sort((a, b) => a.order - b.order)) {
-      let r = regions.find(r => r.name === l.region);
-      if (!r) regions.push(r = { name: l.region, color: l.color, lands: [] });
-      if (l.name !== C.MANY) r.lands.push(l);
+  /* 줄의 차례. 처음은 '나라' 장의 순서이고, 사용자가 바꾼 것(saved)이 있으면 그것을 따른다.
+     열쇠는 '유럽'(지역 묶음)과 '유럽/영국'(나라). 제 지역 뒤, 다음 지역 앞에 있는 나라는 묶음에 들고(own), 다른 데로 옮긴 나라는 따로 선다.
+     첫 지역(한국사)은 늘 맨 위라 여기에 없다. 시트에 새로 생긴 나라는 제 지역의 처음 자리에 들어가고, 없어진 나라는 빠진다. */
+  function orderOf(lands, saved) {
+    const sorted = [...lands].sort((a, b) => a.order - b.order), home = sorted[0]?.region, regions = [...new Set(sorted.map(l => l.region))].filter(r => r !== home);
+    const first = regions.flatMap(r => [r, ...sorted.filter(l => l.region === r && l.name !== C.MANY).map(l => `${r}/${l.name}`)]);
+    let keys = first;
+    if (Array.isArray(saved)) {
+      keys = [...new Set(saved)].filter(k => first.includes(k));
+      for (const k of first) if (!keys.includes(k)) {
+        const region = k.split('/')[0], i = first.indexOf(k);
+        if (k === region) { const all = first.filter(x => x.startsWith(k + '/') && keys.includes(x)).map(x => keys.indexOf(x)); keys.splice(all.length ? Math.min(...all) : keys.length, 0, k); continue; }
+        let at = keys.indexOf(region); // 시트에서 바로 앞인 형제 뒤에. 그 형제가 옮겨졌으면 더 앞의 형제나 묶음 뒤에
+        for (let j = i - 1; first[j] !== region; j--) if (ownIn(keys, first[j])) { at = keys.indexOf(first[j]); break; }
+        keys.splice(at + 1, 0, k);
+      }
     }
-    return regions.flatMap((r, i) => {
-      const line = (kind, l) => ({ kind, region: r.name, land: l ? l.name : null, name: l ? l.name : r.name, color: (l || r).color });
-      if (only) return [
-        ...(i && only(r.name, C.MANY) ? [{ ...line('open'), name: `${r.name} ${C.MANY}` }] : []),
-        ...r.lands.filter(l => only(r.name, l.name)).map(l => line(i ? 'land' : 'home', l)),
-      ];
-      if (i === 0) return r.lands.map(l => line('home', l));
-      return closed(r.name) ? [line('closed')] : [line('open'), ...r.lands.map(l => line('land', l))];
-    });
+    return keys.map(key => { const [region, land = null] = key.split('/'); return { key, region, land, own: !!land && ownIn(keys, key) }; });
+  }
+  const ownIn = (keys, key) => { const i = keys.indexOf(key); return i >= 0 && keys.slice(0, i).findLast(k => !k.includes('/')) === key.split('/')[0]; };
+  // 어디 앞에 놓을 수 있는지. 지역 묶음은 다른 묶음의 한가운데에 놓지 못한다
+  const canDrop = (list, key, i) => key.includes('/') || i >= list.length || !list[i].own;
+  // key를 list의 i번째 앞으로 옮긴 새 차례(열쇠들). 지역은 제 묶음의 나라까지 함께 옮긴다
+  function moveTo(list, key, i) {
+    const moving = list.filter(x => x.key === key || (!key.includes('/') && x.region === key && x.own)).map(x => x.key), keep = k => !moving.includes(k);
+    return [...list.slice(0, i).map(x => x.key).filter(keep), ...moving, ...list.slice(i).map(x => x.key).filter(keep)];
+  }
+
+  /* 차례대로 줄을 만든다. 첫 지역(한국사)은 늘 위에 고정한다.
+     kind: home(고정) | closed(접은 지역 한 줄) | open(편 지역의 맨 위 줄) | land(나라 줄)
+     only(지역, 나라)가 있으면 고른 나라의 줄만 남긴다. 그때는 접지 않는다. saved: 사용자가 바꾼 차례(orderOf) */
+  function lanesOf(lands, closed, only, saved) {
+    const sorted = [...lands].sort((a, b) => a.order - b.order), home = sorted[0]?.region;
+    const line = (kind, region, l) => ({ kind, region, land: l ? l.name : null, name: l ? l.name : region, color: (l || sorted.find(x => x.region === region)).color });
+    const top = sorted.filter(l => l.region === home && l.name !== C.MANY && (!only || only(home, l.name))).map(l => line('home', home, l));
+    return [...top, ...orderOf(lands, saved).flatMap(({ region, land, own }) => {
+      if (!land) return only ? only(region, C.MANY) ? [{ ...line('open', region), name: `${region} ${C.MANY}` }] : [] : [line(closed(region) ? 'closed' : 'open', region)];
+      if (only ? !only(region, land) : own && closed(region)) return [];
+      return [line('land', region, lands.find(l => l.region === region && l.name === land))];
+    })];
   }
 
   // 사건이나 시대가 놓일 줄의 번호. 지금 보일 줄이 없으면 -1.
   function laneFor(lanes, item) {
-    const top = lanes.findIndex(l => l.region === item.region);
+    const mine = item.land ? lanes.findIndex(l => l.region === item.region && l.land === item.land) : -1;
+    if (mine >= 0) return mine;
+    const top = lanes.findIndex(l => l.region === item.region && (!l.land || l.kind === 'home'));
     if (top < 0) return -1;
     if (lanes[top].kind === 'closed') return (item.stars ? item.stars >= C.MAIN : !item.land) ? top : -1;
-    return lanes.findIndex(l => l.region === item.region && (item.land ? l.land === item.land : !l.land || l.kind === 'home'));
+    return item.land ? -1 : top;
   }
 
   /* 한 줄의 시대(eras) 가운데 x(px)를 눌렀을 때의 것. spanOf(시대)는 [왼쪽, 오른쪽] px.
@@ -150,6 +176,6 @@
     return near.sort((a, b) => a.w - b.w || a.off - b.off)[0]?.era;
   }
 
-  const api = { eraAt, time, place, yearAt, strong, starsOf, inside, cardX, levelOf, rows, grow, stand, spread, bundle, lanesOf, laneFor };
+  const api = { eraAt, time, place, yearAt, yearAtPlace, strong, starsOf, inside, cardX, levelOf, rows, grow, stand, spread, bundle, orderOf, canDrop, moveTo, lanesOf, laneFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);

@@ -11,7 +11,7 @@ rows = json.loads((IMG / 'credits.json').read_text(encoding='utf-8'))
 for r in rows:
     im = Image.open(IMG / r['파일']).convert('RGB')
     im.thumbnail((480, 480), Image.LANCZOS)
-    im.save(SMALL / r['파일'], quality=68, optimize=True, progressive=True)
+    im.save(SMALL / r['파일'], quality=60, optimize=True, progressive=True)
 names = {r['파일'] for r in rows}
 extra = sorted(p.name for d in (IMG, SMALL) for p in d.glob('*.jpg') if p.name not in names)
 if extra:

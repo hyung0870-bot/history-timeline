@@ -49,8 +49,9 @@ const Ground = (() => {
   }
 
   /* grid: 연도 줄, cuts: 시대가 바뀌는 금, rows: 나라 사이의 선, regions: 지역 사이의 선(모두 화면의 두 점)
+     ends, set: 시간 범위의 두 선과 범위를 정했는지
      words: [{ text, land: 앞에 옅게 쓸 나라, w: 글 전체의 너비, size, m: 글의 가운데를 판에 눕히는 변환, clear: 0~1 }] */
-  function draw({ grid, cuts, rows, regions, thin, words, left }) {
+  function draw({ grid, cuts, rows, regions, ends, set, thin, words, left }) {
     api.words = words;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
@@ -64,6 +65,10 @@ const Ground = (() => {
     strokes(rows, '#b9b0a0', 1.5);
     g.globalAlpha = 1;
     strokes(regions, '#857c6c', 2.5);
+    for (const [a, b] of ends) { // 시간 범위의 두 끝. 3D에서는 옅은 면이 서서 어디서 잘리는지 보인다
+      if (set && a[1] && b[1]) { g.fillStyle = '#2f55a414'; g.beginPath(); for (const p of [a[0], b[0], b[1], a[1]]) g.lineTo(p[0], p[1]); g.fill(); }
+      strokes([[a[0], b[0]]], set ? '#2f55a4' : '#8f97a8', set ? 2.5 : 1.5);
+    }
     for (const { text, land, w: all, size, m, clear } of words) {
       const c = print(land || '', text, size * Math.hypot(m[0], m[1]) * dpr), k = size / c.one;
       g.setTransform(...m.map(v => v * dpr));

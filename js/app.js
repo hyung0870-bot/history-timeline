@@ -2,7 +2,7 @@
 (() => {
   const $ = id => document.getElementById(id), add = Bubble.add;
   const stage = $('stage'), slider = $('zoom');
-  const AXIS = 22, WHOLE = 4, PINNED = 24, { POINT } = HT; // css/style.css의 높이와 같다
+  const AXIS = 22, WHOLE = 14, PINNED = 24, { POINT } = HT; // css/style.css의 높이와 같다
   const LEAN = 50, LOW = 0, HIGH = 88; // 3D: 처음 기울기, 기울기의 양 끝(도). 돌리기는 끝이 없다
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
@@ -22,12 +22,19 @@
   let hot = null;
   const pins = () => [seek?.id, picked?.item.id, halt()?.id, ...(trail?.theme.stops || []).map(s => s.event.id)].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
+  let order = null; // 사용자가 바꾼 줄의 차례(layout.js의 orderOf). null이면 시트의 차례
+  const FULL = { from: HT.KNOTS[0][0], to: HT.KNOTS[HT.KNOTS.length - 1][0] };
+  let range = null, cutting = null; // 보여 줄 시간 범위 { from, to: 해 }, 지금 선을 끌고 있는 범위. null이면 모두
+  let again = null; // 지난번에 따라가던 테마 { id, at }
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
   try {
     const v = JSON.parse(localStorage.getItem(VIEW));
     if (v) ({ zoom, mid, low = 0.5, real, closed, deep = false, tilt = LEAN, turn = 0 } = v);
     if (Array.isArray(v?.chosen)) chosen = v.chosen;
     if (typeof v?.ball === 'boolean') ball = v.ball;
+    if (Array.isArray(v?.order)) order = v.order;
+    if (Number.isInteger(v?.range?.from) && Number.isInteger(v.range.to) && v.range.from < v.range.to) range = { from: Math.max(FULL.from, v.range.from), to: Math.min(FULL.to, v.range.to) };
+    again = v?.trail || null;
   } catch { /* 저장이 막힌 브라우저 */ }
   const isClosed = region => closed[region] ?? Math.min(innerWidth, innerHeight) < 600;
 
@@ -59,11 +66,17 @@
     const inHome = lands.length ? [...lands].sort((a, b) => a.order - b.order)[0].region : '';
     entries = [...lands].sort((a, b) => a.order - b.order).concat([...loose.values()].filter(l => l.region !== inHome).map(l => ({ ...l, name: HT.MANY })))
       .map(({ region, name, color }) => ({ region, name, color, key: `${region}/${name}` }));
+    line();
     chosen = chosen?.filter(k => entries.some(e => e.key === k)) || null;
     if (!chosen?.length) chosen = null;
     Panel.use({ lands, events, eras, shortcuts, entries, chosen });
     const themes = all.themes.map(t => ({ ...t, stops: t.stops.filter(s => show(s) && events.includes(s.event)) })).filter(t => t.stops.length > 1);
     Theme.use(themes);
+    if (!trail && again) { // 지난번에 보던 테마에서 이어 간다
+      const theme = themes.find(t => t.id === again.id);
+      if (theme) Theme.show(trail = { theme, at: Math.min(Math.max(0, again.at | 0), theme.stops.length - 1) });
+      again = null;
+    }
     if (trail) { // 표가 바뀌어도 보던 사건에서 이어 간다
       const { id } = halt(), theme = themes.find(t => t.id === trail.theme.id);
       trail = theme ? { theme, at: Math.max(0, theme.stops.findIndex(s => s.event.id === id)) } : null;
@@ -94,12 +107,21 @@
     fold();
   }
 
+  // 줄의 차례를 고를 수 있는 나라와 목록에도 맞춘다
+  function line() {
+    const list = Layout.orderOf(lands, order), first = Layout.orderOf(lands), at = e => list.findIndex(t => t.key === (e.name === HT.MANY ? e.region : e.key));
+    if (list.every((t, i) => t.key === first[i].key)) order = null;
+    entries.sort((a, b) => at(a) - at(b)); // 한국은 목록에 없어(-1) 맨 앞이다
+    Panel.use({ order, list, entries });
+  }
+
   // 줄을 다시 만든다. 지역을 접거나 폈을 때도 부른다.
   function fold() {
     for (const box of [floor, tags, pinned]) box.replaceChildren();
+    const lim = !cutting && cut(); // 끄는 동안에는 모두 만들어 두고, 그릴 때 자른다
     const route = trail?.theme.stops.map(s => s.event); // 테마를 따라갈 때는 거기 나오는 나라와 한국의 줄만 남긴다
     const only = route ? [entries[0].key, ...route.map(e => `${e.region}/${e.land || HT.MANY}`)] : chosen;
-    lanes = Layout.lanesOf(lands, isClosed, only && ((region, land) => only.includes(`${region}/${land}`))).map(l => {
+    lanes = Layout.lanesOf(lands, isClosed, only && ((region, land) => only.includes(`${region}/${land}`)), order).map(l => {
       const el = add(floor, 'section', `lane ${l.kind}`), color = Layout.strong(l.color);
       el.setAttribute('aria-label', l.name);
       const name = add(tags, l.land || only ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
@@ -113,7 +135,7 @@
       return { ...l, el, label: name, events: [], eras: [] };
     });
     for (const e of events) {
-      const { el } = cards.get(e.id), l = route && !route.includes(e) ? null : lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
+      const { el } = cards.get(e.id), l = (route && !route.includes(e)) || (lim && !inside(e)) ? null : lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
       el.classList.toggle('now', e === (seek || halt()));
       if (route?.includes(e)) el.querySelector('.meta').dataset.stop = route.indexOf(e) + 1; else delete el.querySelector('.meta').dataset.stop;
       if (!l) { el.remove(); continue; }
@@ -127,9 +149,9 @@
       pinned.style.setProperty('--c', Layout.strong(korea.color));
       add(pinned, 'b', '', korea.name);
     }
-    for (const era of eras) {
-      const l = lanes[Layout.laneFor(lanes, era)];
-      if (!l) continue;
+    for (const whole of eras) {
+      const l = lanes[Layout.laneFor(lanes, whole)], era = lim ? { ...whole, from: Math.max(whole.from, Layout.time(lim.from)), to: Math.min(whole.to, Layout.time(lim.to) + 1) } : whole;
+      if (!l || era.to <= era.from) continue;
       const el = add(l.el, 'button', 'band');
       el.type = 'button';
       el.tabIndex = -1;
@@ -164,7 +186,7 @@
   // 접고 편다. 누른 지역은 화면의 같은 높이에 남는다.
   function flip(change, region) {
     Bubble.close();
-    const y = () => (lanes.find(l => l.region === region)?.y ?? 0) * grow(), before = y() - low * H * grow();
+    const y = () => (lanes.find(l => l.region === region && l.kind !== 'land')?.y ?? 0) * grow(), before = y() - low * H * grow();
     closed = { ...closed, ...change };
     fold();
     go(zoom, mid, region ? (y() - before) / (H * grow()) : low);
@@ -204,8 +226,9 @@
     seats = Layout.spread(items, W, most, real, pins());
     groups.key = '';
     step = keep(tall * 0.07, 12, 56);
-    room = $('globe').offsetWidth ? wide - $('globe').offsetLeft : 0;
-    bars = [turns, $('globe')].filter(b => b.offsetWidth).map(b => [b.offsetLeft - 4, 0, wide, b.offsetTop + b.offsetHeight + 4]);
+    const ball = $('globe').offsetWidth && $('globe').offsetWidth < wide * 0.6 ? $('globe') : null; // 좁은 화면에서 크게 본 지구본은 연표를 덮고 뜬다
+    room = ball ? wide - ball.offsetLeft : 0;
+    bars = [turns, ball].filter(b => b?.offsetWidth).map(b => [b.offsetLeft - 4, 0, wide, b.offsetTop + b.offsetHeight + 4]);
     fit = 1;
     if (deep) { // 처음 기울기에서 연표 전체가 다 들어오는 배율. 그 뒤로는 기울이거나 돌려도 다시 맞추지 않는다.
       const c = camera(LEAN, 0), [a] = c.to(-W / 2, H / 2), [b, y] = c.to(W / 2, H / 2);
@@ -233,13 +256,17 @@
     zoom = keep(z, least(), MAX);
     const [a, b] = deep && soft ? [1e9, 1e9] : [zoom, grow()].map(v => Math.max(1, v));
     mid = within(m, a, soft ? mid : 0.5, room / (W * zoom));
+    if (cut()) { // 정한 범위의 밖으로는 나가지 않는다
+      const [e0, e1] = edges(), half = deep && soft ? 0 : Math.min(0.5 / zoom, (e1 - e0) / 2);
+      mid = keep(mid, e0 + half, e1 - half + Math.min(room / (W * zoom), half));
+    }
     low = within(l, b, soft ? low : 0.5);
     redraw();
   }
   /* 지도처럼: 화면의 점 at 아래에 있던 판의 자리를 붙잡은 채 배율과 각도를 바꾸고, 그 자리를 화면의 점 to로 옮긴다.
      끌기, 휠, 두 손가락, 돌리기가 모두 이 하나를 쓴다. */
   function hold(at, { z, t = tilt, r = turn } = {}, to = at) {
-    const p = under(at), [u, w] = p.map(v => keep(v, 0, 1)), before = zoom, free = deep && (z || t !== tilt || r !== turn);
+    const p = under(at), u = keep(p[0], ...edges()), w = keep(p[1], 0, 1), before = zoom, free = deep && (z || t !== tilt || r !== turn);
     if (u !== p[0] || w !== p[1]) { const [x, y] = spot(u, w); to = [to[0] + x - at[0], to[1] + y - at[1]]; } // 판 밖을 가리키면 가장 가까운 끝을 잡는다
     if (z) { hub = [u, w]; zoom = keep(z, least(), MAX); }
     [tilt, turn] = [keep(t, LOW, HIGH), r];
@@ -296,8 +323,8 @@
   };
   $('back').addEventListener('click', () => { // 고른 나라는 그대로 둔다. 테마를 따라갈 때는 그 길이 다 보이게
     Bubble.close();
-    const [a, b] = trail ? [trail.theme.stops[0], trail.theme.stops[trail.theme.stops.length - 1]].map(s => Layout.place(s.event.t, real)) : [0, 1];
-    fly(trail ? 0.8 / Math.max(0.01, b - a) : 1, (a + b) / 2, 0.5, true);
+    const [a, b] = trail ? [trail.theme.stops[0], trail.theme.stops[trail.theme.stops.length - 1]].map(s => Layout.place(s.event.t, real)) : edges();
+    fly(trail ? 0.8 / Math.max(0.01, b - a) : cut() ? 0.96 / (b - a) : 1, (a + b) / 2, 0.5, true);
   });
 
   function choose(next) {
@@ -346,6 +373,113 @@
     fly(0.92 / (b - a), (a + b) / 2, rowAt(lanes.find(l => l.eras.includes(era))));
   }
 
+  /* ---------- 시간 범위 ---------- */
+  // 연표의 왼쪽과 오른쪽 선을 끌면 그 사이의 것만 남는다. 테마를 따라가는 동안에는 잠깐 푼다.
+  const cut = () => trail ? null : cutting || range;
+  const edges = () => { const c = cut(); return c ? [Layout.time(c.from), Layout.time(c.to) + 1].map(t => Layout.place(t, real)) : [0, 1]; };
+  const inside = e => { const c = cut(); return !c || (e.t >= Layout.time(c.from) && e.t < Layout.time(c.to) + 1); };
+  const yearWord = y => (y < 0 ? `기원전 ${-y}` : y) + '년', GAP = 0.004; // 두 선은 이만큼(연표 전체의 비율)보다 가까워지지 않는다
+  const knobs = ['from', 'to'].map(side => { const el = add(stage, 'div', `knob ${side}`); el.setAttribute('aria-hidden', 'true'); add(el, 'i'); add(el, 'b'); return el; });
+  const kept = add(whole.parentNode, 'b', 'kept'), grips = ['from', 'to'].map(side => {
+    const el = add(whole.parentNode, 'div', `grip ${side}`);
+    for (const [k, v] of [['role', 'slider'], ['tabindex', 0], ['aria-label', side === 'from' ? '보여 줄 시간의 시작' : '보여 줄 시간의 끝'], ['aria-valuemin', FULL.from], ['aria-valuemax', FULL.to]]) el.setAttribute(k, v);
+    add(el, 'i');
+    add(el, 'b');
+    return el;
+  });
+  const uncut = add(stage, 'button', 'cut'), uncutText = add(uncut, 'span');
+  uncut.type = 'button';
+  uncut.append(Icon('close'));
+  uncut.addEventListener('click', () => setRange(null));
+
+  // 해를 범위 안으로 옮긴다. 다른 쪽 선을 넘지 않는다
+  function slideEnd(c, side, year) {
+    const at = y => Layout.place(Layout.time(y), real), other = side === 'from' ? c.to : c.from;
+    year = keep(year, FULL.from, FULL.to) || 1;
+    const far = side === 'from' ? at(other) - at(year) : at(year) - at(other);
+    if (far < GAP || (side === 'from' ? year >= other : year <= other)) { year = Layout.yearAtPlace(at(other) + (side === 'from' ? -GAP : GAP), real); if (year === other) year += side === 'from' ? -1 : 1; }
+    return { ...c, [side]: keep(year, FULL.from, FULL.to) || 1 };
+  }
+  function setRange(next, still) { // still: 화면을 옮기지 않는다(자판)
+    Bubble.close();
+    cutting = null;
+    range = next && (next.from > FULL.from || next.to < FULL.to) ? { from: next.from, to: next.to } : null;
+    if (seek && !inside(seek)) { seek = null; pane(); } // 설명을 보던 사건이 범위 밖이면 닫는다
+    resize();
+    remember();
+    if (still) return;
+    const [a, b] = edges();
+    fly(range ? 0.96 / (b - a) : 1, (a + b) / 2, low);
+  }
+  // 숨은 사건이나 시대로 가려면 범위를 그곳까지 넓힌다
+  function widen(item) {
+    if (!range || (item.start >= range.from && (item.end ?? item.start) <= range.to) || (item.t && inside(item))) return;
+    const on = y => Layout.place(Layout.time(y), real), a = Layout.yearAtPlace(on(item.start) - 0.01, real), b = Layout.yearAtPlace(on(item.end ?? item.start) + 0.01, real);
+    range = { from: Math.min(range.from, a), to: Math.max(range.to, b) };
+    if (range.from <= FULL.from && range.to >= FULL.to) range = null;
+    tell(range ? `시간 범위를 ${yearWord(range.from)}부터 ${yearWord(range.to)}까지로 넓혔어요` : '시간 범위를 풀었어요');
+  }
+  function drawEnds(a, b) {
+    const on = !trail, year = [cut()?.from ?? FULL.from, cut()?.to ?? FULL.to];
+    knobs.forEach((el, i) => {
+      const at = on && view.knobs[i];
+      if (hide(el, !at)) return;
+      el.style.transform = `translate(${Math.round(keep(at[0], names + 7, wide - 7))}px, ${Math.round(keep(at[1], 22, H))}px)`;
+    });
+    grips.forEach((el, i) => {
+      if (hide(el, !on)) return;
+      el.style.transform = `translateX(${(i ? b : a) * W}px)`;
+      if (el.getAttribute('aria-valuenow') !== String(year[i])) { el.setAttribute('aria-valuenow', year[i]); el.setAttribute('aria-valuetext', yearWord(year[i])); }
+    });
+    for (const el of [...knobs, ...grips]) if (el.lastChild.textContent !== yearWord(year[el.classList.contains('to') ? 1 : 0])) el.lastChild.textContent = yearWord(year[el.classList.contains('to') ? 1 : 0]);
+    if (!hide(kept, !cut())) { kept.style.transform = `translateX(${a * W}px)`; kept.style.width = (b - a) * W + 'px'; }
+    if (!hide(uncut, !range || !!cutting || !on)) { const text = `${yearWord(range.from)}부터 ${yearWord(range.to)}까지`; if (uncutText.textContent !== text) { uncutText.textContent = text; uncut.setAttribute('aria-label', `${text}만 보는 중. 모두 보기`); } }
+    stage.classList.toggle('ranged', !!cut());
+  }
+  // 끌기: 선의 손잡이, 아래 막대의 손잡이, 막대의 가운데(길이는 그대로 옮긴다)
+  for (const el of [...knobs, ...grips, kept]) {
+    const side = el === kept ? null : el.classList.contains('to') ? 'to' : 'from', board = knobs.includes(el);
+    const along = e => board ? under(at(e))[0] : (at(e)[0] - names) / W;
+    let begin = null, slid = false;
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      e.preventDefault();
+      stop();
+      Bubble.close();
+      const c = range || FULL;
+      begin = { u: along(e), c, a: Layout.place(Layout.time(c.from), real), b: Layout.place(Layout.time(c.to), real) };
+      slid = false;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('held');
+    });
+    el.addEventListener('pointermove', e => {
+      if (!begin) return;
+      const u = along(e), by = u - begin.u;
+      if (!slid && Math.abs(by) * W * (board ? zoom : 1) < 4) return;
+      if (!slid) { slid = true; cutting = { ...begin.c }; fold(); } // 넓힐 때 밖의 것도 바로 보이게 모두 만들어 둔다
+      if (side) cutting = slideEnd(cutting, side, Layout.yearAtPlace((side === 'from' ? begin.a : begin.b) + by, real));
+      else { const d = keep(by, -begin.a, Layout.place(Layout.time(FULL.to), real) - begin.b); cutting = { from: Layout.yearAtPlace(begin.a + d, real), to: Layout.yearAtPlace(begin.b + d, real) }; }
+      redraw();
+    });
+    const end = done => () => {
+      if (!begin) return;
+      begin = null;
+      el.classList.remove('held');
+      if (slid) setRange(done ? cutting : range);
+    };
+    el.addEventListener('pointerup', end(true));
+    el.addEventListener('pointercancel', end(false));
+    if (side) el.addEventListener('dblclick', () => range && setRange({ ...range, [side]: FULL[side] }));
+    if (side && !board) el.addEventListener('keydown', e => {
+      const way = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key], c = range || FULL;
+      if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); return setRange({ ...c, [side]: FULL[side] }, true); }
+      if (!way) return;
+      e.preventDefault();
+      const u = Layout.place(Layout.time(c[side]), real), unit = Math.max(1, Math.abs(c[side] - Layout.yearAtPlace(u + (side === 'from' ? 0.004 : -0.004), real))); // 막대에서 눈에 띄게 움직이는 햇수
+      setRange(slideEnd(c, side, c[side] + way * unit), true);
+    });
+  }
+
   /* ---------- 시기 고르기 ---------- */
   const rowAt = l => l ? (l.y + l.h / 2) / H : low; // 그 줄의 가운데
 
@@ -360,6 +494,7 @@
     trail = null;
     Theme.show(null);
     reveal(p.item);
+    widen(p.item);
     picked = p;
     seek = null;
     pane();
@@ -392,6 +527,7 @@
     if (on && (seek || halt())) bring(seek || halt());
     remember();
   }
+  Globe.on.size = () => arrange();
   $('ball').addEventListener('click', () => fixGlobe($('globe').hidden));
   $('fold-globe').addEventListener('click', () => { fixGlobe(false); $('ball').focus(); });
   // 이어진 사건. 숨긴 나라의 것도 넣는다.
@@ -408,7 +544,7 @@
       trail = at < 0 ? null : { ...trail, at };
       Theme.show(trail);
     }
-    if (!trail) reveal(e);
+    if (!trail) { reveal(e); widen(e); }
     seek = e;
     hot = null;
     pane();
@@ -451,7 +587,7 @@
     step(way) { const at = trail.at + way; if (trail.theme.stops[at]) follow(trail.theme, at); },
     end() { trail = null; Theme.show(null); pane(); resize(); $('theme').focus({ preventScroll: true }); },
   });
-  Object.assign(Panel.on, { pick, close: unpick, card: visit, choose });
+  Object.assign(Panel.on, { pick, close: unpick, card: visit, choose, order(next) { order = next; line(); fold(); remember(); } });
   Object.assign(Story.on, { close, card: visit, world: e => pick(World.period(e)) });
 
   /* ---------- 3D: 기울이고 돌리기 ---------- */
@@ -509,7 +645,7 @@
   function draw() {
     frame = 0;
     cam = camera(tilt, turn);
-    const total = W * zoom, v = grow(), fx = mid * total, fy = low * H * v, level = Layout.levelOf(zoom), boxes = [], poles = [], sheet = [-fx, -fy, total - fx, H * v - fy];
+    const total = W * zoom, v = grow(), fx = mid * total, fy = low * H * v, level = Layout.levelOf(zoom), boxes = [], poles = [], [e0, e1] = edges(), sheet = [e0 * total - fx, -fy, e1 * total - fx, H * v - fy]; // 정한 시간 범위 밖은 판도 없다
     const seen = (x0, y0, x1, y1) => Space.cut([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => cam.from(...p)), sheet); // 화면의 네모 안에 보이는 판의 조각
     const ground = deep ? seen(0, 0, wide, tall) : seen(names, 0, wide, H), [x0, x1, y0, y1] = ground.length ? [...Space.range(ground, 0).map(a => a + fx), ...Space.range(ground, 1).map(b => b + fy)] : [0, 0, 0, 0];
     view = { fx, fy, v, x0, x1, y0, y1, ground, area: ground, tags: [], models: new Map() }; // area: 글자를 놓을 수 있는 조각
@@ -523,8 +659,10 @@
     view.line = line && { ...line, from: e.t, to: line.one ? e.t : line.to, text: Table.when({ ...e, sure: '확실' }).replace('년', '') }; // 카드의 꼭지와 기둥이 닿는 때부터
     lanes.forEach(drawLane);
     drawNames();
+    view.sides = [e0, e1].map(u => u * total - fx);
     const labels = marks(), grid = labels.map(m => Space.chord(ground, 0, m.a)?.map(b => cam.to(m.a, b))).filter(Boolean);
     if (level3() || (deep && tilt > 72)) view.tags.push(...labels.map(m => m.box));
+    if (deep) view.tags.push(...view.knobs.filter(Boolean).map(([x, y]) => [x - 22, y - 44, x + 22, y])); // 카드는 범위의 손잡이를 비켜 앉는다
     (deep ? drawAir : drawCards)(level, boxes, poles);
     paint(grid, [...boxes, ...view.tags, ...bars]);
     Models.draw([...view.models.values()]);
@@ -539,6 +677,7 @@
     for (const m of labels) ticks.get(key(m)).firstChild.style.marginLeft = m.mid - m.x + 'px';
     axis.classList.toggle('askew', level3());
     if (!hide(span, !view.pick || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
+    drawEnds(e0, e1);
     whole.style.width = Math.max(8, W / zoom) + 'px';
     whole.style.transform = `translateX(${keep((mid - 0.5 / zoom) * W, 0, W - Math.max(8, W / zoom))}px)`;
 
@@ -601,7 +740,7 @@
 
   // 바닥에 그릴 것을 모은다: 나라 사이의 선, 시대가 바뀌는 금, 시대 이름
   function paint(grid, boxes) {
-    const { ground, fx } = view, rows = [], regions = [], cuts = [], words = [], line = (i, v, list, from = -1e9, to = 1e9) => {
+    const { ground, fx, x0, x1 } = view, rows = [], regions = [], cuts = [], words = [], line = (i, v, list, from = -1e9, to = 1e9) => {
       const c = Space.chord(ground, i, v), [p, q] = c ? [Math.max(c[0], from), Math.min(c[1], to)] : [1, 0];
       if (q > p) list.push([p, q].map(o => i ? cam.to(o, v) : cam.to(v, o)));
     };
@@ -617,7 +756,8 @@
       });
     });
     const thin = lanes.length > 1 && rows[0] && deep ? keep(Math.abs(cam.to(0, lanes[1].top)[1] - cam.to(0, lanes[lanes.length - 1].top)[1]) / lanes.length / 14 + (1 - Math.abs(cam.right[0])), 0.3, 1) : 1; // 옆에서 보아 줄이 촘촘하면 나라 사이의 선을 옅게
-    Ground.draw({ grid, rows, regions, cuts, thin, words, left: deep ? 0 : names });
+    const ends = trail ? [] : view.sides.map(a => Space.chord(ground, 0, keep(a, x0 - fx + 0.01, x1 - fx - 0.01))?.map(b => [cam.to(a, b), deep ? cam.to(a, b, step * 3) : null])).filter((c, i) => c && view.knobs[i]);
+    Ground.draw({ grid, rows, regions, cuts, ends, set: !!cut(), thin, words, left: deep ? 0 : names });
   }
   /* 시대 이름을 제 칸의 바닥에 찍는다. 긴 칸에는 칸을 2, 4, 8…로 나눈 가운데마다 되풀이해서, 끌어도 글은 판에 붙어 있고 다가가면 사이에 새로 생긴다.
      보이는 것이 카드에 모두 가렸으면 칸 안의 빈자리를 찾아 하나를 쓴다. */
@@ -701,7 +841,7 @@
     for (const it of items) {
       const { e, h } = it, c = cards.get(e.id), s = seats.get(e.id);
       c.box = null;
-      const [x, y] = shown(it) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
+      const [x, y] = shown(it) && (!cutting || inside(e)) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
       if (bars.some(b => Space.cross(b, [x - 63, y - POINT - Layout.stand(it, v) - h, x + 63, y]))) { behind.push(e, ...held.get(e.id) || []); hide(c.el, true); continue; } // 지구본 밑에 놓일 카드는 지구본의 +n에 묶는다
       const room = Layout.stand(it, v), top = y - POINT - room - h, more = held.get(e.id);
@@ -763,7 +903,7 @@
       const { e, h } = it, c = cards.get(e.id), a = px(e.t) - fx, b = (it.y + (seats.get(e.id)?.f ?? 0.5) * it.rowH) * v - fy, pin = first.indexOf(e.id) + 1 || (near.has(e.id) ? 50 : 99); // 고른 사건, 시기, 이어진 사건 차례로 자리를 잡는다
       c.z = 0;
       c.box = null;
-      const foot = cam.ahead(a, b) ? cam.to(a, b) : [-1, -1], high = roof + h + POINT + 2; // 카드가 화면 위로 넘지 않는 가장 높은 자리
+      const foot = cam.ahead(a, b) && (!cutting || inside(e)) ? cam.to(a, b) : [-1, -1], high = roof + h + POINT + 2; // 카드가 화면 위로 넘지 않는 가장 높은 자리
       if (foot[0] < names || foot[0] > wide || foot[1] < high + 8 || foot[1] > H || (6 - e.stars > level + 1 && pin === 99)) { hide(c.el, true); continue; } // 하늘에 빈자리가 있으면 한 단계만 먼저
       const spots = lifts.flatMap(d => {
         let z = step * (e.stars + d) + 6, [x, y] = cam.to(a, b, z);
@@ -820,7 +960,7 @@
     const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, kind: '' })).slice(1);
     for (const k of route || links) {
       const strong = route ? k.near : !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
-      if (!a || !b || (!strong && !k.path && !(a.card && b.card))) continue;
+      if (!a || !b || (!strong && !k.path && !(a.card && b.card)) || (cut() && !(inside(k.from) && inside(k.to)))) continue;
       let points;
       if (deep) points = Space.arc(a.at, b.at, Math.min(step * 1.6, 24 + Math.abs(a.at[0] - b.at[0]) * 0.12)).map(p => cam.to(...p)), points = clip(points, k);
       else {
@@ -840,37 +980,48 @@
   const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
   function marks() {
     const { fx, area, tags } = view, at = y => px(Layout.time(y)), out = [], total = W * zoom;
+    view.knobs = [null, null];
     if (area.length < 3) return out;
     const sign = cam.below[1] > cam.below[0] / 2 ? 1 : -1, [dx, dy] = cam.below.map(v => v * sign); // 세로줄의 두 끝 가운데 숫자를 둘 쪽: 되도록 아래, 옆으로 돌리면 왼쪽
     const end = a => { const c = Space.chord(area, 0, a); return c && cam.to(a, c[sign > 0 ? 1 : 0]); };
     const [l, r] = Space.range(area, 0), [first, last] = [-fx, total - fx].map(end), flat = !level3(); // 양 끝에서는 글자가 안쪽으로 밀린다
+    view.knobs = view.sides.map(a => a > l - 1 && a < r + 1 ? end(keep(a, l + 0.01, r - 0.01)) : null); // 범위의 선이 화면의 끝과 만나는 곳
     const knots = real ? [HT.KNOTS[0], [1], HT.KNOTS[HT.KNOTS.length - 1]] : HT.KNOTS, [p, q] = [l, r].map(a => end(keep(a, l + 0.01, r - 0.01)));
     const [ux, uy] = [Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])].map(d => d / (r - l)); // 판의 1px이 숫자 줄에서 차지하는 만큼
     const yearText = y => y < 0 ? `기원전 ${-y}` : `${y}`;
+    let lift = 0;
     const put = (y, { a = at(y) - fx, text = yearText(y), now = false } = {}) => {
       const e = end(a), room = y < 0 ? text.includes('~') ? 150 : 100 : 32 + 8 * text.length, half = room / 2 - 7;
       if (!e) return;
-      const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
+      let mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H) - lift, box = [mid - room / 2, top, mid + room / 2, top + 22];
+      const tag = now && Math.abs(dx) > 0.5 && tags.find(t => Space.cross(t, box, -4)); // 옆으로 돌렸을 때 고른 연도의 자리에 나라 이름이 있으면 그 옆에 적는다
+      if (tag) { mid = tag[2] + half + 10; box = [mid - room / 2, top, mid + room / 2, top + 22]; }
       if (flat && (Math.abs(e[1] - onLine(a)[1]) > 12 || mid - half < (deep ? 2 : names - half) || mid + half > wide)) return; // 아래가 아니라 옆으로 빠져나간 줄과, 글자가 잘리는 끝에는 적지 않는다
       if (out.some(m => Space.cross(m.box, box)) || (deep && [...bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
       out.push({ a, x: e[0], y: top, mid, box, text, now });
     };
-    // 고른 사건의 연도를 먼저 놓는다. 기간이 좁아 처음과 끝을 따로 못 적으면 가운데에 함께
-    const { line } = view;
-    if (line) {
-      const [p, q] = [line.from, line.to].map(t => px(t) - fx), [e0, e1] = [end(p), end(q)], far = e0 && e1 && Math.hypot(e0[0] - e1[0], (e0[1] - e1[1]) * 3) > 78;
-      if (line.one || far || !e0 || !e1) { put(line.start, { a: p, now: true }); if (!line.one) put(line.end, { a: q, now: true }); }
-      else put(line.start, { a: (p + q) / 2, text: line.text, now: true });
+    let best = [];
+    const told = list => list.length + (list.some(m => m.now) ? 99 : 0); // 고른 사건의 연도가 먼저
+    for (; told(best) < 2 && lift < (flat ? 1 : 90); lift += 30) { // 비스듬히 돌려 아래쪽이 나라 이름으로 꽉 찼으면 그 위에 적는다
+      out.length = 0;
+      // 고른 사건의 연도를 먼저 놓는다. 기간이 좁아 처음과 끝을 따로 못 적으면 가운데에 함께
+      const { line } = view;
+      if (line) {
+        const [p, q] = [line.from, line.to].map(t => px(t) - fx), [e0, e1] = [end(p), end(q)], far = e0 && e1 && Math.hypot(e0[0] - e1[0], (e0[1] - e1[1]) * 3) > 78;
+        if (line.one || far || !e0 || !e1) { put(line.start, { a: p, now: true }); if (!line.one) put(line.end, { a: q, now: true }); }
+        else put(line.start, { a: (p + q) / 2, text: line.text, now: true });
+      }
+      knots.forEach(([y]) => put(y));
+      for (let i = 1; i < knots.length; i++) {
+        const [a, b] = [knots[i - 1][0], knots[i][0]], wideOf = (at(b) - at(a)) / (b - a);
+        const step = STEPS.find(s => s * wideOf * ux >= (a < 0 ? 100 : 64) || s * wideOf * uy >= 24);
+        if (!step) continue;
+        const yearAt = x => a + (x - at(a)) / wideOf, from = Math.max(a, yearAt(l + fx)), to = Math.min(b, yearAt(r + fx));
+        for (let y = Math.ceil(from / step) * step; y <= to; y += step) if (y) put(y);
+      }
+      if (told(out) > told(best)) best = [...out];
     }
-    knots.forEach(([y]) => put(y));
-    for (let i = 1; i < knots.length; i++) {
-      const [a, b] = [knots[i - 1][0], knots[i][0]], wideOf = (at(b) - at(a)) / (b - a);
-      const step = STEPS.find(s => s * wideOf * ux >= (a < 0 ? 100 : 64) || s * wideOf * uy >= 24);
-      if (!step) continue;
-      const yearAt = x => a + (x - at(a)) / wideOf, from = Math.max(a, yearAt(l + fx)), to = Math.min(b, yearAt(r + fx));
-      for (let y = Math.ceil(from / step) * step; y <= to; y += step) if (y) put(y);
-    }
-    return out;
+    return best;
   }
 
   // 까닭은 중요한 것 몇 개만 보이고, 나머지는 그 선이나 이어진 카드를 가리킬 때 보인다. hot: 가리킨 사건의 번호나 선의 이름
@@ -919,7 +1070,7 @@
   }, { passive: false });
 
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('.turns, #globe') || (e.button && !(deep && e.button === 2))) return;
+    if (e.target.closest('.turns, #globe, .knob, .whole, .cut') || (e.button && !(deep && e.button === 2))) return;
     stop();
     if (!touches.size) { moved = false; shut = !!document.querySelector(':popover-open'); }
     const [x, y] = at(e);
@@ -960,7 +1111,7 @@
 
   // 카드가 없는 곳을 누르면 그 시대로 간다.
   stage.addEventListener('click', e => {
-    if (e.target.closest('.card, .chip, .name, .turns, #globe')) return;
+    if (e.target.closest('.card, .chip, .name, .turns, #globe, .knob, .whole, .cut')) return;
     if (!e.detail) { // 자판
       const era = lanes.flatMap(l => l.eras).find(x => x.el === e.target);
       return era && toEra(era);
@@ -971,7 +1122,7 @@
     const line = seek && !trail && lineAt(at(e));
     if (line) return warm(line);
     const [x, y] = at(e), roof = y < view.roof, [u, w] = under([x, y]), l = roof ? lanes[0] : lanes.find(l => w * H >= l.y && w * H < l.y + l.h);
-    if (!l || u < 0 || u > 1 || y > H || (roof && x < names)) return;
+    if (!l || u < edges()[0] || u > edges()[1] || y > H || (roof && x < names)) return;
     const era = roof ? Layout.eraAt(l.eras, x, onRoof) : Layout.eraAt(l.eras, u * W * zoom, era => [px(era.from), px(era.to)]);
     if (era) toEra(era);
   });
@@ -991,7 +1142,7 @@
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.querySelector(':popover-open')) return seek ? close() : trail ? Theme.on.end() : picked && unpick();
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!way || e.target === slider || e.target.closest('[popover], .side')) return;
+    if (!way || e.target === slider || e.target.closest('[popover], .side, #globe, .whole')) return;
     Bubble.close();
     if (deep && e.shiftKey) return leanBy(-way[1] * 10, -way[0] * 15);
     if (way[0] && e.target.matches('.band')) { e.preventDefault(); return toNext(e.target, way[0]); }
@@ -1013,7 +1164,7 @@
   });
   // 보던 자리와 접은 상태를 기기에 기억한다.
   function remember() {
-    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, low, real, closed, chosen, deep, tilt, turn: turn % 360, ball })); } catch { /* 저장이 막힌 브라우저 */ }
+    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, low, real, closed, chosen, deep, tilt, turn: turn % 360, ball, order, range, trail: trail && { id: trail.theme.id, at: trail.at } })); } catch { /* 저장이 막힌 브라우저 */ }
   }
   addEventListener('pagehide', remember);
   let seen = '';

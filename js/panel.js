@@ -3,8 +3,8 @@
 const Panel = (() => {
   const $ = id => document.getElementById(id), add = Bubble.add;
   const picker = $('picker'), box = $('find'), found = $('found'), world = $('world'), places = $('places');
-  const on = { pick() {}, card() {}, close() {}, choose() {} }; // app.js가 채운다
-  let data = { lands: [], events: [], eras: [], shortcuts: [], entries: [], chosen: null }, shown = null, others = false; // others: 고르지 않은 나라까지 모음에 보이기
+  const on = { pick() {}, card() {}, close() {}, choose() {}, order() {} }; // app.js가 채운다
+  let data = { lands: [], events: [], eras: [], shortcuts: [], entries: [], chosen: null, list: [], order: null }, shown = null, others = false; // others: 고르지 않은 나라까지 모음에 보이기
 
   function item(parent, name, when, press) {
     const el = add(parent, 'button', 'item');
@@ -59,7 +59,7 @@ const Panel = (() => {
   }
   $('shut').addEventListener('click', () => on.close());
 
-  /* ---------- 나라 고르기 ---------- */
+  /* ---------- 나라 고르기와 순서 ---------- */
   // 아무것도 고르지 않은 것이 "모두 보기"다. 그래서 하나도 안 보이는 때는 없다.
   const only = () => data.chosen && ((region, land) => data.chosen.includes(`${region}/${land}`));
   const chooser = $('chooser');
@@ -87,16 +87,102 @@ const Panel = (() => {
       all.type = 'button';
       all.addEventListener('click', () => on.choose(null));
     }
-    for (const region of new Set(entries.map(e => e.region))) {
-      const mine = entries.filter(e => e.region === region), keys = mine.map(e => e.key), n = keys.filter(k => set.has(k)).length;
-      const box = add(chooser, 'fieldset');
-      box.style.setProperty('--c', Layout.strong(mine[0].color));
-      check(box, 'check region', region, n === keys.length, n > 0 && n < keys.length, () => { flip(keys); choices(region); });
-      if (mine.length > 1) for (const e of mine) check(box, 'check', e.name, set.has(e.key), false, () => { flip([e.key]); choices(e.key); }).dataset.key = e.key;
-      box.firstChild.dataset.key = region;
+    const tip = add(chooser, 'p', 'tip', '오른쪽 손잡이를 끌면 순서가 바뀌어요.');
+    if (data.order) {
+      const reset = add(tip, 'button', 'more', '처음 순서로');
+      reset.type = 'button';
+      reset.addEventListener('click', () => { on.order(null); chooser.querySelector('.grab')?.focus({ preventScroll: true }); });
     }
+    const box = add(chooser, 'div', 'order'), home = entries[0]?.region;
+    const row = (cls, key, region) => {
+      const el = add(box, 'div', cls);
+      el.style.setProperty('--c', Layout.strong(entries.find(e => e.region === region).color));
+      if (key) el.dataset.key = key;
+      return el;
+    };
+    const whole = (el, region) => { // 지역 전체를 켜고 끄는 칸
+      const keys = entries.filter(e => e.region === region).map(e => e.key), n = keys.filter(k => set.has(k)).length;
+      check(el, 'check region', region, n === keys.length, n > 0 && n < keys.length, () => { flip(keys); choices(region); }).dataset.key = region;
+      return keys;
+    };
+    const one = (el, e) => { check(el, 'check', e.name, set.has(e.key), false, () => { flip([e.key]); choices(e.key); }).dataset.key = e.key; };
+    if (home && whole(row('row', null, home), home).length > 1) for (const e of entries.filter(e => e.region === home)) one(row('row own', null, home), e);
+    data.list.forEach(({ key, region, land, own }, i) => {
+      const el = row(land ? own ? 'row own' : 'row' : 'row group', key, region), name = land || region;
+      if (land) one(el, entries.find(e => e.key === key)); else whole(el, region);
+      if (i) tool(el, 'top', `${name}, 한국 바로 밑으로`).addEventListener('click', () => shift(key, 0));
+      const grab = tool(el, 'grip', `${name} 순서 바꾸기. 위아래 화살표로도 옮겨요`);
+      grab.classList.add('grab');
+      grab.addEventListener('keydown', e => {
+        const way = { ArrowUp: -1, ArrowDown: 1 }[e.key], { list } = data;
+        if (!way) return;
+        e.preventDefault();
+        const size = land ? 1 : list.filter(t => t.region === region && (!t.land || t.own)).length;
+        let to = way < 0 ? i - 1 : i + size + 1;
+        while (to > 0 && to < list.length && !Layout.canDrop(list, key, to)) to += way;
+        if (to >= 0 && to <= list.length) shift(key, to);
+      });
+      drag(grab, el, key);
+      const many = !land && entries.filter(e => e.region === region).length > 1 && entries.find(e => e.key === `${region}/${HT.MANY}`);
+      if (many) one(row('row own', null, region), many);
+    });
     chooser.scrollTop = at;
     if (focus) [...chooser.querySelectorAll('label')].find(l => l.dataset.key === focus)?.firstChild.focus({ preventScroll: true });
+  }
+  function tool(parent, icon, name) {
+    const el = add(parent, 'button', 'tool');
+    el.type = 'button';
+    el.title = el.ariaLabel = name;
+    el.append(Icon(icon));
+    return el;
+  }
+  // key를 차례의 to번째 앞으로 옮긴다
+  function shift(key, to) {
+    on.order(Layout.moveTo(data.list, key, to));
+    const el = [...chooser.querySelectorAll('.row')].find(r => r.dataset.key === key);
+    el?.querySelector('.grab').focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  // 손잡이를 끌면 놓일 자리를 선으로 보인다. 목록의 끝에 닿으면 목록이 넘어간다
+  function drag(grab, el, key) {
+    let to = null, y = 0, timer = 0, mark = null;
+    const find = () => {
+      const rows = [...chooser.querySelectorAll('.row[data-key]')], { list } = data, r0 = el.parentNode.getBoundingClientRect();
+      let best = null;
+      for (let i = 0; i <= rows.length; i++) {
+        if (!Layout.canDrop(list, key, i)) continue;
+        const line = i < rows.length ? rows[i].getBoundingClientRect().top : rows[rows.length - 1].getBoundingClientRect().bottom;
+        if (!best || Math.abs(line - y) < Math.abs(best.line - y)) best = { i, line };
+      }
+      to = best.i;
+      mark.style.top = best.line - r0.top + 'px';
+    };
+    const roll = () => {
+      const r = chooser.getBoundingClientRect(), by = y < r.top + 90 ? -9 : y > r.bottom - 40 ? 9 : 0;
+      if (by) { chooser.scrollTop += by; find(); }
+      timer = requestAnimationFrame(roll);
+    };
+    grab.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      e.preventDefault();
+      grab.focus({ preventScroll: true });
+      grab.setPointerCapture(e.pointerId);
+      y = e.clientY;
+      mark = add(el.parentNode, 'i', 'drop');
+      for (const r of chooser.querySelectorAll('.row[data-key]')) { const t = data.list.find(t => t.key === r.dataset.key); r.classList.toggle('moving', t.key === key || (!key.includes('/') && t.region === key && t.own)); }
+      find();
+      timer = requestAnimationFrame(roll);
+    });
+    grab.addEventListener('pointermove', e => { if (mark) { y = e.clientY; find(); } });
+    const end = done => () => {
+      if (!mark) return;
+      cancelAnimationFrame(timer);
+      mark.remove();
+      mark = null;
+      if (done) shift(key, to); else choices();
+    };
+    grab.addEventListener('pointerup', end(true));
+    grab.addEventListener('pointercancel', end(false));
   }
   chooser.addEventListener('beforetoggle', e => { if (e.newState === 'open') choices(); });
 

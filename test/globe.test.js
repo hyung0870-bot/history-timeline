@@ -14,6 +14,19 @@ for (const [lat, lon] of [[37, 127], [-33, -70], [0, 179], [80, 10]]) {
 // 가는 길은 처음과 끝이 맞고 가장 짧다(날짜 변경선을 넘어서)
 assert.deepEqual(G.between([10, 170], [10, -170], 1), [10, -170]); const m = G.between([0, 170], [0, -170], 0.5); near(Math.abs(m[1]), 180, 1e-6);
 assert(G.between([0, 0], [0, 180], 0.5).every(Number.isFinite)); near(G.between([20, 30], [20, 30], 0.3)[0], 20);
+// 손으로 돌리기: 잡은 땅이 손을 따라온다. 북쪽은 늘 위
+for (const c of [[37, 127], [-20, -60], [60, 175]]) for (const [x, y] of [[0, 0], [0.3, 0.2], [-0.4, 0.3]]) {
+  const p = G.touch(c, [x, y]), at = G.look(...c)(p); near(at[0], x, 1e-9); near(at[1], y, 1e-9); near(Math.hypot(...p), 1);
+  const to = G.grab(p, [x + 0.15, y - 0.1]), on = G.look(...to)(p); if (Math.abs(to[0]) < 79 && x + 0.15 < Math.hypot(p[0], p[1]) * 0.95) { near(on[0], x + 0.15, 1e-6); near(on[1], y - 0.1, 1e-6); } assert(Math.abs(to[0]) <= 80 && Math.abs(to[1]) <= 180);
+}
+assert(G.touch([0, 0], [3, 4]).every(Number.isFinite));
+// 이름: 사건의 나라와 이웃이 먼저, 겹치지 않고, 공 안에, 뒤편은 없다. 돌리면 땅에 붙어 함께 돈다
+const N = require('../js/globe-names.js'), busan = { at: [35.1, 129], codes: ['KOR', 'JPN'] }, say = (center, o = {}) => G.labels({ names: N, center, spot: busan, r: 200, edge: 200, size: 14, most: 40, wide: s => s.length * 13, ...o });
+for (const c of [[35, 129], [10, 100], [60, -100], [-30, 20], [78, 0]]) { const list = say(c), see = G.look(...c); list.forEach((a, i) => { assert(see(G.unit(N[a.code][1], N[a.code][2]))[2] > 0.29, a.name); list.slice(i + 1).forEach(b => assert(!(a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]), `${a.name} ${b.name}`)); }); }
+assert.deepEqual(say([35, 129], { r: 400, edge: 80, most: 2, size: 14 }).map(l => l.code).sort(), ['JPN', 'KOR']); assert(say([35, 129]).some(l => l.code === 'CHN'));
+for (const r of [60, 90, 150, 250]) { const [k, p] = ['KOR', 'PRK'].map(c => say([35, 129], { r, edge: 60, most: 5, spot: { at: [35.1, 129], codes: ['KOR', 'PRK'] } }).find(l => l.code === c)); assert(k && (!p || p.m[5] < k.m[5]), `북한은 대한민국의 북쪽 ${r}`); }
+ assert(say([35, 129], { most: 5 }).length === 5);
+for (const [code, n] of Object.entries(N)) assert(C[code] && n.length === 4, code); for (const e of T.all(BASE).events) for (const c of e.spot?.codes || []) assert(N[c], `이름 없는 나라 ${c}`);
 // 작은 나라는 다가가고 큰 나라는 그대로
 const close = (...codes) => G.closer(lands, { at: { ISR: [31.5, 35], RUS: [60, 90], GBR: [51.5, 0] }[codes[0]], codes }); assert(close('ISR') > 1.8 && close('RUS') === 1 && close('GBR') > 1.5, [close('ISR'), close('RUS'), close('GBR')].join());
 // 시트: 나라 코드는 모두 아는 나라, 자리 칸이 비었거나 틀려도 사건은 남는다
