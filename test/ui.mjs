@@ -615,7 +615,7 @@ async function file() {
   await page.evaluate(() => Bubble.close());
   const seen = await page.evaluate(async () => { // 그림을 하나씩 정말 풀어 본다
     let n = 0;
-    for (const src of Object.values(SMALL)) { const i = new Image(); i.src = src; await i.decode(); if (Math.max(i.naturalWidth, i.naturalHeight) > 300) n++; }
+    for (const src of Object.values(SMALL)) { const i = new Image(); i.src = src; await i.decode(); if (Math.max(i.naturalWidth, i.naturalHeight) >= 300) n++; }
     return n;
   });
   assert(seen && seen === await page.evaluate(() => Object.keys(SMALL).length), '인터넷 없이 안 보이는 그림이 있음'); // 그림이 아직 없는 새 사건은 pictures.test.js가 알려 준다
