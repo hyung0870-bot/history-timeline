@@ -600,6 +600,16 @@ async function file() {
   assert(asked.every(u => u === url || u.startsWith('https://docs.google.com/')), '다른 파일을 찾음: ' + asked);
   await choose(page, '프랑스 대혁명'); assert.deepEqual(await told(page), expected(periodOf('프랑스 대혁명')));
   assert.match(await page.locator('#source').textContent(), /프로그램에 든 표/);
+  assert(fs.statSync(OUT).size < 12 * 1024 * 1024, '12MB를 넘음');
+  await page.evaluate(() => Bubble.close());
+  const seen = await page.evaluate(async () => { // 그림을 하나씩 정말 풀어 본다
+    let n = 0;
+    for (const src of Object.values(SMALL)) { const i = new Image(); i.src = src; await i.decode(); if (Math.max(i.naturalWidth, i.naturalHeight) > 300) n++; }
+    return n;
+  });
+  assert.equal(seen, EVENTS.length, '인터넷 없이 안 보이는 그림이 있음');
+  await page.evaluate(() => document.querySelector('.card:not([hidden])').click());
+  await page.waitForFunction(() => document.querySelector('#tale figure img')?.naturalWidth > 300);
   await page.screenshot({ path: png('one-file-offline') }); await ctx.close();
   const rows = BASE.사건.map(r => [...r]); rows[1][BASE.사건[0].indexOf('제목')] = '시트에서 온 제목';
   const on = await open(390, 844, { ...BASE, 사건: rows }, null, null, null, url);
