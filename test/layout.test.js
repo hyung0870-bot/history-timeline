@@ -107,4 +107,11 @@ for (const [W, H] of [[1512, 786], [1092, 706], [772, 276], [318, 730], [318, 34
   for (const { e } of items) { const s = L.spread(items, 318, most, false, [e.id]); assert.deepEqual([s.get(e.id).zoom, s.get(e.id).dx], [1, 0], e.title); }
   const it = items.find(i => i.e.title === '정부 수립'); check('고름', items, 318, 342, most, false, L.spread(items, 318, most, false, [it.e.id]), [it.e.id]);
 }
+// 기둥: 세계적인 중요성(합계 × 넓이의 배수)이 클수록 높고, 가장 낮은 것과 높은 것 사이에 있다
+{ const all = require('../js/table.js').all(require('../js/base-data.js')).events, C = require('../js/config.js'), by = [...all].sort((a, b) => a.world - b.world), at = t => L.pillar(all.find(e => e.title === t));
+  by.forEach((e, i) => assert(L.pillar(e) >= C.PILLAR.low && L.pillar(e) <= C.PILLAR.high && (!i || L.pillar(e) >= L.pillar(by[i - 1])), e.title));
+  assert(at('문자 발명') > at('임진왜란') && at('임진왜란') > at('행주 대첩'), '기둥의 차례'); }
+{ // 두 줄 이름(28px)이 든 줄은 이름만큼 높고, 모두 더하면 그대로다
+  const lanes = ['home', ...Array(18).fill('land')].map((kind, i) => ({ kind, size: [70, i % 4 === 3 ? 28 : 14] })), { rows } = L.rows(lanes, 640, 90); rows.forEach((r, i) => assert(r.h >= lanes[i].size[1], `${i} ${r.h}`)); assert(Math.abs(rows.reduce((n, r) => n + r.h, 0) - 640) < 1e-6);
+}
 console.log('배치 시험 통과');

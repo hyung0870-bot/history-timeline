@@ -51,8 +51,37 @@ const Ground = (() => {
   /* grid: 연도 줄, cuts: 시대가 바뀌는 금, rows: 나라 사이의 선, regions: 지역 사이의 선(모두 화면의 두 점)
      ends, set: 시간 범위의 두 선과 범위를 정했는지
      words: [{ text, land: 앞에 옅게 쓸 나라, w: 글 전체의 너비, size, m: 글의 가운데를 판에 눕히는 변환, clear: 0~1 }] */
-  function draw({ grid, cuts, rows, regions, ends, set, thin, words, left }) {
-    api.words = words;
+  // 기둥: 세계에 큰 영향을 준 일일수록 높다. 빛을 받는 왼쪽과 그늘진 오른쪽으로 나눠 둥글게 보인다. 모형이 없으면 위에 구슬
+  function pillars(list) {
+    for (const { foot: [x, y], head: [u, v], w: r, color, bead, faded } of list) {
+      const dim = faded ? 0.35 : 1;
+      g.fillStyle = '#1f2430';
+      g.globalAlpha = 0.16 * dim;
+      g.beginPath();
+      g.ellipse(x + r * 0.5, y + r * 0.1, r * 1.9, r * 0.9, 0, 0, 7);
+      g.fill();
+      g.fillStyle = color;
+      for (const [from, to, a] of [[-1, 0.2, 0.34], [0.2, 1, 0.6]]) {
+        g.globalAlpha = a * dim;
+        g.beginPath();
+        for (const [px, py, k] of [[x, y, from], [x, y, to], [u, v, to], [u, v, from]]) g.lineTo(px + r * k, py);
+        g.fill();
+      }
+      if (!bead) continue;
+      g.globalAlpha = dim;
+      g.beginPath();
+      g.arc(u, v - r, r * 1.7, 0, 7);
+      g.fill();
+      g.fillStyle = '#ffffffa6';
+      g.beginPath();
+      g.arc(u - r * 0.55, v - r * 1.55, r * 0.5, 0, 7);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  function draw({ grid, cuts, rows, regions, ends, set, thin, words, left, posts }) {
+    Object.assign(api, { words, posts });
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.save();
@@ -75,9 +104,11 @@ const Ground = (() => {
       g.globalAlpha = clear;
       g.drawImage(c, -all / 2 - 2 * k, -c.height * k / 2, c.width * k, c.height * k);
     }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pillars(posts);
     g.restore();
     g.globalAlpha = 1;
   }
-  const api = { canvas, size, wide, draw, words: [] }; // words: 지금 그려진 시대 이름(시험에서 본다)
+  const api = { canvas, size, wide, draw, words: [], posts: [] }; // words, posts: 지금 그려진 시대 이름과 기둥(시험에서 본다)
   return api;
 })();

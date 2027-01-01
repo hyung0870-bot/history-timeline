@@ -86,7 +86,7 @@
       const { start, end } = years(get), md = monthDay(get('월일'));
       const score = POINTS.reduce((sum, k) => sum + whole(get, k, 0, 3), 0) + (get('보정') ? whole(get, '보정', -15, 15) : 0);
       const event = {
-        id, ...where(get, lands), start, end, md, score, stars: L.starsOf(score), t: L.time(start, md),
+        id, ...where(get, lands), start, end, md, score, world: Math.max(0, score) * C.BREADTH[whole(get, '넓이', 0, 3)], model: get('모형'), stars: L.starsOf(score), t: L.time(start, md),
         title: needText(get, '제목'), sure: oneOf(get, '연도 확실함', ['확실', '약', '전해짐']),
         field: needText(get, '분야'), line: get('한 줄 설명'), state: oneOf(get, '상태', STATES),
         // 설명 창에만 쓰는 칸. 비어 있거나 열이 없어도 된다.

@@ -52,6 +52,7 @@
 
   /* 연표 전체를 볼 때(1배)의 줄 높이. 모두 더하면 H이고, 맨 윗줄은 카드 한 장(first)이 들어가게 한다.
      counts(테마를 따라갈 때 줄마다의 사건 수)가 있으면 사건이 많은 줄이 높고, 없는 줄은 이름만 보이게 얇다. 그때 first는 줄마다의 가장 높은 카드다.
+     unit은 나라 줄 하나의 높이(1배일 때)이고, 모형과 기둥의 크기를 이것으로 잰다.
      most는 세로로 커지는 한도: 그보다 더 다가가면 줄이 다섯 개쯤 보이는 높이에서 멈추고 연도만 넓어진다. */
   function rows(lanes, H, first, counts) {
     if (counts) {
@@ -61,17 +62,18 @@
       const parts = high.map((h, i) => high.slice(1, i + 1).reduce((a, b) => a + b, 0) / (H - high[0] || 1)); // 맨 윗줄을 뺀 나머지에서 그 줄의 아래 끝이 놓이는 비율
       const head = Math.max(high[0], Math.min(H / 2, Math.max(...parts.map((p, i) => i && counts[i] && p < 1 ? (first[i] - p * H) / (1 - p) : 0)))), squeeze = (H - head) / (H - high[0] || 1); // 어느 줄의 카드도 화면 위로 잘리지 않게
       let y = 0;
-      return { rows: high.map((h, i) => { h = i ? h * squeeze : head; y += h; return { y: y - h, h }; }), most: 1 };
+      return { rows: high.map((h, i) => { h = i ? h * squeeze : head; y += h; return { y: y - h, h }; }), most: 1, unit: Math.min(45, Math.max(25, H * 0.06)) };
     }
     const share = l => l.kind === 'home' ? 2 : l.kind === 'closed' ? 1.5 : 1, sum = list => list.reduce((n, l) => n + share(l), 0);
-    const top = lanes.length > 1 ? Math.min(H / 2, Math.max(first, H * share(lanes[0]) / sum(lanes))) : H, unit = (H - top) / (sum(lanes.slice(1)) || 1);
+    const top = lanes.length > 1 ? Math.min(H / 2, Math.max(first, H * share(lanes[0]) / sum(lanes))) : H, even = (H - top) / (sum(lanes.slice(1)) || 1);
+    const long = lanes.slice(1).filter(l => l.size?.[1] >= even * share(l)), rest = (H - top - long.reduce((n, l) => n + l.size[1] + 1, 0)) / (sum(lanes.slice(1).filter(l => !long.includes(l))) || 1), fits = long.length && rest >= 20, unit = fits ? rest : even; // 두 줄 이름이 줄보다 조금 높으면 그 줄만 이름이 들어가게 높인다
     let y = 0;
-    const out = lanes.map((l, i) => { const h = i ? unit * share(l) : top, row = { y, h }; y += h; return row; });
-    return { rows: out, most: Math.min(9, Math.max(2.5, H / 5 / (unit || H))) };
+    const out = lanes.map((l, i) => { const h = i ? fits && long.includes(l) ? l.size[1] + 1 : unit * share(l) : top, row = { y, h }; y += h; return row; });
+    return { rows: out, most: Math.min(9, Math.max(2.5, H / 5 / (unit || H))), unit: unit || H / 8 };
   }
   const grow = (zoom, most) => Math.min(zoom, most);
-  // 평면에서 모형이 서는 높이. 줄이 커지는 것보다 천천히 커져서, 한번 잡은 자리가 겹치지 않는다
-  const stand = (it, v) => (it.stand || 0) * v ** 0.75;
+  // 평면에서 모형이 서는 높이. 줄이 커지는 만큼만 커져서, 한번 잡은 자리가 겹치지 않는다
+  const stand = (it, v) => (it.stand || 0) * v;
 
   /* 어느 배율에서 어느 카드가 나올지 한꺼번에 정한다. items: [{ e, h: 카드 높이, y, rowH: 1배일 때 줄의 자리와 높이 }]
      결과: Map(사건 id → { zoom: 나오는 배율, f: 줄 안의 세로 자리 0~1(꼭지), dx: 비켜 앉은 만큼 }). 끝까지 자리가 없으면 빠진다.
@@ -88,7 +90,8 @@
         if (seats.has(it.e.id) || (6 - it.e.stars > level + 1 && !pins.includes(it.e.id))) continue; // 빈자리가 있으면 한 단계만 먼저
         const room = it.rowH * v, need = it.h + stand(it, v) + C.POINT + 2, tips = [];
         for (let y = room - 3; y - need >= C.STRIP; y -= need / 2) tips.push(y / room); // 줄이 넉넉하면 시대 이름 아래에 층층이
-        if (!tips.length) tips.push(0.8, 0.4, (room - 3) / room); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
+        if (tips.length) tips.push((C.STRIP + need) / room); // 아랫줄의 카드가 올라와 있으면 그 위로
+        else tips.push(...need <= room ? [need / room] : [], 0.8, 0.4, (room - 3) / room); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
         seek: for (const f of tips) for (const dx of SHIFTS) {
           const b = box(it, f, dx);
           if (b.y < b.h - 2 || taken.some(o => Math.abs(o.x - b.x) < C.SLOT && o.y - o.h < b.y && b.y - b.h < o.y)) continue;
@@ -156,6 +159,9 @@
     })];
   }
 
+  // 3D의 기둥 높이(나라 줄의 높이가 1). 세계에 큰 영향을 준 일일수록 높다
+  const pillar = ({ world }) => C.PILLAR.low + (C.PILLAR.high - C.PILLAR.low) * Math.min(1, world / C.PILLAR.top);
+
   // 사건이나 시대가 놓일 줄의 번호. 지금 보일 줄이 없으면 -1.
   function laneFor(lanes, item) {
     const mine = item.land ? lanes.findIndex(l => l.region === item.region && l.land === item.land) : -1;
@@ -176,6 +182,6 @@
     return near.sort((a, b) => a.w - b.w || a.off - b.off)[0]?.era;
   }
 
-  const api = { eraAt, time, place, yearAt, yearAtPlace, strong, starsOf, inside, cardX, levelOf, rows, grow, stand, spread, bundle, orderOf, canDrop, moveTo, lanesOf, laneFor };
+  const api = { eraAt, time, place, yearAt, yearAtPlace, strong, starsOf, inside, cardX, levelOf, rows, grow, stand, spread, bundle, orderOf, canDrop, moveTo, lanesOf, laneFor, pillar };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);

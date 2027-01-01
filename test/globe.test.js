@@ -27,6 +27,8 @@ assert.deepEqual(say([35, 129], { r: 400, edge: 80, most: 2, size: 14 }).map(l =
 for (const r of [60, 90, 150, 250]) { const [k, p] = ['KOR', 'PRK'].map(c => say([35, 129], { r, edge: 60, most: 5, spot: { at: [35.1, 129], codes: ['KOR', 'PRK'] } }).find(l => l.code === c)); assert(k && (!p || p.m[5] < k.m[5]), `북한은 대한민국의 북쪽 ${r}`); }
  assert(say([35, 129], { most: 5 }).length === 5);
 for (const [code, n] of Object.entries(N)) assert(C[code] && n.length === 4, code); for (const e of T.all(BASE).events) for (const c of e.spot?.codes || []) assert(N[c], `이름 없는 나라 ${c}`);
+// 다가가서 가운데가 공 밖인 나라도, 보이는 땅에 이름이 적힌다. 이어진 사건의 나라가 먼저: 임진왜란에는 일본과 중국
+{ const spot = { at: [35.1, 129], codes: ['KOR', 'PRK'], kin: ['JPN', 'CHN'] }, near = G.closer(lands, spot), list = say(spot.at, { spot, r: 130 * near, edge: 130, most: 5, lands }).map(l => l.code); for (const c of ['KOR', 'PRK', 'JPN', 'CHN']) assert(list.includes(c), list.join()); }
 // 작은 나라는 다가가고 큰 나라는 그대로
 const close = (...codes) => G.closer(lands, { at: { ISR: [31.5, 35], RUS: [60, 90], GBR: [51.5, 0] }[codes[0]], codes }); assert(close('ISR') > 1.8 && close('RUS') === 1 && close('GBR') > 1.5, [close('ISR'), close('RUS'), close('GBR')].join());
 // 시트: 나라 코드는 모두 아는 나라, 자리 칸이 비었거나 틀려도 사건은 남는다

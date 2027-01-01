@@ -138,7 +138,7 @@ button.name:focus-visible { outline-offset: -3px; }
 /* 자리가 없어 묶은 사건. 보이는 것은 작아도 누르는 곳은 44px */
 .chip { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 .chip span {
-  position: absolute; right: 5px; bottom: 11px; min-width: 30px; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 9px;
+  position: absolute; right: 5px; bottom: 11px; min-width: 30px; padding: 0 3px; height: 18px; line-height: 18px; border-radius: 9px;
   text-align: center; background: var(--tint); color: var(--accent); font-weight: 600; transition: background-color .15s;
 }
 .chip:hover span { background: #d6e0f4; }
@@ -166,6 +166,7 @@ button.name:focus-visible { outline-offset: -3px; }
   border-radius: 18px; background: var(--tint); color: var(--accent); font-size: 15px; font-weight: 500; line-height: 1.35; text-align: center; text-wrap: balance; box-shadow: var(--lift); pointer-events: none; opacity: 0; transition: opacity .15s;
 }
 .note.on { opacity: 1; }
+.deep .note { top: 62px; bottom: auto; } /* 3D에서는 아래쪽에 연도가 있어서 위에 */
 
 /* 늘 보이는 아래쪽: 전체에서 지금 보는 곳과 연도 눈금 */
 .foot { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(var(--axis) + var(--whole)); background: #fff; pointer-events: none; }

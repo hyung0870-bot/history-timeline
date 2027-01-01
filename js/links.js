@@ -1,5 +1,5 @@
 'use strict';
-// 카드 위에 겹치는 그림: 관계선과 까닭, 3D의 기둥. 자리 계산은 app.js와 space.js가 한다.
+// 카드 위에 겹치는 그림: 관계선과 까닭, 3D에서 모형과 카드를 잇는 선. 자리 계산은 app.js와 space.js가 한다.
 const Links = (() => {
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d'), notes = new Map();
   canvas.className = 'lines';
@@ -12,19 +12,15 @@ const Links = (() => {
   }
 
   function posts(list) {
-    for (const { foot, head, color, faint, from } of list) { // from: 모형이 서 있으면 기둥은 그 꼭대기에서
-      g.globalAlpha = faint ? 0.35 : 0.75;
-      g.strokeStyle = g.fillStyle = color;
+    for (const { head, color, from } of list) { // 기둥 위의 모형이나 구슬에서 카드까지
+      if (head[1] >= from[1]) continue; // 카드가 화면 위쪽에 막혀 더 낮게 앉았다
+      g.globalAlpha = 0.75;
+      g.strokeStyle = color;
       g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(...from || foot);
+      g.moveTo(...from);
       g.lineTo(...head);
       g.stroke();
-      if (from) continue;
-      g.beginPath();
-      g.ellipse(foot[0], foot[1], 3.5, 2.2, 0, 0, 7);
-      g.fill();
-      if (faint) { g.beginPath(); g.arc(head[0], head[1], 3, 0, 7); g.fill(); }
     }
     g.globalAlpha = 1;
   }

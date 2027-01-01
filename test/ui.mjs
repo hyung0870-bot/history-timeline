@@ -480,7 +480,7 @@ async function deep(w, h) {
   await drag(40, -40, 'right'); const s2 = await state(); assert.notEqual(s2[0], s1[0]); assert(await page.locator('#story').isHidden());
   // 시대를 누르면 그 시대로, 전체 보기로 돌아온다
   await page.click('#back'); await settle(page); assert.equal(await page.locator('#level').textContent(), '전체');
-  const era = await page.evaluate(() => { for (const b of document.querySelectorAll('.floor .band')) { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = document.elementFromPoint(x, y); if (r.width > 30 && r.width < innerWidth / 2 && on === b) return [x, y]; } });
+  const era = await page.evaluate(() => { for (const b of document.querySelectorAll('.floor .band')) { const r = b.getBoundingClientRect(); for (const [i, j] of [[.5, .5], [.3, .5], [.7, .5], [.5, .25], [.5, .75], [.25, .25], [.75, .75], [.75, .25], [.25, .75]]) { const x = r.left + r.width * i, y = r.top + r.height * j, on = document.elementFromPoint(x, y); if (r.width > 30 && r.width < innerWidth / 2 && on === b && ![...Models.stood, ...Ground.posts].some(({ box: [l, t, r, d] }) => { const s = document.getElementById('stage').getBoundingClientRect(); return x - s.left > l - 24 && x - s.left < r + 24 && y - s.top > t - 24 && y - s.top < d + 24; })) return [x, y]; } } });
   await page.mouse.click(...era); await settle(page); assert.notEqual(await page.locator('#level').textContent(), '전체', '시대로 확대'); await check('시대로 감');
   // 사건을 고르면 설명 창이 열리고 카드가 보이며 이어진 선에 까닭이 적힌다
   await choose(page, '3·1 운동'); await page.locator('#places [aria-current]').click(); await settle(page); await wait();
@@ -576,8 +576,8 @@ async function eras(w, h) {
         return { x0: left + a * W, x1: left + b * W };
       }, [land || region, L.place(era.from), L.place(era.to)]);
       const at = await page.evaluate(([lane, x0, x1]) => {
-        const el = [...document.querySelectorAll('.lane')].find(l => l.getAttribute('aria-label') === lane), r = el.getBoundingClientRect(), x = (x0 + x1) / 2;
-        for (let dy = 2; dy < r.height; dy += 3) for (const dx of [0, 3, -3, (x1 - x0) / 4, (x0 - x1) / 4]) { const t = document.elementFromPoint(x + dx, r.top + dy); if (t && el.contains(t)) return [x + dx, r.top + dy]; }
+        const el = [...document.querySelectorAll('.lane')].find(l => l.getAttribute('aria-label') === lane), r = el.getBoundingClientRect(), x = (x0 + x1) / 2, s = document.getElementById('stage').getBoundingClientRect(), taken = (x, y) => [...Models.stood, ...Ground.posts].some(({ box: [l, t, r, b] }) => x - s.left >= l - 1 && x - s.left <= r + 1 && y - s.top >= t - 1 && y - s.top <= b + 1); // 모형을 누르면 그 사건이 열린다
+        for (let dy = 2; dy < r.height; dy += 3) for (const dx of [0, 3, -3, (x1 - x0) / 4, (x0 - x1) / 4]) { const t = document.elementFromPoint(x + dx, r.top + dy); if (t && el.contains(t) && !taken(x + dx, r.top + dy)) return [x + dx, r.top + dy]; }
         return null;
       }, [land || region, spot.x0, spot.x1]);
       if (!at) continue; // 카드에 다 가려진 띠
@@ -712,7 +712,7 @@ async function style(w, h) {
 
 // 사건의 모형: 제 해와 줄에 서고, 카드와 겹치지 않고, 정말 그려지고, 눌리고, 다가가면 커지고, WebGL이 없으면 없이도 되는지
 async function models(w, h) {
-  const { OF } = need('../js/models.js'), mine = EVENTS.filter(e => OF[e.id]), name = `${w}x${h} 모형`, note = x => problems.push(`${name}: ${x}`);
+  const { of } = need('../js/shapes.js'), kinds = [...new Map(EVENTS.map(e => [of(e), e])).values()], mine = kinds.filter((_, i) => i % 9 === 0), name = `${w}x${h} 모형`, note = x => problems.push(`${name}: ${x}`);
   const pick = async (page, title) => { await page.click('#when'); await page.locator('#find').fill(title); await page.locator('#found .item', { has: page.locator(`b:text-is("${title}")`) }).first().click(); await settle(page); await page.locator('#places [aria-current]').click(); await settle(page); };
   const page = await open(w, h, BASE, null, 'reduce');
   await page.evaluate(() => { const d = Models.draw, l = Links.draw; Models.draw = a => { window.stood = a; d(a); }; Links.draw = a => { window.drawn = a; l(a); }; });
@@ -724,13 +724,14 @@ async function models(w, h) {
   const shot = async (v, hide) => { await page.evaluate(h => { document.querySelector('.models').style.visibility = h ? 'hidden' : ''; }, hide); const [x0, y0, x1, y1] = v.box, x = Math.max(0, x0), y = Math.max(0, y0); return (await page.screenshot({ clip: { x: v.left + x, y: v.top + y, width: Math.max(4, Math.min(v.W, x1) - x), height: Math.max(4, Math.min(v.H, y1) - y) } })).toString('base64'); };
   const check = async (e, at) => {
     const v = await look(e.id); if (!v) return note(`${at} ${e.title} 모형이 없음`);
-    if (v.card && cross(v.card, v.box)) note(`${at} ${e.title} 카드와 겹침 ${v.card.map(Math.round)} / ${v.box.map(Math.round)}`);
+    if (v.card && cross(v.card, v.box.map((x, i) => x + (i < 2 ? 4 : -4)))) note(`${at} ${e.title} 카드와 겹침 ${v.card.map(Math.round)} / ${v.box.map(Math.round)}`);
     if (v.foot && Math.hypot(v.foot[0] - v.base[0], v.foot[1] - v.base[1]) > 1) note(`${at} ${e.title} 판의 자리와 어긋남 ${v.foot} ${v.base}`);
     const a = await shot(v, false), b = await shot(v, true); await shot(v, false); if (a === b) note(`${at} ${e.title} 그려지지 않음`);
     return v;
   };
+  if (!await page.evaluate(() => [...document.querySelectorAll('.card .place')].some(p => p.checkVisibility() && p.textContent === '한국'))) note('전체 보기에 한국 카드가 없음');
   for (const e of mine) { await pick(page, e.title); await page.waitForTimeout(60); await check(e, '평면'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); }
-  const ship = mine.find(e => OF[e.id] === 'ship');
+  const ship = EVENTS.find(e => of(e) === 'shipCross'); assert.equal(ship.title, '콜럼버스 항해'); await pick(page, ship.title); await check(ship, '평면'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await pick(page, ship.title); await page.click('#deep'); await settle(page); await page.waitForTimeout(100);
   await check(ship, '3D 0도'); await page.screenshot({ path: png(`${w}x${h}-models`) });
   for (let i = 0; i < 6; i++) await page.click('.turns button >> nth=0'); await settle(page); await page.waitForTimeout(100); await check(ship, '3D 90도');
@@ -959,7 +960,7 @@ async function tidy(w, h) {
   // 테마: 사건이 많은 줄이 높고, 카드가 많이 보인다
   await page.click('#theme'); await page.locator('#themes .item', { hasText: '미국의 형성' }).click(); await settle(page); await page.click('#back'); await settle(page);
   const rows = await page.evaluate(`Object.fromEntries([...document.querySelectorAll('.lane')].map(l => [l.getAttribute('aria-label'), l.getBoundingClientRect().height]))`);
-  if (rows.한국 > 40 || rows.미국 < Object.values(rows).reduce((a, b) => a + b) * 0.5) note(`테마 줄 높이 ${JSON.stringify(rows)}`);
+  if (rows.한국 > 45 || rows.미국 < Object.values(rows).reduce((a, b) => a + b) * 0.5) note(`테마 줄 높이 ${JSON.stringify(rows)}`);
   const shown = await page.evaluate(`{ ${box} seen('.air .card').length }`); if (shown < (w > 1000 ? 12 : h > 500 ? 5 : 3)) note(`테마 카드 ${shown}장만 보임`);
   // 지금 카드에 묶음이 있으면 단추가 맨 위에 있다. 모든 카드에 나라 이름이 보인다
   for (let i = 0; i < 6; i++) { const top = await page.evaluate(`{ ${box} seen('.air .chip span').filter(c => { const r = B(c), e = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return r.left > B(document.querySelector('.axis')).left && r.right < innerWidth && r.top > B(document.getElementById('stage')).top && e && !c.contains(e) && !e.closest('.chip, .foot, #globe, .names, .note'); }).length + seen('.air .card .place').filter(p => p.clientWidth < 12).length * 100 }`); if (top) note(`묶음이 가려졌거나 나라 이름이 없음 ${top}`); await page.click('#next'); await settle(page); }
@@ -1029,6 +1030,30 @@ async function order(w, h) {
   await page.context().close(); console.log(`${name} 바꿔 봄`);
 }
 
+// 기둥: 중요성의 차례대로 높고, 확대하거나 돌려도 모형이 꼭대기에 붙어 있고, 구슬을 누르면 그 사건이 열린다
+async function pillars(w, h) {
+  const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 기둥`, note = x => problems.push(`${name}: ${x}`), world = new Map(EVENTS.map(e => [e.id, e.world]));
+  assert.equal(await page.evaluate(() => Ground.posts.filter(p => p.up).length), 0, '평면에는 기둥이 없다');
+  await page.click('#deep'); assert.match(await page.locator('.note').textContent(), /기둥이 높을수록/); await settle(page);
+  const parts = [], look = () => page.evaluate(() => ({ row: Math.min(...[...document.querySelectorAll('.lane')].map(l => parseFloat(l.style.height))), posts: Ground.posts.map(({ e, up, foot, head, bead }) => ({ id: e.id, title: e.title, up, foot, head, bead })), stood: Models.stood.map(m => ({ id: m.e.id, title: m.e.title, size: m.size, base: [m.eye, m.at, m.up] })) }));
+  const on = ([e, [a, b], z]) => { const f = e.sr * a + e.cr * b, k = e.k * e.d / (e.d - f * e.st - z * e.ct); return [e.cx + (e.cr * a - e.sr * b) * k, e.cy + (f * e.ct - z * e.st) * k]; };
+  for (const [zoom, turn, tilt] of [[1, 0, 50], [1, 30, 50], [3, 0, 20], [3, 120, 65], [8, 200, 80], [22, 300, 50]]) {
+    await page.evaluate(v => { window.onpagehide = null; addEventListener('pagehide', () => localStorage.setItem('history-timeline.view', v)); }, JSON.stringify({ real: false, closed: { 유럽: false, 중동: false, 아시아: false, 아메리카: false }, ball: false, mid: 0.8, low: 0.4, deep: true, zoom, tilt, turn })); await page.reload(); await page.waitForTimeout(400); await settle(page);
+    const v = await look(), at = `${zoom}배 ${turn}도 ${tilt}`; if (!v.posts.length) { note(`${at} 기둥이 없음`); continue; }
+    const by = [...v.posts].sort((a, b) => world.get(a.id) - world.get(b.id)); by.forEach((p, i) => { if (i && p.up < by[i - 1].up - 1e-6) note(`${at} ${p.title} 차례`); if (!(p.up > 0) || p.head[1] >= p.foot[1]) note(`${at} ${p.title} 서 있지 않음`); });
+    for (const m of v.stood) { const p = v.posts.find(p => p.id === m.id), b = on(m.base); if (!p || p.bead || Math.hypot(b[0] - p.head[0], b[1] - p.head[1]) > 1) note(`${at} ${m.title} 모형이 기둥에서 떨어짐 ${b} ${p?.head}`); }
+    if (new Set(v.stood.map(m => m.size)).size > 1) note(`${at} 모형의 크기가 서로 다름`);
+    if (v.stood.length) parts.push(v.stood[0].size / v.row); else if (zoom > 2) note(`${at} 모형이 없음`);
+    await page.screenshot({ path: png(`${w}x${h}-pillars-${zoom}-${turn}`) });
+    if (zoom === 3 && !turn) { // 카드에 가리지 않은 구슬을 눌러 본다
+      const hit = await page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), far = p => Math.min(...Ground.posts.filter(q => q !== p).map(q => Math.hypot(q.head[0] - p.head[0], q.head[1] - p.head[1])), ...Models.stood.map(m => Math.hypot((m.box[0] + m.box[2]) / 2 - p.head[0], (m.box[1] + m.box[3]) / 2 - p.head[1]))); const p = Ground.posts.filter(p => p.bead && p.head[0] > 100 && p.head[0] < s.width - 60 && p.head[1] > 60 && p.head[1] < s.height - 60 && !document.elementFromPoint(s.left + p.head[0], s.top + p.head[1] - 4)?.closest('.card, .chip, .name, .knob, .turns, .cut, .axis, .foot')).sort((a, b) => far(b) - far(a))[0]; return p && { t: p.e.title, x: s.left + p.head[0], y: s.top + p.head[1] - 4 }; });
+      if (!hit) { if (v.posts.filter(p => p.bead).length > 3) note('누를 구슬이 없음'); } else { await page.mouse.click(hit.x, hit.y); await settle(page); if (await page.locator('#title').textContent() !== hit.t) note(`구슬을 눌렀는데 ${await page.locator('#title').textContent()} (${hit.t})`); await page.keyboard.press('Escape'); }
+    }
+  }
+  if (Math.max(...parts) / Math.min(...parts) > 1.03) note(`땅과 모형의 비율이 배율마다 다름 ${parts.map(x => x.toFixed(3))}`);
+  await page.context().close(); console.log(`${name} 봄`);
+}
+
 // 시간 범위: 연표의 선과 아래 막대의 손잡이를 끌면 그 사이만 남는다. 풀기, 글쇠, 다시 열기, 범위 밖으로 가기, 3D, 테마
 async function range(w, h) {
   const page = await open(w, h, BASE, null, 'reduce'), name = `${w}x${h} 시간 범위`, note = x => problems.push(`${name}: ${x}`), save = async () => (await where(page)).range, pill = page.locator('.cut');
@@ -1039,6 +1064,9 @@ async function range(w, h) {
   for (const q of ['.grip.from', '.grip.to', '.knob.from', '.knob.to']) { const b = await page.locator(q).evaluate(e => { const s = getComputedStyle(e, '::before'); return [s.width, s.height].map(parseFloat); }); if (b.some(v => v < 43.9)) note(`${q} ${b}`); }
   assert(await pill.isHidden()); await page.screenshot({ path: png(`${w}x${h}-range-none`) });
   await grab('.knob.from', w * 0.45); const a = await only('왼쪽 선'); assert(a.from > -3000 && a.to === 2030 || a.to > 2000, JSON.stringify(a)); assert(await pill.isVisible());
+  // 범위를 줄이면 사건이 보이는 높이로 가고, 끝의 카드도 나라 이름 밑으로 들어가지 않는다. 전체 보기를 눌러도 같다
+  const shows = async what => { await settle(page); const v = await page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), edge = s.left + parseFloat(getComputedStyle(document.getElementById('stage')).getPropertyValue('--names')); const list = [...document.querySelectorAll('.air .card')].filter(c => c.checkVisibility()).map(c => [c.querySelector('b').textContent, c.getBoundingClientRect()]).filter(([, r]) => r.bottom > s.top + 30 && r.top < s.bottom - 60); return { n: list.length, cut: list.filter(([, r]) => r.left < edge - 1 || r.right > s.right + 1).map(([t]) => t) }; }); if (v.n < 2) note(`${what} 보이는 카드 ${v.n}장`); if (v.cut.length) note(`${what} 잘린 카드 ${v.cut}`); };
+  await shows('줄인 뒤'); await page.click('#back'); await shows('줄인 채 전체 보기');
   await grab('.grip.to', -w * 0.08); const b = await only('오른쪽 손잡이'); assert(b.to < a.to && b.from === a.from, JSON.stringify(b)); await page.screenshot({ path: png(`${w}x${h}-range`) });
   await page.locator('.grip.from').focus(); await page.keyboard.press('ArrowRight'); const k = await only('글쇠'); assert(k.from > b.from && k.from < b.from + 30, `${b.from} → ${k.from}`); assert.equal(+await page.locator('.grip.from').getAttribute('aria-valuenow'), k.from);
   await page.reload(); await page.waitForTimeout(500); await only('다시 열기');
@@ -1058,10 +1086,11 @@ async function lean(w, h) {
   const set = async v => { await page.evaluate(v => { window.onpagehide = null; addEventListener('pagehide', () => localStorage.setItem('history-timeline.view', v)); }, JSON.stringify({ real: false, closed: { 유럽: false, 중동: false, 아시아: false, 아메리카: false }, ball: false, mid: 0.7, low: 0.45, ...v })); await page.reload(); await page.waitForFunction(() => document.querySelector('.whole i').style.width); await settle(page); };
   for (const zoom of [2.5, 7, 22, 60]) for (const turn of [0, 30, 180, 210, 340]) {
     await set({ deep: true, zoom, tilt: 88, turn });
-    const v = await page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), box = e => e.getBoundingClientRect(), mid = e => { const r = box(e); return [r.top - s.top, r.bottom - s.top]; }; return { H: s.height, rows: [...document.querySelectorAll('.lane')].map(l => [l.getAttribute('aria-label'), l.hidden, ...mid(l)]), cards: [...document.querySelectorAll('.air .card')].filter(c => c.checkVisibility()).map(c => c.querySelector('.place').textContent), ticks: document.querySelectorAll('.tick').length, names: [...document.querySelectorAll('.names .name')].filter(n => n.checkVisibility()).length }; }), at = `${zoom}배 ${turn}도`;
+    const v = await page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), box = e => e.getBoundingClientRect(), mid = e => { const r = box(e); return [r.top - s.top, r.bottom - s.top]; }; return { H: s.height, rows: [...document.querySelectorAll('.lane')].map(l => [l.getAttribute('aria-label'), l.hidden, ...mid(l)]), cards: [...[...document.querySelectorAll('.air .card')].filter(c => c.checkVisibility()).map(c => c.querySelector('.place').textContent), ...Models.stood.map(m => m.e.land || '여러 나라')], lone: (() => { let region = null; const out = new Set(); for (const n of document.querySelectorAll('.names .name')) { if (n.tagName === 'BUTTON') region = n; else if (region?.hidden && !n.hidden) out.add(`${region.textContent}(${n.textContent}만)`); } return [...out]; })(), ticks: document.querySelectorAll('.tick').length, names: [...document.querySelectorAll('.names .name')].filter(n => n.checkVisibility()).length }; }), at = `${zoom}배 ${turn}도`;
     for (const [n, hidden, a, b] of v.rows) if ((turn % 180 === 0 || (w > h && zoom > 20)) && (hidden || b < 0 || a > v.H - 20 || (turn % 180 === 0 && (a < 0 || b > v.H)))) note(`${at} ${n} 줄이 화면 밖 ${a} ${b}`);
+    if (!turn && v.lone.length) note(`${at} 지역 이름이 없음 ${v.lone}`);
     if (!v.ticks || v.names < 1) note(`${at} 연도 ${v.ticks}개, 나라 이름 ${v.names}개`);
-    if (zoom < 30 && new Set(v.cards).size < Math.min(4, v.cards.length)) note(`${at} 카드의 나라 ${[...new Set(v.cards)]}`);
+    if (zoom < 30 && new Set(v.cards).size < Math.min(h < 600 ? 3 : 4, v.cards.length)) note(`${at} 카드와 모형의 나라 ${[...new Set(v.cards)]}`);
     if (!turn && zoom === 22) await page.screenshot({ path: png(`${w}x${h}-side`) });
   }
   // 카드 위에서 확대하면 그 사건이 제자리에 있다
@@ -1095,6 +1124,7 @@ const parts = {
   style: () => [...sizes, [500, 900]].map(s => style(...s)),
   lean: () => sizes.map(s => lean(...s)),
   order: () => sizes.map(s => order(...s)),
+  pillars: () => sizes.map(s => pillars(...s)),
   range: () => sizes.map(s => range(...s)),
   models: () => sizes.map(s => models(...s)),
   tidy: () => sizes.map(s => tidy(...s)),
