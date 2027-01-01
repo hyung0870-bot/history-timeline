@@ -131,6 +131,7 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .axis { position: absolute; left: var(--names); right: 0; top: 4px; bottom: 0; }
 .deep .axis { top: 0; }
 .tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid var(--soft); height: 5px; }
+.axis.askew .tick { border-color: transparent; }
 .tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */

@@ -11,19 +11,43 @@
       const far = sr * a + cr * b, s = k * d / (d - far * st - z * ct);
       return [cx + (cr * a - sr * b) * s, cy + (far * ct - z * st) * s, s];
     };
-    const farAt = sy => { const y = (sy - cy) / k; return y / (ct + y * t); };
+    const farAt = sy => { const y = Math.max((sy - cy) / k, t ? (0.05 - ct) / t : -Infinity); return y / (ct + y * t); }; // 지평선 위는 아주 먼 곳으로 친다
     // 화면의 점 아래에 있는 판의 점
     const from = (sx, sy) => { const f = farAt(sy), g = (sx - cx) / k * (1 - f * t); return [cr * g + sr * f, cr * f - sr * g]; };
-    // 가로줄 b가 화면의 세로선 sx와 만나는 a, 세로줄 a가 화면의 가로선 sy와 만나는 b
-    const across = (sx, b) => { const x = (sx - cx) / k; return (x * (1 - cr * b * t) + sr * b) / (cr + x * sr * t); };
+    // 세로줄 a가 화면의 가로선 sy와 만나는 b. 거의 옆으로 돌렸을 때는 쓰지 않는다
     const down = (sy, a) => (farAt(sy) - sr * a) / cr;
     // 왼쪽 위가 판의 (ox, oy)인 요소를 그 자리에 눕히는 CSS 값
     const matrix = (ox, oy) => {
       const [px, py, p0, g0, f0] = [-sr * t, -cr * t, 1 - (sr * ox + cr * oy) * t, cr * ox - sr * oy, sr * ox + cr * oy];
       return `matrix3d(${[k * cr + cx * px, k * sr * ct + cy * px, 0, px, -k * sr + cx * py, k * cr * ct + cy * py, 0, py, 0, 0, 1, 0, k * g0 + cx * p0, k * f0 * ct + cy * p0, 0, p0]})`;
     };
-    return { to, from, across, down, matrix, ahead: (a, b) => 1 - (sr * a + cr * b) * t > 0.1, up: st * k, flat: ct };
+    return { to, from, down, matrix, ahead: (a, b) => 1 - (sr * a + cr * b) * t > 0.1, near: (a, b) => sr * a + cr * b, up: st * k, right: [cr, sr], below: [-sr, cr] }; // right, below: 판의 오른쪽과 아래가 화면에서 가는 쪽
   }
+
+  // 볼록한 조각(점들)을 네모 [x0, y0, x1, y1] 안만 남기고 자른다.
+  function cut(shape, box) {
+    for (const [i, edge, sign] of [[0, box[0], 1], [1, box[1], 1], [0, box[2], -1], [1, box[3], -1]]) {
+      const next = [];
+      shape.forEach((p, n) => {
+        const q = shape[(n + 1) % shape.length], a = (p[i] - edge) * sign, b = (q[i] - edge) * sign;
+        if (a >= 0) next.push(p);
+        if (a * b < 0) next.push([0, 1].map(j => j === i ? edge : p[j] + (q[j] - p[j]) * a / (a - b)));
+      });
+      shape = next;
+    }
+    return shape;
+  }
+  // 볼록한 조각을 i번째 값이 v인 선이 지나는 동안, 다른 값이 어디에서 어디까지인지. 안 지나면 null.
+  function chord(shape, i, v) {
+    let [lo, hi] = [Infinity, -Infinity];
+    shape.forEach((p, n) => {
+      const q = shape[(n + 1) % shape.length], [a, b] = [p[i] - v, q[i] - v];
+      if (a * b > 0) return;
+      for (const t of a === b ? [0, 1] : [a / (a - b)]) { const o = p[1 - i] + (q[1 - i] - p[1 - i]) * t; lo = Math.min(lo, o); hi = Math.max(hi, o); }
+    });
+    return lo <= hi ? [lo, hi] : null;
+  }
+  const range = (shape, i) => [Math.min(...shape.map(p => p[i])), Math.max(...shape.map(p => p[i]))];
 
   const cross = (a, b, pad = 0) => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad;
 
@@ -61,6 +85,6 @@
     });
   }
 
-  const api = { camera, settle, cross, arc, bend };
+  const api = { camera, cut, chord, range, settle, cross, arc, bend };
   if (typeof module !== 'undefined') module.exports = api; else root.Space = api;
 })(this);

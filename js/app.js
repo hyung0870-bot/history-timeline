@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), add = Bubble.add;
   const stage = $('stage'), slider = $('zoom');
   const AXIS = 22, WHOLE = 4, PINNED = 24, { POINT } = HT; // css/style.css의 높이와 같다
-  const LEAN = 50, LOW = 35, HIGH = 60, SIDE = 18; // 3D: 처음 기울기, 기울기의 양 끝, 돌리는 한도(도)
+  const LEAN = 50, LOW = 0, HIGH = 72; // 3D: 처음 기울기, 기울기의 양 끝(도). 돌리기는 끝이 없다
   const MAX = HT.SCALES[HT.SCALES.length - 1];
   const SAVE = 'history-timeline.table', VIEW = 'history-timeline.view';
 
@@ -11,7 +11,8 @@
   // 연표는 큰 판 한 장이다. 전체를 볼 때의 크기가 W×H(눈금과 이름 칸을 뺀 화면)이고, 다가가면 가로는 W*zoom, 세로는 H*grow()로 커진다.
   let lanes = [], items = [], seats = new Map(), W = 0, H = 0, most = 1, small = false, names = 0, wide = 0, tall = 0;
   let homes = new Map(); // 이어진 사건 번호 → 줄
-  let deep = false, tilt = LEAN, turn = 0, cam = null, fit = 1, step = 0, bars = null, heading = null, pivot = null; // 카메라, 3D에서 판이 다 들어오는 배율, 별 하나의 높이, 돌리는 축
+  let deep = false, tilt = LEAN, turn = 0, cam = null, fit = 1, step = 0, bars = null, heading = null, pivot = null; // 카메라, 3D에서 판이 다 들어오는 배율, 별 하나의 높이, 돌리는 동안 보이는 축
+  let hub = null; // 돌리는 중심: 마지막으로 확대하거나 축소한 판의 자리 [가로, 세로]. 없으면 화면 가운데
   let zoom = 1, mid = 0.5, low = 0.5, real = false, frame = 0, glide = 0; // mid, low: 화면 가운데에 온 판의 자리(가로와 세로, 0~1)
   let picked = null, seek = null; // 고른 시기(World.period), 설명 창을 연 사건. 둘은 묶이지 않고 늘 카드로 보인다.
   const pins = () => [seek?.id, picked?.item.id].filter(Boolean);
@@ -187,57 +188,71 @@
   /* ---------- 보는 곳 ---------- */
   const EYE = 0.57; // 3D에서 초점이 놓이는 높이. 먼 쪽 카드가 떠 있을 하늘을 남긴다.
   const camera = (t, r) => Space.camera({ cx: names + W / 2, cy: deep ? EYE * tall : H / 2, d: 3.2 * Math.max(wide, tall), k: fit, tilt: deep ? t : 0, turn: deep ? r : 0 });
+  const least = () => deep ? 0.5 : 1; // 3D에서는 돌렸을 때도 다 보이게 더 멀리 물러난다
+  const level3 = () => deep && Math.abs(cam.right[0] - 1) > 0.06; // 20도 넘게 돌렸는지
   const redraw = () => { cam = camera(tilt, turn); if (!frame) frame = requestAnimationFrame(draw); };
   // 판의 자리(0~1)와 화면의 점을 서로 바꾼다.
   const under = ([x, y]) => { const [a, b] = cam.from(x, y); return [mid + a / (W * zoom), low + b / (H * grow())]; };
   const spot = (u, w) => cam.to((u - mid) * W * zoom, (w - low) * H * grow());
 
-  // 판이 화면보다 클 때만 움직인다. 돌리다가 끝을 넘어가 있으면 더 나가지만 않게 한다(soft).
+  const within = (v, size, was = 0.5) => keep(v, Math.min(0.5 / size, was), Math.max(1 - 0.5 / size, was)); // 판이 화면보다 클 때만 움직인다
+  // 이미 끝을 넘어가 있으면 더 나가지만 않게 한다(soft). 3D에서 끌 때는 판의 끝까지 가운데로 가져올 수 있다.
   function go(z, m, l, soft) {
-    zoom = keep(z, 1, MAX);
-    const [a, b] = [0.5 / zoom, 0.5 / grow()], [m0, l0] = soft ? [mid, low] : [0.5, 0.5];
-    mid = keep(m, Math.min(a, m0), Math.max(1 - a, m0));
-    low = keep(l, Math.min(b, l0), Math.max(1 - b, l0));
+    zoom = keep(z, least(), MAX);
+    const [a, b] = deep && soft ? [1e9, 1e9] : [zoom, grow()].map(v => Math.max(1, v));
+    mid = within(m, a, soft ? mid : 0.5);
+    low = within(l, b, soft ? low : 0.5);
     redraw();
   }
   /* 지도처럼: 화면의 점 at 아래에 있던 판의 자리를 붙잡은 채 배율과 각도를 바꾸고, 그 자리를 화면의 점 to로 옮긴다.
      끌기, 휠, 두 손가락, 돌리기가 모두 이 하나를 쓴다. */
-  function hold(at, { z = zoom, t = tilt, r = turn } = {}, to = at) {
-    const p = under(at), [u, w] = p.map(v => keep(v, 0, 1)), before = zoom, spun = deep && (t !== tilt || r !== turn);
+  function hold(at, { z, t = tilt, r = turn } = {}, to = at) {
+    const p = under(at), [u, w] = p.map(v => keep(v, 0, 1)), before = zoom, free = deep && (z || t !== tilt || r !== turn);
     if (u !== p[0] || w !== p[1]) { const [x, y] = spot(u, w); to = [to[0] + x - at[0], to[1] + y - at[1]]; } // 판 밖을 가리키면 가장 가까운 끝을 잡는다
-    [zoom, tilt, turn] = [keep(z, 1, MAX), keep(t, LOW, HIGH), keep(r, -SIDE, SIDE)];
+    if (z) { hub = [u, w]; zoom = keep(z, least(), MAX); }
+    [tilt, turn] = [keep(t, LOW, HIGH), r];
     cam = camera(tilt, turn);
     const [a, b] = cam.from(...to), m = u - a / (W * zoom), l = w - b / (H * grow());
-    if (spun) { [mid, low] = [m, l]; redraw(); } else go(zoom, m, l, zoom >= before);
+    if (free) { [mid, low] = [m, l]; redraw(); } else go(zoom, m, l, deep || zoom >= before);
   }
+  // 돌리는 중심이 화면에서 놓인 곳. 끌어서 화면 밖으로 보냈으면 화면 가운데를 쓴다.
+  function axle() {
+    const [x, y] = hub ? spot(...hub) : [-1, -1];
+    return x > names && x < wide && y > 0 && y < H ? [x, y] : spot(mid, low);
+  }
+  const spin = (t, r) => hold(axle(), { t, r });
 
   const stop = () => { cancelAnimationFrame(glide); glide = 0; heading = null; };
-  // step에 0~1을 차례로 준다. 손을 대면(stop) 멈추고, 끝까지 가면 그린 뒤에 done을 부른다.
-  function animate(ms, step, done) {
+  // step에 0~1을 차례로 준다. 손을 대면(stop) 멈춘다.
+  function animate(ms, step) {
     stop();
     const begin = performance.now(), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = at => {
       const p = quick ? 1 : Math.min(1, Math.max(0, at - begin) / ms);
       glide = p < 1 ? requestAnimationFrame(tick) : 0;
       step(p);
-      if (p === 1 && done) requestAnimationFrame(done);
     };
     glide = requestAnimationFrame(tick);
   }
   // 화면 가운데로 다가간다.
   function glideTo(target) {
     const from = zoom;
-    animate(350, p => go(p === 1 ? target : from * (target / from) ** (1 - (1 - p) ** 3), mid, low));
+    hub = [mid, low];
+    animate(350, p => go(p === 1 ? target : from * (target / from) ** (1 - (1 - p) ** 3), mid, low, deep));
   }
   // 배율 z로 판의 자리(m, l)가 가운데 오게 날아간다. 멀면 가운데쯤에서 넓게 보여 주어 어디로 가는지 알게 한다.
-  function fly(z, m, l, done) {
+  function fly(z, m, l, home) {
     z = keep(z, 1, MAX);
+    hub = home ? null : [m, l];
+    [m, l] = [within(m, z), within(l, Layout.grow(z, most))];
+    const [t0, r0] = [tilt, turn], [t, r] = home && deep ? [LEAN, Math.round(turn / 360) * 360] : [t0, r0]; // 전체 보기는 처음 각도로도 돌아간다
     const [z0, m0, l0] = [zoom, mid, low], [a, b] = [Math.log(z0), Math.log(z)];
     const dip = Math.max(0, (a + b) / 2 - Math.max(0, -Math.log(Math.abs(m - m0) || 1e-9)));
     animate(900, p => {
       const e = p * p * (3 - 2 * p), k = p === 1 ? z : Math.max(1, Math.exp(a + (b - a) * e - dip * Math.sin(Math.PI * e)));
-      go(k, m0 + (m - m0) * e, l0 + (l - l0) * e);
-    }, done);
+      [tilt, turn] = [t0 + (t - t0) * e, r0 + (r - r0) * e];
+      go(k, m0 + (m - m0) * e, l0 + (l - l0) * e, deep);
+    });
   }
 
   /* ---------- 전체 보기, 나라 고르기, 시대로 가기 ---------- */
@@ -247,7 +262,7 @@
     clearTimeout(tell.wait);
     tell.wait = setTimeout(() => note.classList.remove('on'), 2600);
   };
-  $('back').addEventListener('click', () => { Bubble.close(); fly(1, 0.5, 0.5); }); // 고른 나라는 그대로 둔다
+  $('back').addEventListener('click', () => { Bubble.close(); fly(1, 0.5, 0.5, true); }); // 고른 나라는 그대로 둔다
 
   function choose(next) {
     Bubble.close();
@@ -340,13 +355,13 @@
   Object.assign(Story.on, { close, card: visit, world: e => pick(World.period(e)) });
 
   /* ---------- 3D: 기울이고 돌리기 ---------- */
-  function leanTo(t, r) { // 단추와 자판: 화면 가운데(초점)를 축으로
-    const [a, b] = [tilt, turn], to = [keep(t, LOW, HIGH), keep(r, -SIDE, SIDE)];
-    animate(300, p => { const e = 1 - (1 - p) ** 3; [tilt, turn] = [a + (to[0] - a) * e, b + (to[1] - b) * e]; if (p === 1) heading = null; redraw(); });
+  function leanTo(t, r) { // 단추와 자판
+    const [a, b] = [tilt, turn], to = [keep(t, LOW, HIGH), r];
+    animate(300, p => { const e = 1 - (1 - p) ** 3; spin(a + (to[0] - a) * e, b + (to[1] - b) * e); if (p === 1) heading = null; });
     heading = to;
   }
   const leanBy = (t, r) => { const [a, b] = heading || [tilt, turn]; leanTo(a + t, b + r); }; // 움직이는 중이면 가려던 각도에 더한다
-  for (const [text, name, t, r] of [['↺', '왼쪽으로 돌려 보기', 0, 6], ['↻', '오른쪽으로 돌려 보기', 0, -6], ['▲', '더 눕혀서 보기', 5, 0], ['▼', '더 위에서 보기', -5, 0]]) {
+  for (const [text, name, t, r] of [['↺', '왼쪽으로 돌려 보기', 0, 15], ['↻', '오른쪽으로 돌려 보기', 0, -15], ['▲', '더 눕혀서 보기', 10, 0], ['▼', '더 위에서 보기', -10, 0]]) {
     const el = add(turns, 'button', '', text);
     el.type = 'button';
     el.title = name;
@@ -367,9 +382,9 @@
     arrange();
     if (!deep) return;
     const [t, r] = heading || [tilt, turn];
-    tilt = LOW;
+    tilt = Math.min(t, 35);
     leanTo(t, r);
-    if (!sayDeep.told) tell(matchMedia('(pointer: coarse)').matches ? '두 손가락을 비틀면 돌아요' : '오른쪽 단추로 끌면 돌고 기울어요');
+    if (!sayDeep.told) tell(matchMedia('(pointer: coarse)').matches ? '두 손가락을 비틀면 돌아요' : '오른쪽 단추로 끌면 확대한 곳을 중심으로 돌아요');
     sayDeep.told = true;
   });
 
@@ -393,20 +408,21 @@
   function draw() {
     frame = 0;
     cam = camera(tilt, turn);
-    const total = W * zoom, v = grow(), fx = mid * total, fy = low * H * v, level = Layout.levelOf(zoom), boxes = [], poles = [], edge = deep ? 0 : names, ground = deep ? tall : H;
-    const corners = [[edge, 0], [wide, 0], [edge, ground], [wide, ground]].map(p => cam.from(...p)), xs = corners.map(c => fx + c[0]), ys = corners.map(c => fy + c[1]);
-    view = { fx, fy, v, x0: Math.max(0, Math.min(...xs)), x1: Math.min(total, Math.max(...xs)), y0: Math.max(0, Math.min(...ys)), y1: Math.min(H * v, Math.max(...ys)) };
-    const { x0, x1, y0, y1 } = view;
+    const total = W * zoom, v = grow(), fx = mid * total, fy = low * H * v, level = Layout.levelOf(zoom), boxes = [], poles = [], sheet = [-fx, -fy, total - fx, H * v - fy];
+    const seen = (x0, y0, x1, y1) => Space.cut([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => cam.from(...p)), sheet); // 화면의 네모 안에 보이는 판의 조각
+    const ground = deep ? seen(0, 0, wide, tall) : seen(names, 0, wide, H), [x0, x1, y0, y1] = ground.length ? [...Space.range(ground, 0).map(a => a + fx), ...Space.range(ground, 1).map(b => b + fy)] : [0, 0, 0, 0];
+    view = { fx, fy, v, x0, x1, y0, y1, ground, area: ground, tags: [] }; // area: 글자를 놓을 수 있는 조각
     floor.style.transform = deep ? cam.matrix(x0 - fx, y0 - fy) : `translate(${names + W / 2 + x0 - fx}px, ${H / 2 + y0 - fy}px)`;
     floor.style.width = x1 - x0 + 'px';
     for (const l of lanes) Object.assign(l, { top: l.y * v - fy, high: l.h * v });
     drawPinned();
+    if (deep || view.roof) view.area = seen(names, view.roof, wide, H);
     lanes.forEach(drawLane);
     drawNames();
+    const labels = marks(), grid = labels.map(m => Space.chord(ground, 0, m.a)?.map(b => cam.to(m.a, b))).filter(Boolean);
+    if (level3()) view.tags.push(...labels.map(m => m.box));
     (deep ? drawAir : drawCards)(level, boxes, poles);
 
-    const labels = marks();
-    const grid = labels.map(m => [[m.x, m.y], cam.to(m.a, Math.max(cam.down(0, m.a), -fy))]);
     Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H] });
     reuse(ticks, new Map(labels.map(m => [m.text, { x: m.x - names, y: m.y - H, text: m.text }])), ({ text }) => {
       const el = add(axis, 'span', 'tick');
@@ -414,7 +430,8 @@
       return el;
     });
     for (const m of labels) ticks.get(m.text).firstChild.style.marginLeft = m.mid - m.x + 'px';
-    if (!hide(span, !picked)) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
+    axis.classList.toggle('askew', level3());
+    if (!hide(span, !picked || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
     whole.style.width = Math.max(8, W / zoom) + 'px';
     whole.style.transform = `translateX(${keep((mid - 0.5 / zoom) * W, 0, W - Math.max(8, W / zoom))}px)`;
 
@@ -439,7 +456,7 @@
   // 한국 줄이 화면 위로 넘어가면 그때의 한국 시대를 맨 위에 얇게 남긴다.
   function drawPinned() {
     const l = lanes[0];
-    view.roof = l?.kind === 'home' && lanes.length > 1 && cam.to(0, l.top + l.high)[1] < PINNED ? PINNED : 0;
+    view.roof = l?.kind === 'home' && lanes.length > 1 && !level3() && cam.to(0, l.top + l.high)[1] < PINNED ? PINNED : 0;
     if (hide(pinned, !view.roof)) return;
     for (const era of l.eras) {
       const [a, b] = onRoof(era), x = Math.max(a, names);
@@ -452,19 +469,18 @@
   const onRoof = era => [era.from, era.to].map(t => { const a = px(t) - view.fx; return cam.to(a, cam.down(PINNED / 2, a))[0]; });
 
   function drawLane(l) {
-    const { x0, x1, y0, y1, fx, fy, roof } = view;
+    const { x0, x1, y0, y1, fx, fy } = view;
     if (hide(l.el, l.top + fy >= y1 || l.top + l.high + fy <= y0)) { l.eras.forEach(era => hide(era.word, true)); return; }
     l.el.style.transform = `translateY(${l.top + fy - y0}px)`;
     l.el.style.height = l.high + 'px';
     if (!hide(l.span, !picked)) place(l.span, px(picked.from) - x0, px(picked.to) - x0, 0, x1 - x0);
-    // 시대 이름은 보이는 부분의 왼쪽 위에. 줄이 너무 얇거나 띠가 짧으면 숨는다.
-    const head = Math.max(l.top, cam.down(roof, 0)), tail = l.top + l.high, row = head + Math.min((tail - head) / 2, 10 / (cam.flat * fit));
-    const thin = tail <= head || cam.to(0, tail)[1] - cam.to(0, head)[1] < 15, [from, to] = [names, wide].map(x => cam.across(x, row));
+    // 시대 이름은 그 시대가 보이는 조각의 왼쪽 위에. 돌아가 있으면 글이 들어가는 다른 높이를 찾고, 자리가 없으면 숨는다.
+    const own = Space.cut(view.area, [-1e9, l.top, 1e9, l.top + l.high]);
     for (const era of l.eras) {
       const a = px(era.from), b = px(era.to);
       place(era.el, a - x0, b - x0, 0, x1 - x0);
-      const [x, y] = cam.to(Math.max(a - fx, from), row), end = cam.to(Math.min(b - fx, to), row)[0];
-      if (!hide(era.word, thin || b - fx <= from || a - fx >= to || end - x < era.w + 10 || y > H - 8)) era.word.style.transform = `translate(${Math.round(x + 6)}px, ${Math.round(y - 10)}px)`;
+      const shape = own.length ? Space.cut(own, [a - fx, -1e9, b - fx, 1e9]).map(p => cam.to(...p)) : [], at = shape.length > 2 && wordSpot(shape, era.w);
+      if (!hide(era.word, !at)) era.word.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1] - 10)}px)`;
     }
     // 자판으로는 줄마다 한 번만 멈추고, 그 안에서 화살표로 시대를 옮긴다.
     const tab = l.eras.find(era => era === l.tab && !era.el.hidden) || l.eras.find(era => !era.el.hidden);
@@ -475,9 +491,20 @@
     }
   }
 
-  // 나라 이름: 평면에서는 왼쪽 칸에, 3D에서는 줄이 시작하는 곳에. 줄의 어느 부분을 보고 있어도 이름이 보인다.
+  // 화면의 조각 안에서 너비 w인 글이 들어가는 [왼쪽, 가운데 높이]. 위쪽부터 찾는다.
+  function wordSpot(shape, w) {
+    const [top, bottom] = Space.range(shape, 1);
+    if (bottom - top < 15) return null;
+    for (const y of [Math.min(top + 10, (top + bottom) / 2), ...level3() ? [0.3, 0.5, 0.7].map(k => top + (bottom - top) * k) : []]) {
+      const [a, b] = [y - 6, y + 6].map(v => Space.chord(shape, 1, keep(v, top + 0.01, bottom - 0.01)));
+      if (a && b && Math.min(a[1], b[1]) - Math.max(a[0], b[0]) >= w + 10) return [Math.max(a[0], b[0]) + 6, y];
+    }
+    return null;
+  }
+
+  // 나라 이름: 평면에서는 왼쪽 칸에, 3D에서는 줄의 왼쪽 끝에(옆으로 돌리면 아래쪽 끝에). 줄의 어느 부분을 보고 있어도 이름이 보인다.
   function drawNames() {
-    const used = view.tags = [], { fx, roof } = view;
+    const used = view.tags, { roof } = view, way = cam.right.map(v => v * (cam.right[0] > cam.right[1] / 2 ? -1 : 1)); // 줄의 두 끝 가운데 이름을 둘 쪽
     for (const l of [...lanes].sort((a, b) => (a.kind === 'land') - (b.kind === 'land'))) {
       const { label: name } = l, [w, h] = l.size;
       if (!deep) {
@@ -488,10 +515,11 @@
         name.classList.toggle('bare', high < 15);
         continue;
       }
-      const from = Math.max(l.top, cam.down(roof, 0)), to = Math.min(l.top + l.high, cam.down(H, 0)), row = (from + to) / 2;
-      if (hide(name, from >= to)) continue;
-      const [x, y] = cam.to(Math.max(cam.across(names, row), -fx), row), left = Math.max(4, x - w - 4), box = [left, y - h / 2, left + w, y + h / 2];
-      if (hide(name, y < roof + 8 || y > H || used.some(u => Space.cross(u, box, -1)))) continue; // 겹치면 지역 이름이 먼저
+      const own = Space.cut(view.area, [-1e9, l.top, 1e9, l.top + l.high]);
+      if (hide(name, own.length < 3)) continue;
+      const [from, to] = Space.range(own, 1), row = (from + to) / 2, ends = Space.chord(own, 1, row);
+      const [x, y] = cam.to(ends[way[0] * cam.right[0] < 0 ? 0 : 1], row), left = keep(x + way[0] * (w / 2 + 4) - w / 2, 4, wide - w - 4), top = keep(y + (level3() ? way[1] * (h / 2 + 4) : 0), h / 2, H - h / 2 + 8) - h / 2, box = [left, top, left + w, top + h];
+      if (hide(name, y < roof + 8 || used.some(u => Space.cross(u, box, -1)) || Space.cross(bars, box))) continue; // 겹치면 지역 이름이 먼저
       used.push(box);
       name.style.transform = `translate(${Math.round(left)}px, ${Math.round(box[1])}px)`;
     }
@@ -539,18 +567,18 @@
       if (foot[0] < names || foot[0] > wide || foot[1] < high + 8 || foot[1] > H || (6 - e.stars > level + 1 && pin === 9)) { hide(c.el, true); continue; } // 하늘에 빈자리가 있으면 한 단계만 먼저
       const spots = [0, 0.35, -0.35].flatMap(d => {
         let z = step * (e.stars + d) + 6, [x, y] = cam.to(a, b, z);
-        if (y < high) { z = Math.max(4, z - (high - y) / cam.up); [x, y] = [cam.to(a, b, z)[0], high]; }
+        if (y < high) { z = Math.max(4, z - (high - y) / Math.max(0.1, cam.up)); [x, y] = [cam.to(a, b, z)[0], high]; }
         const seat = cx => ({ z, x: keep(x, cx - 55, cx + 55), y, cx, box: [cx - 65, y - POINT - h, cx + 65, y] });
         const cx = keep(x, 65, (y - POINT - h < bars[3] ? bars[0] : wide) - 65); // 돌리는 단추 밑으로 들어가지 않는다
-        const aside = Math.max(...view.tags.filter(t => t[1] < y && t[3] > y - POINT - h && t[2] > cx - 65).map(t => t[2] + 68)); // 왼쪽 끝에서는 나라 이름을 비켜 간다
-        return aside > cx && aside < foot[0] + 130 ? [seat(aside)] : [seat(cx)];
+        const aside = Math.max(...view.tags.filter(t => t[1] < y && t[3] > y - POINT - h && t[2] > cx - 65 && t[0] < cx + 65).map(t => t[2] + 68)); // 왼쪽 끝에서는 나라 이름을 비켜 간다
+        return aside > cx && aside < foot[0] + 130 && aside < wide - 65 ? [seat(aside)] : [seat(cx)];
       });
-      list.push({ id: e.id, e, c, h, lane: it.y, b, pin, early: 6 - e.stars > level && pin === 9, foot, spots });
+      list.push({ id: e.id, e, c, h, lane: it.y, b, near: cam.near(a, b), pin, early: 6 - e.stars > level && pin === 9, foot, spots });
     }
     list.sort((a, b) => a.pin - b.pin || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
     const { seats: sat, more } = Space.settle(list, [bars, ...view.tags], drawAir.was);
     drawAir.was = new Set(sat.keys());
-    for (const it of list.sort((a, b) => a.b - b.b)) { // 먼 줄의 기둥부터 그린다
+    for (const it of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
       const s = sat.get(it.id), { h, c: { el, long } } = it, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
       if (hide(el, !s)) { if (!it.early) poles.push({ id: it.id, foot: it.foot, head: cam.to(px(it.e.t) - fx, it.b, step * 0.6), color, faint: true }); continue; }
       it.c.z = s.z;
@@ -573,7 +601,7 @@
       if (!l) return null;
       if (!deep && box) return { card: true, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, half: 65 };
       const f = l.events.includes(e) ? seats.get(e.id)?.f ?? 0.5 : 0.5, a = keep(px(e.t), x0 - 300, x1 + 300) - fx, b = keep((l.y + f * l.h) * v, y0 - 300, y1 + 300) - fy; // 화면 밖의 끝은 가까이 당겨 선의 방향만 보인다
-      if (deep) return { card: !!z, at: [a, b, z || step * 0.6] };
+      if (deep) return cam.ahead(a, b) ? { card: !!z, at: [a, b, z || step * 0.6] } : null;
       const [x, y] = cam.to(a, b);
       return { x, y, half: 4 };
     };
@@ -591,26 +619,32 @@
     return out;
   }
 
-  // 세로줄 a가 화면 아래의 눈금 자리와 만나는 곳. 판의 아래 끝이 보이면 그 끝에.
+  // 세로줄 a가 화면 아래의 눈금 자리와 만나는 곳. 판의 아래 끝이 보이면 그 끝에. 조금만 돌렸을 때 쓴다.
   const onLine = a => cam.to(a, Math.min(cam.down(H, a), H * view.v - view.fy));
 
   // 눈금 숫자. 구간마다 글자가 겹치지 않는 가장 촘촘한 간격을 고른다.
   const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
   function marks() {
-    const { fx } = view, total = W * zoom, at = y => px(Layout.time(y)), out = [], first = onLine(-fx)[0], last = onLine(total - fx)[0];
-    const knots = real ? [HT.KNOTS[0], [1], HT.KNOTS[HT.KNOTS.length - 1]] : HT.KNOTS, scale = (last - first) / total;
+    const { fx, area, tags } = view, at = y => px(Layout.time(y)), out = [], total = W * zoom;
+    if (area.length < 3) return out;
+    const sign = cam.below[1] > cam.below[0] / 2 ? 1 : -1, [dx, dy] = cam.below.map(v => v * sign); // 세로줄의 두 끝 가운데 숫자를 둘 쪽: 되도록 아래, 옆으로 돌리면 왼쪽
+    const end = a => { const c = Space.chord(area, 0, a); return c && cam.to(a, c[sign > 0 ? 1 : 0]); };
+    const [l, r] = Space.range(area, 0), [first, last] = [-fx, total - fx].map(end), flat = !level3(); // 양 끝에서는 글자가 안쪽으로 밀린다
+    const knots = real ? [HT.KNOTS[0], [1], HT.KNOTS[HT.KNOTS.length - 1]] : HT.KNOTS, [p, q] = [l, r].map(a => end(keep(a, l + 0.01, r - 0.01)));
+    const [ux, uy] = [Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])].map(d => d / (r - l)); // 판의 1px이 숫자 줄에서 차지하는 만큼
     const put = y => {
-      const a = at(y) - fx, [x, sy] = onLine(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length;
-      const mid = Layout.inside(x - first, room - 14, last - first) + first; // 양 끝에서는 글자가 안쪽으로 밀린다
-      if (x > names - 1 && x < wide + 60 && out.every(m => Math.abs(m.mid - mid) >= (room + m.room) / 2)) out.push({ a, x, y: sy, mid, room, text });
+      const a = at(y) - fx, e = end(a), text = y < 0 ? `기원전 ${-y}` : `${y}`, room = y < 0 ? 100 : 32 + 8 * text.length, half = room / 2 - 7;
+      if (!e) return;
+      const mid = flat ? keep(e[0], first ? first[0] + half : -1e9, last ? last[0] - half : 1e9) : keep(e[0] + dx * (half + 4), half + 2, wide - half - 2), top = flat ? e[1] : keep(e[1] + dy * 11 - 11, 2, H), box = [mid - room / 2, top, mid + room / 2, top + 22];
+      if (out.some(m => Space.cross(m.box, box)) || (!flat && [bars, ...tags].some(t => Space.cross(t, box, -4)))) return;
+      out.push({ a, x: e[0], y: top, mid, box, text });
     };
     knots.forEach(([y]) => put(y));
     for (let i = 1; i < knots.length; i++) {
       const [a, b] = [knots[i - 1][0], knots[i][0]], wideOf = (at(b) - at(a)) / (b - a);
-      const step = STEPS.find(s => s * wideOf * scale >= (a < 0 ? 100 : 64));
+      const step = STEPS.find(s => s * wideOf * ux >= (a < 0 ? 100 : 64) || s * wideOf * uy >= 24);
       if (!step) continue;
-      const yearAt = x => a + (x - at(a)) / wideOf, [l, r] = [names - 60, wide + 60].map(x => fx + (x - onLine(0)[0]) / scale);
-      const from = Math.max(a, yearAt(l)), to = Math.min(b, yearAt(r));
+      const yearAt = x => a + (x - at(a)) / wideOf, from = Math.max(a, yearAt(l + fx)), to = Math.min(b, yearAt(r + fx));
       for (let y = Math.ceil(from / step) * step; y <= to; y += step) if (y) put(y);
     }
     return out;
@@ -627,7 +661,7 @@
     Bubble.close();
     const unit = e.deltaMode ? 33 : 1;
     if (!deep && at(e)[0] < names && !e.ctrlKey && !e.deltaX) return go(zoom, mid, low + e.deltaY * unit / (H * grow()), true); // 이름 칸에서는 세로로
-    if (deep && e.altKey) return hold(at(e), { t: tilt + e.deltaY * unit * 0.05 });
+    if (deep && e.altKey) return spin(tilt + e.deltaY * unit * 0.05, turn);
     if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return go(zoom, mid + (e.deltaX || e.deltaY) * unit / (W * zoom), low, true);
     hold(at(e), { z: zoom * Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0025)) });
   }, { passive: false });
@@ -653,8 +687,8 @@
     [p.x, p.y] = [x, y];
     if (!other) {
       if (!p.spin) return hold([before.x, before.y], {}, [x, y]); // 잡은 곳이 손을 따라온다
-      pivot = [p.x0, p.y0]; // 끌기를 시작한 곳을 축으로
-      return hold(pivot, { t: tilt + (before.y - y) * 0.15, r: turn + (before.x - x) * 0.15 });
+      pivot = axle();
+      return hold(pivot, { t: tilt + (before.y - y) * 0.25, r: turn + (before.x - x) * 0.3 });
     }
     const apart = a => Math.max(20, Math.hypot(a.x - other.x, a.y - other.y)), angle = a => Math.atan2(a.y - other.y, a.x - other.x), half = a => [(a.x + other.x) / 2, (a.y + other.y) / 2];
     const twist = Math.atan2(Math.sin(angle(p) - angle(before)), Math.cos(angle(p) - angle(before)));
@@ -701,7 +735,7 @@
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!way || e.target === slider || e.target.closest('[popover], .side')) return;
     Bubble.close();
-    if (deep && e.shiftKey) return leanBy(-way[1] * 5, -way[0] * 6);
+    if (deep && e.shiftKey) return leanBy(-way[1] * 10, -way[0] * 15);
     if (way[0] && e.target.matches('.band')) { e.preventDefault(); return toNext(e.target, way[0]); }
     stop();
     go(zoom, mid + way[0] / 4 / zoom, low + way[1] / 6 / grow(), true);
@@ -721,7 +755,7 @@
   });
   // 보던 자리와 접은 상태를 기기에 기억한다.
   function remember() {
-    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, low, real, closed, chosen, deep, tilt, turn })); } catch { /* 저장이 막힌 브라우저 */ }
+    try { localStorage.setItem(VIEW, JSON.stringify({ zoom, mid, low, real, closed, chosen, deep, tilt, turn: turn % 360 })); } catch { /* 저장이 막힌 브라우저 */ }
   }
   addEventListener('pagehide', remember);
   let seen = '';

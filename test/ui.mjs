@@ -450,9 +450,18 @@ async function deep(w, h) {
   for (let n = 1; n <= 5; n++) { await slide(page, n); counts.push(await check(LEVELS[n - 1])); }
   await page.screenshot({ path: png(`${name}-3d`) });
   await slide(page, 2);
-  for (const [n, times, what] of [[2, 3, '눕힘'], [0, 3, '왼쪽'], [3, 5, '세움'], [1, 6, '오른쪽']]) { await press(n, times); await check(what); }
+  for (const [n, times, what] of [[2, 3, '눕힘'], [0, 1, '왼쪽'], [3, 8, '위에서'], [1, 2, '오른쪽']]) { await press(n, times); await check(what); }
+  // 한 바퀴: 네 방향 어디서나 글자가 똑바로이고 겹치지 않으며, 사건이 눌리고, 다 돌면 제자리다
+  await page.click('#back'); await settle(page);
+  const begin = await where(page);
+  for (const a of [90, 180, 270, 360]) {
+    await press(0, 6); await check(`${a}도`); (await inspect(page, true)).out.forEach(s => note(`${a}도 ${s}`));
+    const c = page.locator('.air .card:visible').first(), t = await c.locator('b').textContent(); assert.equal(await page.evaluate(() => [...document.querySelectorAll('.air .card, .names .name, .words span, .tick span')].filter(e => e.checkVisibility() && /matrix\((?!1, 0, 0, 1)|matrix3d/.test(getComputedStyle(e).transform)).length), 0, '글자가 돌아가 있음');
+    if (w === 1600) await page.screenshot({ path: png(`${name}-3d-${a}`) }); if (a < 360) { await c.click(); await wait(); assert.equal(await page.locator('#title').textContent(), t); await page.keyboard.press('Escape'); await page.click('#back'); await settle(page); await press(0, a / 15); }
+  }
+  const end = await where(page); assert(Math.abs(end.tilt - begin.tilt) < 1e-6 && Math.abs((end.turn - begin.turn) % 360) < 1e-6 && Math.abs(end.mid - begin.mid) < 1e-6 && Math.abs(end.low - begin.low) < 1e-6, '한 바퀴 돌면 제자리');
   if (w > 800) await page.screenshot({ path: png(`${name}-3d-turned`) });
-  await press(0, 3); await press(2, 2);
+  await page.click('#back'); await settle(page);
   // 끌기: 잡은 판이 손을 따라오고 각도는 그대로. 오른쪽 단추로 끌면 각도만 바뀐다. 설명 창은 열리지 않는다
   const state = () => where(page).then(v => [[v.tilt, v.turn].map(n => n.toFixed(6)).join(), [v.mid, v.low].map(n => n.toFixed(6)).join()]), st = await page.locator('#stage').boundingBox();
   const s0 = await state(), x = w * 0.5, y = st.y + st.height * 0.6;
@@ -669,16 +678,17 @@ async function anchor(w, h) {
       const e = EVENTS.find(e => e.title === title), what = `${deep ? '3D' : '평면'} ${title}`;
       if (!deep && await page.locator('#fold').textContent() === '모두 펴기') await page.click('#fold');
       await go(title);
-      for (const [n, times] of deep ? [[3, 0], [0, 2], [2, 2], [1, 4]] : [[0, 0]]) {
-        for (let i = 0; i < times; i++) { await page.locator('.turns button').nth(n).click(); await settle(page); }
+      for (const [n, times] of deep ? [[-1, 0], [0, 2], [2, 6], [0, 12], [-2, 18]] : [[0, 0]]) { // 기울이기와 돌리기 단추를 누르는 횟수
         await page.click('#back'); await settle(page);
+        for (const [b, k] of [[0, times], [n > 0 ? 2 : 3, Math.abs(n)]]) for (let i = 0; i < k; i++) { await page.locator('.turns button').nth(b).click(); await wait(); }
+        if (deep) await go(title);
         const [row, high] = deep ? [] : await lane(e.land); let v = await where(page); const at = (deep ? await foot(e.id) : [v.left + L.place(e.t) * v.W, row + high * 0.6]).map(Math.round); let now = await pin(deep, e, at);
         await page.mouse.move(...at);
         for (const z of [2, 5, 12, 20, 8, 3.5]) { await zoomTo(z); await same(now, at, `${what} ${z}배`, deep ? 2.5 : 0.5); if (deep) now = await pin(deep, e, at); } // 3D는 기둥과 마우스의 1px 안쪽 차이도 함께 커지므로 걸음마다 다시 잰다
         if (!deep) continue;
         const a = await where(page), here = await pin(deep, e, at);
-        await page.mouse.move(...at); await page.mouse.down({ button: 'right' });
-        let b; for (const [dx, dy] of [[30, 10], [-40, 50], [60, -60]]) { await page.mouse.move(at[0] + dx, at[1] + dy, { steps: 4 }); await same(here, at, `${what} 돌리기 ${dx},${dy}`, 2); b ||= await where(page); }
+        const from = [Math.round(v.left + v.W * 0.3), at[1] + 40]; await page.mouse.move(...from); await page.mouse.down({ button: 'right' }); // 확대한 곳이 아닌 데서 돌린다
+        let b; for (const [dx, dy] of [[30, 10], [-40, 50], [60, -60]]) { await page.mouse.move(from[0] + dx, from[1] + dy, { steps: 4 }); await same(here, at, `${what} 돌리기 ${dx},${dy}`, 2); b ||= await where(page); }
         await page.mouse.up({ button: 'right' }); assert(a.tilt !== b.tilt || a.turn !== b.turn, '돌고 기울어야 한다');
       }
       // 두 손가락: 가운데를 중심으로 벌리고, 3D에서는 비틀어 돌린다. 끌기: 잡은 곳이 따라온다
@@ -707,14 +717,14 @@ async function head(some) {
 
 // 3D에서 단추나 화살표를 빠르게 두 번 눌러도 두 칸만큼 움직이는지
 async function twice() {
-  const page = await open(1180, 820, BASE), now = async () => { await page.waitForTimeout(900); return page.evaluate(() => { const v = JSON.parse(localStorage.getItem('history-timeline.view')); return [v.tilt, v.turn].map(n => Math.round(n * 100) / 100); }); };
+  const page = await open(1180, 820, BASE), now = async () => { await page.evaluate(() => new Promise(r => { let n = 40; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })); await page.waitForTimeout(500); /* 움직임이 끝날 만큼 그려진 뒤, 저장될 때까지 */ return page.evaluate(() => { const v = JSON.parse(localStorage.getItem('history-timeline.view')); return [v.tilt, v.turn].map(n => Math.round(n * 100) / 100); }); };
   await page.click('#deep'); assert.deepEqual(await now(), [50, 0]);
   const press = (n, times) => page.evaluate(async ([n, times]) => { for (let i = 0; i < times; i++) { document.querySelectorAll('.turns button')[n].click(); await new Promise(r => setTimeout(r, 80)); } }, [n, times]);
-  await press(0, 2); assert.deepEqual(await now(), [50, 12], '돌리기 두 번');
-  await press(3, 2); assert.deepEqual(await now(), [40, 12], '기울이기 두 번');
-  await press(0, 3); await press(1, 1); assert.deepEqual(await now(), [40, 12], '끝에서 더 누른 것은 쌓이지 않음');
-  await page.evaluate(() => { const b = document.querySelectorAll('.turns button'); b[1].click(); b[2].click(); }); assert.deepEqual(await now(), [45, 6], '돌리며 기울이기');
-  await page.locator('#stage').focus(); await page.keyboard.press('Shift+ArrowUp'); await page.keyboard.press('Shift+ArrowUp'); assert.deepEqual(await now(), [55, 6], '화살표 두 번');
+  await press(0, 2); assert.deepEqual(await now(), [50, 30], '돌리기 두 번');
+  await press(3, 2); assert.deepEqual(await now(), [30, 30], '기울이기 두 번');
+  await press(3, 5); await press(2, 1); assert.deepEqual(await now(), [10, 30], '끝에서 더 누른 것은 쌓이지 않음'); await press(0, 23); assert.deepEqual(await now(), [10, 15], '한 바퀴 넘게 돈다');
+  await page.evaluate(() => { const b = document.querySelectorAll('.turns button'); b[1].click(); b[2].click(); }); assert.deepEqual(await now(), [20, 0], '돌리며 기울이기');
+  await page.locator('#stage').focus(); await page.keyboard.press('Shift+ArrowUp'); await page.keyboard.press('Shift+ArrowUp'); assert.deepEqual(await now(), [40, 0], '화살표 두 번');
   await page.context().close(); console.log('3D 단추 빠르게 두 번 통과');
 }
 
