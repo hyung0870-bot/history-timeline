@@ -6,62 +6,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>세계사·한국사 연표</title>
 <style>
-/* 글자는 14px, 누르는 곳은 44px보다 작아지지 않게 한다. */
+/* 글자는 14px, 누르는 곳은 44px보다 작아지지 않게 한다. 색은 바탕과 글자, 강조색 하나, 지역 색(--c)뿐이다. */
 :root {
   color-scheme: light;
   --names: 88px; /* 왼쪽 나라 이름 칸 */
   --axis: 22px; /* 눈금 칸의 높이 */
-  --ink: #1d2733; --soft: #55606e; --line: #cdd5de; --paper: #fff;
+  --ink: #1f2430; --soft: #5d6472; --line: #e6e1d8; --paper: #f8f6f2; --wash: #f1eee8; /* wash: 올렸을 때, 회색 단추 */
+  --accent: #2f55a4; --tint: #e9eef8;
+  --lift: 0 1px 3px #1f243014, 0 2px 10px #1f24300f;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
-  color: var(--ink); background: var(--paper);
+  color: var(--ink); background: #fff;
   font: 14px/1.2 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   word-break: keep-all; overflow: hidden;
 }
 button, input { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid #1b6fe0; outline-offset: 1px; }
+button, .card, .check { transition: background-color .15s, box-shadow .15s, color .15s; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; }
+/* ---------- 위와 아래의 단추 줄 ---------- */
+.bar { display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 12px; background: var(--paper); }
 body > .bar { grid-column: 1 / -1; }
-header.bar { box-shadow: inset 0 -1px var(--line); }
+header.bar { padding-left: 0; box-shadow: inset 0 -1px var(--line); }
 footer.bar { grid-row: 5; box-shadow: inset 0 1px var(--line); justify-content: center; gap: 12px; }
-.bar h1 { margin: 0 auto 0 0; font-size: 18px; white-space: nowrap; }
-.bar button, #again {
-  min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: none; font-weight: 600; cursor: pointer;
-}
-.bar button:hover, #again:hover, .x:hover, .item:hover { background: #eef2f6; }
-.bar button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-header.bar { padding-left: 0; }
+.bar h1 { margin: 0 auto 0 12px; font-size: 17px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; }
+.bar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font-weight: 500; cursor: pointer; }
+.bar button[hidden], #rest { display: none; }
+.bar button:hover { background: var(--wash); }
+.bar button[aria-pressed="true"], .bar #choose.on { background: var(--tint); color: var(--accent); }
 /* 나라 이름 칸 바로 위 */
-.bar #choose { flex: none; width: var(--names); padding: 0 4px; border-radius: 0; font-size: 14px; line-height: 1.15; background: #e3e8ee; }
-.bar #choose:hover { background: #d5dce4; }
-.bar #choose.on { background: #ffb700; }
-.bar #back, .bar #deep, .bar #ball { position: relative; flex: none; }
-.bar #back::after, .bar #deep::after, .bar #ball::after { content: ""; position: absolute; inset: 4px 0; border: 1.5px solid; border-radius: 8px; }
-#zoom { flex: 0 1 420px; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; border-radius: 8px; }
+.bar #choose { flex: none; width: var(--names); height: 48px; padding: 0 4px; border-radius: 0; line-height: 1.2; box-shadow: inset -1px -1px var(--line); }
+/* 아래쪽 단추: 누르는 곳은 44px, 보이는 것은 조금 낮은 알약 */
+footer.bar button { position: relative; isolation: isolate; flex: none; padding: 0 14px; background: none !important; }
+footer.bar button::before { content: ""; position: absolute; z-index: -1; inset: 4px 0; border-radius: 18px; background: #ece8e1; transition: background-color .15s; }
+footer.bar button:hover::before { background: #e2ddd4; }
+footer.bar button[aria-pressed="true"]::before { background: #dbe4f5; }
+footer .icon { width: 18px; height: 18px; }
+#level { min-width: 2.6em; font-weight: 600; }
+/* 가는 줄과 둥근 손잡이. --at: 손잡이가 놓인 곳(0~1) */
+#zoom { appearance: none; flex: 0 1 380px; min-width: 0; height: 44px; margin: 0; background: none; cursor: pointer; border-radius: 10px; --fill: linear-gradient(var(--accent), var(--accent)) 0 / calc(9px + (100% - 18px) * var(--at, 0)) 100% no-repeat #d9d3c8; }
 #zoom:focus-visible { outline-offset: -3px; }
-#level { font-weight: 700; min-width: 3.2em; font-variant-numeric: tabular-nums; }
+#zoom::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--fill); }
+#zoom::-moz-range-track { height: 3px; border-radius: 2px; background: var(--fill); }
+#zoom::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7.5px; border: 2px solid var(--accent); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #1f243026; }
+#zoom::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; border: 2px solid var(--accent); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #1f243026; }
 
 /* 테마를 따라가는 동안: 지금 사건과 한마디, 앞뒤 단추 */
-#trail { grid-area: 2 / 1 / auto / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 6px; min-height: 56px; padding: 2px 6px; background: #e6effc; box-shadow: inset 0 -1px var(--line); line-height: 1.3; }
+#trail { grid-area: 2 / 1 / auto / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; min-height: 60px; padding: 4px 8px; background: var(--tint); box-shadow: inset 0 -1px #d6dff0; line-height: 1.35; }
 #trail[hidden] { display: none; }
 #trail p { margin: 0; }
-#route { margin-right: 6px; color: #1b5fc1; font-weight: 600; }
+#route { margin-right: 6px; color: var(--accent); font-weight: 500; }
+#trail b { font-weight: 600; }
 #word { font-size: 16px; }
-#trail button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
-#trail #prev, #trail #next { background: #1b5fc1; color: #fff; }
-#trail [aria-disabled="true"] { opacity: .3; cursor: default; }
+#trail button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+#trail #prev, #trail #next { background: #fff; color: var(--accent); box-shadow: 0 1px 3px #1f24301f; }
+#trail #next { background: var(--accent); color: #fff; }
+#trail [aria-disabled="true"] { opacity: .4; cursor: default; }
 @media (max-width: 599px) {
-  #trail { grid-template-columns: auto minmax(0, 1fr) auto auto; padding-bottom: 6px; }
+  #trail { padding-bottom: 6px; }
   #trail div { display: contents; }
   #trail p:first-child { grid-area: 1 / 2; }
   #route { display: block; }
-  #word { grid-area: 2 / 1 / auto / -1; min-height: 42px; padding: 2px 4px 0; }
+  #word { grid-area: 2 / 1 / auto / -1; min-height: 44px; padding: 2px 4px 0; }
 }
 
+/* ---------- 연표 ---------- */
 #stage {
   grid-area: 3 / 1;
   position: relative; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
@@ -69,234 +82,263 @@ header.bar { padding-left: 0; }
 #stage.drag { cursor: grabbing; }
 /* 연표는 큰 판(.floor) 한 장이고, 글자와 카드는 그 위에 똑바로 쓴다 */
 .floor { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.lane { position: absolute; left: 0; right: 0; top: 0; contain: layout paint; border-bottom: 1px solid var(--line); overflow: clip; background: color-mix(in srgb, var(--c) 5%, #fff); }
-.lane.home { border-bottom: 2px solid #1d273366; }
-.words, .air, .names { position: absolute; inset: 0; pointer-events: none; }
-.words span { position: absolute; left: 0; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
-.names { z-index: 4; }
-#stage:not(.deep) .names { right: auto; bottom: calc(var(--axis) + 4px); width: var(--names); overflow: clip; background: #fff; }
-.name {
-  position: absolute; left: 0; top: 0; width: var(--names); margin: 0; padding: 0 6px; display: flex; align-items: center; pointer-events: auto;
-  border: 0; border-left: 6px solid var(--c); text-align: left; font-size: 14px; font-weight: 600; line-height: 1; overflow-wrap: anywhere;
-  color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff); box-shadow: inset 0 -1px var(--line);
-}
-.name.home, .name.open, button.name { color: #fff; background: var(--c); }
-.name.bare span { visibility: hidden; }
-button.name { z-index: 1; }
-button.name::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 44px); translate: 0 -50%; } /* 줄이 얇아도 누르는 곳은 44px */
-.deep .name { width: max-content; min-height: 20px; padding: 2px 6px; border-radius: 6px; white-space: nowrap; box-shadow: 0 1px 4px #1d273340; }
-/* 한국 줄이 위로 넘어갔을 때 맨 위에 남는 한국 시대 */
-.pinned { position: absolute; z-index: 4; inset: 0 0 auto; height: 24px; overflow: clip; background: color-mix(in srgb, var(--c) 8%, #fff); box-shadow: 0 2px 5px #1d273333; }
-.pinned b { position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--names); padding-left: 12px; line-height: 24px; color: #fff; background: var(--c); }
-.pinned i { position: absolute; inset: 0 auto 0 0; padding-left: 6px; overflow: clip; line-height: 24px; white-space: nowrap; font-style: normal; font-weight: 600; color: var(--soft); box-shadow: inset 1px 0 #fff; }
-.pinned i.bare { color: transparent; padding: 0; }
-button.name { cursor: pointer; gap: 5px; }
-button.name::before { content: ""; flex: none; border: 5px solid transparent; border-left-color: currentColor; border-right: 0; }
-button.name[aria-expanded="true"]::before { border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
-button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
-.card, .chip { pointer-events: auto; }
-.band { position: absolute; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: inherit; }
+.lane { position: absolute; left: 0; right: 0; top: 0; contain: layout paint; border-bottom: 1px solid #ece8e0; overflow: clip; background: #fff; }
+.lane.home { border-bottom-color: #cfc8bb; }
+.band { position: absolute; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: inherit; background: color-mix(in srgb, var(--era) 34%, #fff); box-shadow: inset 1px 0 #fff; }
 .band:focus-visible { outline-offset: -3px; }
-.band.lit { box-shadow: inset 0 0 0 3px #1b6fe0; }
-
-.card {
-  position: absolute; left: 2px; top: 0; width: 126px; min-height: 44px; padding: 3px 5px; text-align: left; line-height: 16px;
-  background: var(--paper); border: 1.5px solid var(--c); border-radius: 8px; cursor: pointer; animation: show .25s;
-}
-.card b { overflow-wrap: anywhere; }
-.card .when { color: var(--soft); letter-spacing: -.3px; }
-/* 첫 줄: 나라, 분야, 확인 전 표시. 자리가 모자라면 뒤의 것부터 숨는다. 오른쪽은 묶음 단추 자리. */
-.meta { display: flex; flex-wrap: wrap; column-gap: 3px; height: 16px; overflow: hidden; }
-.has .meta { padding-right: 34px; }
-.meta span { height: 16px; }
-/* 카드가 다른 줄 위로 겹칠 수 있어 나라 이름을 늘 적는다 */
-.place { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
-.icon { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
-.draft { color: var(--soft); }
-.star5 { background: var(--c); color: #fff; }
-.star5 .when, .star5 .draft, .star5 .place { color: #fff; }
-.star4 { border-width: 2.5px; padding: 2px 4px; }
-.small .card { line-height: 15px; padding-block: 1px; }
-.small .star4 { padding-block: 0; }
-.small .meta, .small .meta span { height: 15px; }
-.small .chip span { height: 15px; line-height: 15px; }
-/* 카드가 비켜 앉아도 진짜 때를 가리키는 꼭지 */
-.point { position: absolute; bottom: -5px; width: 0; border: 4px solid transparent; border-top-color: var(--c); border-bottom: 0; margin-left: -4px; }
-.card { box-shadow: 0 1px 4px #1d273326; }
-.card:hover { box-shadow: 0 2px 8px #1d273340; }
+.band.lit { box-shadow: inset 0 0 0 2px var(--accent); }
+.words, .air, .names { position: absolute; inset: 0; pointer-events: none; }
+.words span { position: absolute; left: 0; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); }
 .floor [hidden], .lane[hidden], .lane [hidden], .air [hidden], .words [hidden], .names [hidden], .pinned[hidden], .pinned [hidden], .span[hidden] { display: none; }
+
+/* 나라 이름: 흰 바탕에 지역 색 글자와 가는 막대 */
+.names { z-index: 4; }
+#stage:not(.deep) .names { right: auto; bottom: calc(var(--axis) + 4px); width: var(--names); overflow: clip; background: #fff; box-shadow: inset -1px 0 var(--line); }
+.name {
+  position: absolute; left: 0; top: 0; width: var(--names); margin: 0; padding: 0 6px 0 12px; display: flex; align-items: center; pointer-events: auto;
+  border: 0; text-align: left; font-size: 14px; font-weight: 500; line-height: 1; overflow-wrap: anywhere;
+  color: var(--c); background: #fff; box-shadow: inset 3px 0 var(--c), inset -1px -1px var(--line);
+}
+.name.land { box-shadow: inset 3px 0 color-mix(in srgb, var(--c) 35%, #fff), inset -1px -1px var(--line); }
+.name.home, .name.open, button.name { font-weight: 700; }
+.name.bare span { visibility: hidden; }
+button.name { z-index: 1; cursor: pointer; gap: 6px; }
+button.name:hover { background: color-mix(in srgb, var(--c) 7%, #fff); }
+button.name::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 44px); translate: 0 -50%; } /* 줄이 얇아도 누르는 곳은 44px */
+button.name::before { content: ""; flex: none; width: 5px; height: 5px; border: solid; border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
+button.name[aria-expanded="true"]::before { rotate: 135deg; translate: 0 -1px; }
+button.name:focus-visible { outline-offset: -3px; }
+.deep .name { width: max-content; min-height: 22px; padding: 3px 8px 3px 10px; border-radius: 6px; white-space: nowrap; background: linear-gradient(var(--c), var(--c)) 0 / 3px 100% no-repeat #fff; box-shadow: 0 1px 4px #1f243029; }
+/* 한국 줄이 위로 넘어갔을 때 맨 위에 남는 한국 시대 */
+.pinned { position: absolute; z-index: 4; inset: 0 0 auto; height: 24px; overflow: clip; background: #fff; box-shadow: 0 1px 0 var(--line), 0 2px 6px #1f243014; }
+.pinned b { position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--names); padding-left: 12px; line-height: 24px; color: var(--c); background: #fff; box-shadow: inset 3px 0 var(--c), inset -1px 0 var(--line); }
+.pinned i { position: absolute; inset: 0 auto 0 0; padding-left: 6px; overflow: clip; line-height: 24px; white-space: nowrap; font-style: normal; color: var(--soft); background: color-mix(in srgb, var(--era) 34%, #fff); box-shadow: inset 1px 0 #fff; }
+.pinned i.bare { color: transparent; padding: 0; }
+
+/* 카드: 제목, 연도, 나라. 중요한 사건은 글자 크기와 그림자로 */
+.card, .chip { pointer-events: auto; }
+.card {
+  position: absolute; left: 2px; top: 0; width: 126px; min-height: 44px; padding: 5px 4px 5px 11px; text-align: left; line-height: 16px;
+  background: linear-gradient(var(--c), var(--c)) 0 / 3px 100% no-repeat #fff; border: 1px solid #e3ded4; border-left: 0; border-radius: 7px; box-shadow: 0 1px 3px #1f243012; cursor: pointer; animation: show .15s;
+}
+.card:hover { box-shadow: 0 2px 10px #1f24302e; }
+.card b { display: block; font-weight: 600; line-height: 17px; overflow-wrap: anywhere; }
+.star5 { box-shadow: 0 2px 8px #1f243024; }
+.star5 b { font-size: 15px; font-weight: 700; }
+.star4 { box-shadow: 0 1px 5px #1f24301c; }
+.card .when { display: block; color: var(--soft); letter-spacing: -.3px; }
+.when, .tick, #level, #route, #facts, .era { font-variant-numeric: tabular-nums; }
+/* 카드가 다른 줄 위로 겹칠 수 있어 나라 이름을 늘 적는다. 자리가 모자라면 분야 그림이 숨는다 */
+.meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; height: 16px; overflow: hidden; color: var(--c); }
+.meta .icon { width: 15px; height: 16px; opacity: .8; }
+.has .meta { padding-right: 34px; } /* 묶음 단추 자리 */
+.place { max-width: 100%; letter-spacing: -.3px; height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta.two, .two .place { height: 32px; white-space: normal; } /* 이스라엘·팔레스타인처럼 긴 이름은 두 줄로 */
+.two .place { max-width: 76px; } /* 이름 옆에 묶음 단추 자리를 늘 남긴다 */
+.small .card { line-height: 15px; padding-block: 2px; }
+.small .card b { line-height: 15px; font-size: 14px; }
+.small .meta, .small .place { height: 15px; }
+.small .meta.two, .small .two .place { height: 30px; }
+.point { position: absolute; top: 100%; width: 1.5px; height: 5px; margin-left: -.75px; background: var(--c); } /* 카드가 비켜 앉아도 진짜 때를 가리킨다 */
 @keyframes show { from { opacity: 0; } }
 
-/* 자리를 막은 카드의 오른쪽 위에 붙는 묶음. 보이는 것은 작아도 누르는 곳은 44px */
+/* 자리가 없어 묶은 사건. 보이는 것은 작아도 누르는 곳은 44px */
 .chip { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 .chip span {
-  position: absolute; right: 4px; top: 11px; min-width: 32px; padding: 0 5px; height: 18px; line-height: 18px; border-radius: 9px;
-  text-align: center; background: var(--ink); color: #fff; font-weight: 700;
+  position: absolute; right: 5px; bottom: 11px; min-width: 30px; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 9px;
+  text-align: center; background: var(--tint); color: var(--accent); font-weight: 600; transition: background-color .15s;
 }
-.chip.low span { top: auto; bottom: 12px; }
+.chip:hover span { background: #d6e0f4; }
+.small .chip span { height: 15px; line-height: 15px; bottom: 9px; }
 
-/* 고른 시기의 세로 띠(곱해서 칠해 아래의 시대 이름이 흐려지지 않는다)와, 모음에서 눌러 간 카드 */
-.span { position: absolute; inset: 0 auto 0 0; background: #ffe49c; box-shadow: inset 2px 0 #c77f00, inset -2px 0 #c77f00; mix-blend-mode: multiply; }
-/* 고른 사건의 시간선: 그 해(기간이면 처음과 끝)에 모든 줄을 가로질러 바닥에 긋는다 */
-.when-line { position: absolute; inset: 0 auto 0 0; background: #1b5fc116; box-shadow: inset 2px 0 #1b5fc1, inset -2px 0 #1b5fc1; pointer-events: none; }
-.when-line.one { background: #1b5fc1; box-shadow: none; }
-.axis .now-year { z-index: 1; border-color: #1b5fc1; }
-.axis .tick.now-year span { padding: 0 6px; border-radius: 9px; background: #1b5fc1; color: #fff; font-weight: 700; }
+/* 고른 시기는 옅은 띠, 고른 사건은 가는 선(기간이면 처음과 끝). 선은 모든 줄을 가로질러 바닥에 긋는다 */
+.span { position: absolute; inset: 0 auto 0 0; background: #dbe4f5; mix-blend-mode: multiply; }
+.axis .span { background: var(--accent); mix-blend-mode: normal; bottom: auto; height: 2px; }
+.when-line { position: absolute; inset: 0 auto 0 0; background: #2f55a412; box-shadow: inset 1.5px 0 var(--accent), inset -1.5px 0 var(--accent); pointer-events: none; }
+.when-line.one { background: var(--accent); box-shadow: none; }
+.axis .now-year { z-index: 1; border-color: var(--accent); }
+.axis .tick.now-year span { padding: 0 7px; border-radius: 9px; background: var(--accent); color: #fff; font-weight: 600; }
 /* 그 무렵이 아니고 이어지지도 않은 사건은 조금 흐리게. 뒤가 비치지 않게 흰 막을 덮는다 */
-.card.dimmed::after { content: ""; position: absolute; inset: 0; border-radius: 8px; background: #ffffff73; pointer-events: none; }
-.axis .span { background: #ffb700; box-shadow: none; mix-blend-mode: normal; bottom: auto; height: 4px; }
-.now { outline: 3px solid #c77f00; }
+.card.dimmed::after { content: ""; position: absolute; inset: 0; border-radius: 6px; background: #ffffff73; pointer-events: none; }
+.card.now { outline: 2px solid var(--accent); outline-offset: 0; }
 /* 테마를 따라갈 때 카드의 차례 */
-.meta[data-stop] { padding-right: 0; }
-.meta[data-stop] span { flex: none; }
-.meta[data-stop] .place { max-width: calc(100% - 27px); }
-.meta[data-stop] .draft { display: none; }
-.meta[data-stop] ~ .when { display: block; width: fit-content; }
-.meta[data-stop] .place { letter-spacing: -.8px; }
-.meta[data-stop]::before { content: attr(data-stop); min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-weight: 700; color: #fff; background: #1b5fc1; }
+.meta[data-stop] { padding-right: 0; flex-wrap: nowrap; column-gap: 4px; }
+.meta[data-stop] .place { letter-spacing: -.6px; }
+.has .meta[data-stop] { padding-right: 30px; }
+.has [data-stop] .icon, .two[data-stop] .icon { display: none; }
+.meta[data-stop]::before { content: attr(data-stop); flex: none; min-width: 12px; height: 16px; padding: 0 3px; border-radius: 8px; text-align: center; font-weight: 600; color: var(--accent); background: var(--tint); }
 /* 누른 시대의 이름과 연도, 켠 나라를 잠깐 알린다 */
 .note {
-  position: absolute; z-index: 6; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
-  border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s;
+  position: absolute; z-index: 6; bottom: calc(var(--axis) + 16px); left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; width: max-content; max-width: calc(100% - var(--names) - 16px);
+  border-radius: 18px; background: var(--tint); color: var(--accent); font-size: 15px; font-weight: 500; line-height: 1.35; text-align: center; text-wrap: balance; box-shadow: var(--lift); pointer-events: none; opacity: 0; transition: opacity .15s;
 }
 .note.on { opacity: 1; }
-.deep .note { top: 52px; }
 
 /* 늘 보이는 아래쪽: 전체에서 지금 보는 곳과 연도 눈금 */
 .foot { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(var(--axis) + 4px); background: #fff; pointer-events: none; }
 .deep .foot { background: none; }
-.whole { position: absolute; left: var(--names); right: 0; top: 0; height: 4px; background: var(--line); }
+.whole { position: absolute; left: var(--names); right: 0; top: 0; height: 2px; background: #efebe4; }
 .deep .whole { top: auto; bottom: 0; }
-.whole i { position: absolute; inset: 0 auto 0 0; background: #1b6fe0; border-radius: 2px; }
-.axis { position: absolute; left: var(--names); right: 0; top: 4px; bottom: 0; }
+.whole i { position: absolute; inset: 0 auto 0 0; background: #b9c7e2; }
+.axis { position: absolute; left: var(--names); right: 0; top: 4px; bottom: 0; color: var(--soft); }
 .deep .axis { top: 0; }
-.tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid var(--soft); height: 5px; }
+.tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid #b6b0a4; height: 4px; }
 .axis.askew .tick { border-color: transparent; }
-.tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
 
 /* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .why {
-  position: absolute; left: 0; top: 0; margin: 0; padding: 3px 8px; width: max-content; max-width: min(230px, 46%); border: 2px solid; border-radius: 10px;
-  background: #fffffff2; font-weight: 600; line-height: 1.25; pointer-events: none;
+  position: absolute; z-index: 3; left: 0; top: 0; margin: 0; padding: 4px 9px; width: max-content; max-width: min(200px, 46%); border-radius: 8px;
+  background: linear-gradient(var(--c), var(--c)) 0 / 2px 100% no-repeat #fff; box-shadow: var(--lift); line-height: 1.3; pointer-events: none;
 }
+.why.hot { z-index: 4; }
 .why[hidden] { display: none; }
 
 /* 3D: 연표 판은 바닥에 눕고 카드는 공중에 뜬다 */
-.deep { background: linear-gradient(#dfeaf5, #f7f9fb 45%); }
-.deep .lane { background: color-mix(in srgb, var(--c) 9%, #fff); }
-.deep .tick span { padding: 0 3px; border-radius: 4px; background: #ffffffcc; }
+.deep { background: linear-gradient(#eceff3, var(--paper) 45%); }
+.deep .tick span { padding: 0 4px; border-radius: 4px; background: #ffffffd9; }
 .air .card { animation: none; } /* 끄는 동안 자주 들고 나서, 서서히 나타나면 느린 폰에서 끊긴다 */
-.deep .air .card { box-shadow: 0 3px 10px #1d273330; }
 .air .now { z-index: 1; }
 .air .chip { z-index: 2; } /* 지금 카드의 테두리보다 위 */
-.why { z-index: 3; }
-.turns { position: absolute; z-index: 5; top: 4px; right: 4px; display: flex; gap: 2px; border-radius: 10px; background: #ffffffd9; box-shadow: 0 1px 4px #1d273340; }
+.turns { position: absolute; z-index: 5; top: 6px; right: 6px; display: flex; border-radius: 12px; background: #fffffff2; box-shadow: var(--lift); }
 .turns[hidden] { display: none; }
-.turns button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
-.turns button:hover { background: #eef2f6; }
+.turns button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--soft); cursor: pointer; }
+.turns button:hover { background: var(--wash); color: var(--ink); }
 
 /* 지구본: 연표의 오른쪽 위. 3D에서는 돌리는 단추 아래 */
-#globe { position: absolute; z-index: 5; top: 6px; right: 6px; width: 188px; padding: 6px 8px 8px; border-radius: 14px; background: #fffffff0; box-shadow: 0 2px 10px #1d273340; text-align: center; line-height: 1.25; cursor: default; }
+#globe { position: absolute; z-index: 5; top: 6px; right: 6px; width: 188px; padding: 8px 8px 10px; border-radius: 14px; background: #fffffff5; box-shadow: var(--lift); text-align: center; line-height: 1.3; text-wrap: balance; cursor: default; }
 #globe[hidden] { display: none; }
 .deep #globe { top: 56px; }
-#globe canvas { display: block; width: 168px; height: 168px; margin: 0 auto 4px; }
+#globe canvas { display: block; width: 168px; height: 168px; margin: 0 auto 6px; }
 #globe p { margin: 0; }
-#globe .chip span { right: auto; left: 6px; top: 6px; }
-#spot { font-size: 15px; font-weight: 700; }
+#globe .chip span { right: auto; bottom: auto; left: 8px; top: 8px; }
+#spot { font-size: 15px; font-weight: 600; }
 #globe .about { color: var(--soft); }
-#globe .x { top: 0; right: 0; translate: none; }
-@media (max-width: 640px), (max-height: 599px) { #globe { width: 136px; padding: 4px 6px 6px; } #globe canvas { width: 112px; height: 112px; } #globe .about { letter-spacing: -.6px; } }
+#globe .x { top: 0; right: 0; }
+@media (max-width: 640px), (max-height: 599px) { #globe { width: 136px; padding: 6px 6px 8px; } #globe canvas { width: 112px; height: 112px; } #spot { font-size: 14px; } #globe .about { letter-spacing: -.6px; } }
 
+/* ---------- 떠 있는 창 ---------- */
 [popover] {
-  margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--paper);
-  box-shadow: 0 8px 28px #1d273338; max-height: calc(100dvh - 16px); overflow: auto; line-height: 1.5;
+  margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: #fff;
+  box-shadow: 0 2px 6px #1f24300f, 0 12px 36px #1f243026; max-height: calc(100dvh - 16px); overflow: auto; line-height: 1.5;
 }
-[popover] h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
-[popover] h3 { margin: 12px 0 4px; font-size: 14px; }
+[popover] h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; line-height: 1.3; }
+[popover] h3 { margin: 16px 0 4px; font-size: 14px; font-weight: 600; color: var(--accent); }
 [popover] p { margin: 4px 0; }
-#bubble { width: max-content; max-width: min(300px, calc(100vw - 16px)); font-size: 15px; }
-#bubble .when { color: var(--soft); }
+#bubble { width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 6px; font-size: 15px; }
 .item {
-  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 8px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 8px;
   background: none; text-align: left; cursor: pointer;
 }
-.item .when { margin-left: auto; padding-left: 10px; font-size: 14px; }
-/* 설명 창과 "이때 세계는": 가로 화면은 옆 칸, 세로 화면은 아래 칸 */
-.side { grid-area: 3 / 2; width: clamp(300px, 32vw, 420px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); line-height: 1.3; outline: 0; }
-.side[hidden] { display: none; }
-.side header { position: relative; padding: 8px 48px 8px 12px; border-bottom: 1px solid var(--line); background: #fff4d6; }
-.side h2 { margin: 0; font-size: 16px; }
-.side header p { margin: 0; }
-.x { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
-#places { overflow: auto; overscroll-behavior: contain; padding-bottom: 8px; }
-#places section { padding: 0 8px; }
-#places h3, #places h4 { display: flex; flex-wrap: wrap; column-gap: 8px; margin: 0; padding: 5px 4px; font-size: 14px; }
-#places h3 { margin: 0 -8px; padding: 6px 12px; color: #fff; background: var(--c); }
-#places h4 { color: var(--c); border-top: 1px solid var(--line); }
-#places .region + .country h4 { border-top: 0; }
-.era { font-weight: 400; }
-#places h4 .era { color: var(--ink); }
-#places .item, #found .item, #themes .item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.25; }
-#places .item .when, #found .item .when, #themes .item .when { margin: 0; padding: 0; color: var(--soft); }
-#places .during { background: #fff4d6; margin: 2px 0; }
-#places .during:hover { background: #ffe9b0; }
-#places [aria-current] { box-shadow: inset 4px 0 #c77f00; }
-#story h2 { font-size: 20px; }
-#facts { display: flex; flex-wrap: wrap; column-gap: 10px; }
-.stars { color: #a86a00; letter-spacing: 1px; }
-#tale { overflow: auto; overscroll-behavior: contain; padding: 0 12px 12px; font-size: 16px; line-height: 1.6; }
-#tale > p { margin: 6px 0; }
-#tale .line { margin: 10px 0; font-weight: 600; }
-#tale h3 { margin: 16px 0 4px; font-size: 17px; line-height: 1.3; }
-#tale h4 { margin: 8px 0 0; font-size: 14px; color: var(--soft); }
-#tale .item { flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); line-height: 1.4; }
-#tale .item .when { margin: 0; padding: 0; color: var(--soft); }
-#tale .more { width: 100%; margin-top: 16px; }
-#tale .source { margin: 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
-#tale a, #big a { display: inline-flex; align-items: center; min-height: 44px; color: #1b5fc1; }
-figure { margin: 0 -12px; }
-.photo { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: #e9edf2; cursor: zoom-in; }
-.photo img { display: block; width: 100%; max-height: min(240px, 24dvh); min-height: 120px; object-fit: contain; }
-.photo:focus-visible { outline-offset: -3px; }
-figcaption { padding: 6px 12px 0; font-size: 14px; line-height: 1.4; color: var(--soft); }
-figcaption p, #big p { margin: 0; }
-.credit { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
-#big { inset: 0; margin: auto; width: fit-content; max-width: calc(100vw - 16px); padding: 12px; overflow: auto; }
-#big img { display: block; max-width: 100%; max-height: calc(100dvh - 170px); min-height: 120px; margin: 0 auto 8px; object-fit: contain; }
-#big div { max-width: 640px; }
-@media (orientation: portrait) {
-  .side { grid-area: 4 / 1 / auto / -1; width: auto; height: 46dvh; border: 0; border-top: 1px solid var(--line); }
-}
-
-.more { min-height: 44px; margin-top: 6px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 8px; background: none; font-weight: 600; cursor: pointer; }
-.more:hover { background: #eef2f6; }
-#picker { inset: 50px 8px auto auto; width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 0 12px 12px; }
-#find { position: sticky; top: 12px; z-index: 1; display: block; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 12px; border: 1.5px solid var(--soft); border-radius: 8px; background: #fff; font-size: 16px; box-shadow: 0 -12px #fff, 0 12px #fff; }
+.item:hover { background: var(--wash); }
+.item b { font-weight: 500; }
+.item .icon { width: 18px; height: 18px; color: var(--soft); }
+.item .when { margin-left: auto; padding-left: 10px; font-size: 14px; color: var(--soft); }
+.more, #again { min-height: 44px; margin-top: 6px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--tint); color: var(--accent); font-weight: 500; cursor: pointer; }
+.more:hover, #again:hover { background: #dbe4f5; }
+#picker { inset: 54px 8px auto auto; width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 62px); padding: 0 14px 14px; }
+#find { position: sticky; top: 12px; z-index: 1; display: block; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 12px; border: 1px solid #cfc8bb; border-radius: 10px; background: #fff; font-size: 16px; box-shadow: 0 -12px #fff, 0 10px #fff; }
+#find:focus { outline: 0; border: 1.5px solid var(--accent); }
 #found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 4px; }
 #found h3, #found p { grid-column: 1 / -1; }
-#themes { inset: 50px 8px auto auto; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 8px 12px 12px; }
-#themes [aria-current] { background: #e6effc; }
+#places .item, #found .item, #themes .item, #tale .item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; line-height: 1.3; }
+#places .item .when, #found .item .when, #themes .item .when, #tale .item .when { margin: 0; padding: 0; }
+#themes { inset: 54px 8px auto auto; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 62px); padding: 8px 10px 10px; }
+#themes p { margin: 4px 8px 8px; color: var(--soft); }
+#themes .item { position: relative; padding: 10px 8px 14px; border-radius: 0; box-shadow: 0 -1px var(--line); }
+#themes .item b { font-size: 15px; font-weight: 600; }
+#themes [aria-current] { background: var(--tint); }
+.extent { position: absolute; inset: auto 8px 7px; height: 3px; border-radius: 2px; background: #efebe4; }
+.extent i { position: absolute; inset-block: 0; border-radius: 2px; background: #8ea5d2; }
+#extra { inset: 54px 8px auto auto; width: 210px; padding: 6px; }
+#extra button { display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; }
+#extra [hidden] { display: none; }
+#extra button:hover { background: var(--wash); }
+#extra [aria-pressed="true"] { background: var(--tint); color: var(--accent); }
 /* 나라 고르기 */
-#chooser { inset: 50px auto auto 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); padding: 0 12px 12px; }
-#chooser header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; background: #fff; }
+#chooser { inset: 54px auto auto 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100dvh - 62px); padding: 0 12px 12px; }
+#chooser header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 4px; background: #fff; }
 #chooser header .more { flex: none; margin: 0; }
-#chooser fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 6px; padding: 0; border: 0; min-width: 0; }
-#chooser .check { padding: 0 8px; border-radius: 8px; accent-color: var(--c); }
-#chooser .check:hover { background: #eef2f6; }
-#chooser .region { grid-column: 1 / -1; font-weight: 700; color: #fff; background: var(--c); accent-color: #1d2733; }
-#chooser .region:hover { background: var(--c); }
-#places > .more { display: block; width: calc(100% - 16px); margin: 8px; }
-
-#menu { inset: 50px 8px auto auto; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 58px); }
-.check { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-.check input { width: 20px; height: 20px; }
-#again { border: 1.5px solid var(--ink); }
+#chooser fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 4px 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+#chooser .check { padding: 0 8px; border-radius: 8px; }
+#chooser .check input { accent-color: var(--c); }
+#chooser .check:hover { background: var(--wash); }
+#chooser .region { grid-column: 1 / -1; font-weight: 600; color: var(--c); }
+#menu { inset: 54px 8px auto auto; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 62px); }
 .error { color: #a3261c; }
-/* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
-@media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 2px; letter-spacing: -.5px; } .names button.name::before { border-width: 4px; } .names button.name[aria-expanded="false"]::before { border-right: 0; } }
-@media (max-width: 640px) { .bar #real { flex: none; width: 80px; } .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 6px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } #ball .far { display: none; } .bar button { padding: 0 5px; } }
-@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+
+/* ---------- 설명 창과 "이때 세계는": 가로 화면은 옆 칸, 세로 화면은 아래 칸 ---------- */
+.side { grid-area: 3 / 2; position: relative; width: clamp(300px, 32vw, 420px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: #fff; line-height: 1.35; outline: 0; }
+.side[hidden] { display: none; }
+.side h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.side header p { margin: 0; color: var(--soft); }
+.x { position: absolute; display: grid; place-items: center; right: 4px; top: 6px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; }
+.x:hover { color: var(--ink); background: var(--wash); }
+#world header { position: relative; padding: 12px 52px 12px 16px; border-bottom: 1px solid var(--line); }
+#places { overflow: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+#places section { padding: 0 8px; }
+#places h3, #places h4 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; margin: 0; padding: 8px; font-size: 14px; font-weight: 600; color: var(--c); }
+#places h3 { margin: 10px 0 2px; padding: 2px 8px 2px 10px; font-size: 16px; box-shadow: inset 3px 0 var(--c); }
+#places .country + .country { margin: 0 8px; padding: 0; border-top: 1px solid var(--line); }
+#places .region + .country { margin: 0 8px; padding: 0; }
+.era { font-weight: 400; font-size: 14px; color: var(--soft); }
+#places .during { background: var(--tint); margin: 2px 0; }
+#places .during:hover { background: #dbe4f5; }
+#places [aria-current] { box-shadow: inset 3px 0 var(--accent); }
+#places > .more { display: block; width: calc(100% - 32px); margin: 12px 16px 4px; }
+
+#close { z-index: 1; background: #ffffffe6; color: var(--ink); box-shadow: 0 1px 4px #1f243026; }
+#close:hover { background: #fff; }
+#read { overflow: auto; overscroll-behavior: contain; }
+#read header { padding: 16px 20px 0; }
+#photo:empty + header { padding-right: 56px; }
+#story h2 { font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -.3px; }
+#facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 4px !important; }
+.stars { display: inline-flex; gap: 4px; }
+.stars i { width: 6px; height: 6px; border-radius: 50%; background: #d5d0c6; }
+.stars .on { background: var(--accent); }
+#tale { padding: 0 20px 20px; font-size: 16px; line-height: 1.7; }
+#tale > p { margin: 8px 0; }
+#tale .line { margin: 14px 0 0; font-weight: 500; }
+#tale h3 { margin: 26px 0 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--accent); }
+#tale h4 { margin: 12px 0 0; font-size: 14px; font-weight: 500; color: var(--soft); }
+#tale .item { padding: 8px 10px; margin: 0 -10px; width: calc(100% + 20px); line-height: 1.45; }
+#tale .item b { font-weight: 600; }
+#tale .more { width: 100%; margin-top: 20px; }
+#tale .source { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: var(--soft); }
+#tale a, #big a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration-color: #2f55a466; text-underline-offset: 3px; }
+figure { margin: 0; }
+.photo { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: var(--wash); cursor: zoom-in; }
+.photo img { display: block; width: 100%; max-height: min(320px, 34dvh); min-height: 120px; object-fit: contain; }
+.photo:focus-visible { outline-offset: -3px; }
+figcaption { padding: 8px 20px 0; line-height: 1.45; color: var(--soft); }
+#big p { margin: 0; }
+.credit { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; font-size: 14px; line-height: 1.4; color: var(--soft); }
+#big { inset: 0; margin: auto; width: fit-content; max-width: calc(100vw - 16px); padding: 12px; overflow: auto; }
+#big img { display: block; max-width: 100%; max-height: calc(100dvh - 170px); min-height: 120px; margin: 0 auto 8px; border-radius: 6px; object-fit: contain; }
+#big div { max-width: 640px; }
+@media (orientation: portrait) {
+  .side { grid-area: 4 / 1 / auto / -1; width: auto; height: 46dvh; border: 0; border-top: 1px solid var(--line); box-shadow: 0 -4px 16px #1f243012; }
+  .photo img { max-height: 21dvh; }
+}
+
+/* 폰: 이름 칸을 좁힌다 */
+@media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 0 2px 0 9px; } button.name { gap: 2px; letter-spacing: -.7px; } .name.land { letter-spacing: -.9px; } .bar { height: 44px; } .bar #choose { height: 44px; } #picker, #themes, #extra, #menu, #chooser { top: 50px; max-height: calc(100dvh - 58px); } }
+/* 좁은 화면: 위에는 셋과 "더 보기", 아래 단추 셋은 그림 밑에 짧은 이름 */
+@media (max-width: 640px) {
+  .bar { gap: 0; padding: 0 4px; }
+  .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; }
+  #rest { display: inline-flex; }
+  header.bar button { flex: 1 1 auto; padding: 0 6px; }
+  footer.bar { height: 52px; gap: 6px; padding: 0 8px; }
+  footer.bar button { flex-direction: column; gap: 2px; width: 52px; height: 48px; padding: 0; line-height: 1; }
+  footer.bar button::before { inset: 1px 0; border-radius: 10px; }
+}
+@media (max-height: 599px) { .name { line-height: .9; } } /* 눕힌 폰의 낮은 줄에도 두 줄 이름이 들어가게 */
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } .card { animation: none; } }
 </style>
 </head>
 <body>
@@ -309,16 +351,17 @@ figcaption p, #big p { margin: 0; }
   <button id="everyone" type="button" hidden>모두 보기</button>
   <button id="real" type="button" aria-pressed="false">진짜 길이로 보기</button>
   <button id="parent" type="button" popovertarget="menu">부모 메뉴</button>
+  <button id="rest" type="button" popovertarget="extra" data-icon="more"><span>더 보기</span></button>
 </header>
 
 <section id="trail" aria-label="테마 따라가기" hidden>
-  <button id="prev" type="button" aria-label="앞 사건">◀</button>
+  <button id="prev" type="button" aria-label="앞 사건" data-icon="left"></button>
   <div aria-live="polite">
     <p><span id="route"></span> <b id="stop"></b></p>
     <p id="word"></p>
   </div>
-  <button id="next" type="button" aria-label="다음 사건">▶</button>
-  <button id="leave" type="button" aria-label="테마 그만 보기">✕</button>
+  <button id="next" type="button" aria-label="다음 사건" data-icon="right"></button>
+  <button id="leave" type="button" aria-label="테마 그만 보기" data-icon="close"></button>
 </section>
 
 <main id="stage" aria-label="연표">
@@ -327,24 +370,27 @@ figcaption p, #big p { margin: 0; }
     <p id="spot" role="status"></p>
     <p class="about">나라 모양은 지금 기준</p>
     <button id="behind" class="chip" type="button" hidden><span></span></button>
-    <button id="fold-globe" class="x" type="button" aria-label="지구본 접기">✕</button>
+    <button id="fold-globe" class="x" type="button" aria-label="지구본 접기" data-icon="close"></button>
   </section>
 </main>
 
 <aside id="story" class="side" aria-labelledby="title" tabindex="-1" hidden>
-  <header>
-    <h2 id="title"></h2>
-    <p id="facts"></p>
-    <button id="close" class="x" type="button" aria-label="설명 닫기">✕</button>
-  </header>
-  <div id="tale"></div>
+  <button id="close" class="x" type="button" aria-label="설명 닫기" data-icon="close"></button>
+  <div id="read">
+    <div id="photo"></div>
+    <header>
+      <h2 id="title"></h2>
+      <p id="facts"></p>
+    </header>
+    <div id="tale"></div>
+  </div>
 </aside>
 
 <aside id="world" class="side" aria-label="이때 세계는" tabindex="-1" hidden>
   <header>
     <h2>이때 세계는</h2>
     <p id="picked"></p>
-    <button id="shut" class="x" type="button" aria-label="닫기">✕</button>
+    <button id="shut" class="x" type="button" aria-label="닫기" data-icon="close"></button>
   </header>
   <div id="places"></div>
 </aside>
@@ -355,9 +401,9 @@ figcaption p, #big p { margin: 0; }
   <datalist id="steps"><option value="1"><option value="2"><option value="3"><option value="4"><option value="5"></datalist>
   <span class="far" aria-hidden="true">가까이</span>
   <output id="level" for="zoom">전체</output>
-  <button id="ball" type="button" aria-pressed="false" aria-label="지구본"><span aria-hidden="true">🌐</span><span class="far" aria-hidden="true"> 지구본</span></button>
-  <button id="deep" type="button">3D 보기</button>
-  <button id="back" type="button">전체 보기</button>
+  <button id="ball" type="button" aria-pressed="false" aria-label="지구본" data-icon="globe"><span aria-hidden="true">지구본</span></button>
+  <button id="deep" type="button" data-icon="cube"><span>3D</span><span class="far"> 보기</span></button>
+  <button id="back" type="button" data-icon="frame"><span>전체</span><span class="far"> 보기</span></button>
 </footer>
 
 <div id="picker" popover aria-label="시기 고르기">
@@ -365,13 +411,15 @@ figcaption p, #big p { margin: 0; }
   <div id="found"></div>
 </div>
 
+<div id="extra" popover aria-label="더 보기"></div>
+
 <div id="themes" popover aria-label="테마 보기"></div>
 
 <div id="chooser" popover aria-label="나라 고르기"></div>
 
 <div id="menu" popover>
   <h2>부모 메뉴</h2>
-  <label class="check"><input id="drafts" type="checkbox" checked> 확인 전 사건도 보기 (✎ 표시)</label>
+  <label class="check"><input id="drafts" type="checkbox" checked> 확인 전 사건도 보기</label>
   <p id="source" role="status"></p>
   <button id="again" type="button">표 다시 읽기</button>
   <div id="errors"></div>
@@ -398,9 +446,40 @@ const HT = {
   NUDGE: 12, // 자리가 조금 모자랄 때 카드가 옆으로 비켜 앉는 한도(px). 꼭지는 늘 진짜 때를 가리킨다.
   // 눈금: [연도, 왼쪽에서 몇 %]. 1년이 기원전과 기원후가 만나는 곳이다.
   KNOTS: [[-3500, 0], [1, 16], [1000, 33], [1400, 45], [1700, 62], [1900, 78], [2030, 100]],
-  ICONS: { 나라: '👑', 전쟁: '⚔️', 문화: '📜', 과학: '🔬', 교류: '⛵', 생활: '🏠' },
 };
 if (typeof module !== 'undefined') module.exports = HT;
+</script>
+<script>
+'use strict';
+// 얇은 선으로 직접 그린 아이콘. 24×24 칸, 글자색을 따른다. 사건의 분야는 시트에 적힌 이름 그대로 찾는다.
+const Icon = (() => {
+  const PATHS = {
+    나라: 'M4.5 18.5h15M5 15.5 3.8 7.5l4.7 3.6L12 5l3.5 6.1 4.7-3.6L19 15.5z',
+    전쟁: 'M4.5 4.5 15 15M19.5 4.5 9 15M12.6 17.4l4.8-4.8M6.6 12.6l4.8 4.8M16 16l3.5 3.5M8 16l-3.5 3.5',
+    문화: 'M12 7.2C10 5.8 7.4 5.2 4 5.2v12.6c3.4 0 6 .6 8 2 2-1.4 4.6-2 8-2V5.2c-3.4 0-6 .6-8 2zM12 7.2v12.6',
+    과학: 'M9 4h6M10.3 4v5.8L5.2 18a1.4 1.4 0 0 0 1.2 2.1h11.2a1.4 1.4 0 0 0 1.2-2.1l-5.1-8.2V4M7.8 14.5h8.4',
+    교류: 'M12 3.5v12.2M12 3.5c3.3 2.6 5.2 5.6 6 9h-6M9.5 7.2C7.8 8.8 6.6 10.6 6 12.5h3.5M3.5 15.7h17l-2.6 4.3H6.1z',
+    생활: 'M4 11.2 12 4.5l8 6.7M6.2 9.6V19.5h11.6V9.6M10 19.5v-5.3h4v5.3',
+    globe: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c-4.6 4.7-4.6 12.3 0 17M12 3.5c4.6 4.7 4.6 12.3 0 17',
+    left: 'M14.5 5.5 8 12l6.5 6.5', right: 'M9.5 5.5 16 12l-6.5 6.5', up: 'M5.5 14.5 12 8l6.5 6.5', down: 'M5.5 9.5 12 16l6.5-6.5',
+    close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+    turnLeft: 'M4.5 4.8v5h5M5 9.8a7.6 7.6 0 1 1-.4 4.4', turnRight: 'M19.5 4.8v5h-5M19 9.8a7.6 7.6 0 1 0 .4 4.4',
+    more: 'M5 12h.01M12 12h.01M19 12h.01', cube: 'M12 3.5 4.5 7.6v8.8L12 20.5l7.5-4.1V7.6zM4.5 7.6 12 11.7l7.5-4.1M12 11.7v8.8', frame: 'M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15',
+    dot: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  function make(name) {
+    const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', PATHS[name] || PATHS.dot);
+    svg.append(path);
+    return svg;
+  }
+  for (const el of document.querySelectorAll('[data-icon]')) el.prepend(make(el.dataset.icon)); // index.html의 단추
+  return make;
+})();
 </script>
 <script>
 'use strict';
@@ -459,8 +538,10 @@ if (typeof module !== 'undefined') module.exports = HT;
     if (counts) {
       const all = counts.reduce((a, b) => a + b, 0), thin = Math.min(30, H / lanes.length), least = Math.min(72, H / lanes.length);
       const low = counts.map((n, i) => n ? i ? least : Math.min(first, H / 2) : thin), below = low.slice(1).reduce((a, b) => a + b, 0), rest = Math.max(0, H - low[0] - below), fit = Math.min(1, (H - low[0]) / (below || 1)); // 모자라면 맨 윗줄은 두고(카드 한 장이 들어가야 한다) 나머지를 줄인다
+      const high = low.map((h, i) => h * (i ? fit : 1) + rest * counts[i] / (all || 1)), k = counts.findIndex(n => n), part = high.slice(1, k + 1).reduce((a, b) => a + b, 0) / (H - high[0] || 1);
+      const head = k > 0 && part < 1 ? Math.max(high[0], (first - part * H) / (1 - part)) : high[0], squeeze = (H - head) / (H - high[0] || 1); // 맨 윗줄이 비었어도 처음으로 사건이 있는 줄까지는 카드 한 장이 들어가게
       let y = 0;
-      return { rows: low.map((h, i) => { h = h * (i ? fit : 1) + rest * counts[i] / (all || 1); y += h; return { y: y - h, h }; }), most: 1 };
+      return { rows: high.map((h, i) => { h = i ? h * squeeze : head; y += h; return { y: y - h, h }; }), most: 1 };
     }
     const share = l => l.kind === 'home' ? 2 : l.kind === 'closed' ? 1.5 : 1, sum = list => list.reduce((n, l) => n + share(l), 0);
     const top = lanes.length > 1 ? Math.min(H / 2, Math.max(first, H * share(lanes[0]) / sum(lanes))) : H, unit = (H - top) / (sum(lanes.slice(1)) || 1);
@@ -880,26 +961,27 @@ if (typeof module !== 'undefined') module.exports = HT;
 const BASE = {
   "나라": [
     ["순서","지역","나라","담는 옛 나라","색","상태"],
-    ["1","한국","한국","고조선, 고구려, 백제, 신라, 가야, 발해, 고려, 조선","#24734A","초안"],
-    ["10","유럽","여러 나라","유럽 여러 나라가 함께 겪은 일","#2A5B9A","초안"],
-    ["11","유럽","그리스","아테네, 스파르타, 마케도니아","#2A5B9A","초안"],
-    ["12","유럽","이탈리아","로마","#2A5B9A","초안"],
-    ["13","유럽","영국","잉글랜드, 스코틀랜드","#2A5B9A","초안"],
-    ["14","유럽","프랑스","프랑크 왕국","#2A5B9A","초안"],
-    ["15","유럽","독일","신성 로마 제국, 프로이센, 동독과 서독","#2A5B9A","초안"],
-    ["16","유럽","스페인·포르투갈","이베리아반도의 나라들","#2A5B9A","초안"],
-    ["17","유럽","러시아","러시아 제국, 소련","#2A5B9A","초안"],
-    ["20","중동","여러 나라","중동 여러 나라가 함께 겪은 일","#75509E","초안"],
-    ["21","중동","이집트","고대 이집트","#75509E","초안"],
-    ["22","중동","이라크·이란","메소포타미아, 바빌로니아, 페르시아","#75509E","초안"],
-    ["23","중동","사우디아라비아","아라비아반도","#75509E","초안"],
-    ["24","중동","튀르키예","비잔티움 제국, 오스만 제국","#75509E","초안"],
-    ["30","아시아","중국","진, 한, 수, 당, 송, 명, 청","#A5530F","초안"],
-    ["31","아시아","일본","에도 막부","#A5530F","초안"],
-    ["32","아시아","몽골","몽골 제국, 원","#A5530F","초안"],
-    ["33","아시아","인도","인더스 문명, 마우리아, 무굴 제국","#A5530F","초안"],
-    ["40","아메리카","미국","영국의 식민지 열세 곳","#A63A57","초안"],
-    ["41","아메리카","중남미","마야, 아스테카, 잉카, 멕시코, 페루","#A63A57","초안"],
+    ["1","한국","한국","고조선, 고구려, 백제, 신라, 가야, 발해, 고려, 조선","#2f6f5e","초안"],
+    ["10","유럽","여러 나라","유럽 여러 나라가 함께 겪은 일","#3f5f92","초안"],
+    ["11","유럽","그리스","아테네, 스파르타, 마케도니아","#3f5f92","초안"],
+    ["12","유럽","이탈리아","로마","#3f5f92","초안"],
+    ["13","유럽","영국","잉글랜드, 스코틀랜드","#3f5f92","초안"],
+    ["14","유럽","프랑스","프랑크 왕국","#3f5f92","초안"],
+    ["15","유럽","독일","신성 로마 제국, 프로이센, 동독과 서독","#3f5f92","초안"],
+    ["16","유럽","스페인·포르투갈","이베리아반도의 나라들","#3f5f92","초안"],
+    ["17","유럽","러시아","러시아 제국, 소련","#3f5f92","초안"],
+    ["20","중동","여러 나라","중동 여러 나라가 함께 겪은 일","#77598f","초안"],
+    ["21","중동","이집트","고대 이집트","#77598f","초안"],
+    ["22","중동","이스라엘·팔레스타인","이스라엘, 팔레스타인, 가나안, 유다, 유대","#77598f","초안"],
+    ["23","중동","이라크·이란","메소포타미아, 바빌로니아, 페르시아","#77598f","초안"],
+    ["24","중동","사우디아라비아","아라비아반도","#77598f","초안"],
+    ["25","중동","튀르키예","비잔티움 제국, 오스만 제국","#77598f","초안"],
+    ["30","아시아","중국","진, 한, 수, 당, 송, 명, 청","#9a5b2c","초안"],
+    ["31","아시아","일본","에도 막부","#9a5b2c","초안"],
+    ["32","아시아","몽골","몽골 제국, 원","#9a5b2c","초안"],
+    ["33","아시아","인도","인더스 문명, 마우리아, 무굴 제국","#9a5b2c","초안"],
+    ["40","아메리카","미국","영국의 식민지 열세 곳","#9c4a58","초안"],
+    ["41","아메리카","중남미","마야, 아스테카, 잉카, 멕시코, 페루","#9c4a58","초안"],
   ],
   "사건": [
     ["번호","지역","나라","줄","제목","시작 연도","끝 연도","월일","연도 확실함","분야","한 줄 설명","왜","무슨 일","그래서","쉬운 설명","넓이","깊이","길이","이어짐","오늘","보정","보정한 까닭","합계","별","교과","그림","그림 출처","출처","상태","그림 설명","그림 이용 조건","설명 출처","장소","위도","경도","나라 코드"],
@@ -995,7 +1077,7 @@ const BASE = {
     ["M1299-01","중동","튀르키예","세계","오스만 제국 시작","1299","","","약","나라","튀르크 사람들이 세운 나라. 600년 넘게 이어짐","지금의 튀르키예 땅을 다스리던 룸 술탄국이 몽골의 공격을 받아 약해지자, 튀르크 사람들의 작은 나라가 여럿 생겼어요. 이웃한 비잔티움 제국도 힘이 빠져 있었어요.","1299년 무렵 부족의 지도자 오스만이 북서쪽 땅에 작은 나라를 세웠어요. 오스만 제국이라는 이름은 그에게서 왔어요. 뒤를 이은 왕들은 잘 훈련된 군대로 비잔티움 땅과 발칸반도를 차지해 갔어요.","1453년 콘스탄티노폴리스를 차지한 뒤 세 대륙에 걸친 큰 제국이 되었어요. 세금을 내면 다른 종교도 믿을 수 있게 해 여러 민족이 함께 살았어요. 제1차 세계 대전에서 진 뒤 1922년 600년이 넘는 역사를 마쳤어요.","","2","2","3","1","1","","","9","3","","img/M1299-01.jpg","오스만 제국의 궁정 화가 https://commons.wikimedia.org/wiki/File:I_Osman.jpg","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","오스만 제국을 세운 오스만 1세. 300년쯤 지난 1579년 무렵에 상상해 그린 그림이에요.","공유 저작물","https://en.wikipedia.org/wiki/Ottoman_Empire","쇠위트","40.02","30.18","TUR"],
     ["M1453-01","중동","튀르키예","세계","비잔티움 제국 멸망","1453","","","확실","전쟁","오스만 제국이 콘스탄티노폴리스를 차지함","비잔티움 제국은 땅을 거의 잃고 수도 콘스탄티노폴리스만 남다시피 했어요. 스물한 살의 오스만 술탄 메흐메트 2세는 유럽과 아시아를 잇는 이 도시를 차지하면 제국이 하나로 이어진다고 보았어요.","1453년 4월 오스만군이 도시를 둘러싸고 아주 큰 대포로 두꺼운 성벽을 쏘았어요. 바다 입구가 쇠사슬로 막히자 배를 기름칠한 통나무 위로 끌어 언덕을 넘기기도 했어요. 53일 만인 5월 29일 성벽이 뚫리고 마지막 황제도 싸우다 목숨을 잃었어요.","천 년 넘게 이어진 비잔티움 제국이 끝나고, 도시는 오스만 제국의 수도가 되었어요. 성 소피아 성당은 모스크가 되었어요. 많은 학자가 이탈리아로 옮겨 가 르네상스에 힘을 보탰고, 이때를 중세의 끝으로 보기도 해요.","","3","2","3","2","1","","","11","4","","img/M1453-01.jpg","파우스토 초나로 https://commons.wikimedia.org/wiki/File:Conquest_of_Constantinople%2C_Zonaro.jpg","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","오스만 제국의 메흐메트 2세가 큰 대포를 끌고 콘스탄티노폴리스로 가는 모습. 450년 지난 1903년에 상상해 그린 그림이에요.","공유 저작물","https://en.wikipedia.org/wiki/Fall_of_Constantinople","이스탄불","41.01","28.98","TUR"],
     ["M1923-01","중동","튀르키예","세계","튀르키예 공화국","1923","","10-29","확실","나라","아타튀르크가 황제 없는 새 나라를 세움","오스만 제국은 제1차 세계 대전에서 졌고, 이긴 나라들이 땅을 나누어 가지려 했어요. 1919년 그리스군까지 들어오자 장군 무스타파 케말은 사람들을 모아 맞서 싸웠어요.","케말은 앙카라에 새 의회를 만들고 전쟁에서 이겨 1923년 로잔 조약으로 독립을 인정받았어요. 1922년 술탄 자리를 없앤 데 이어, 1923년 10월 29일 공화국을 선포하고 첫 대통령이 되었어요.","케말은 종교와 정치를 나누고, 글자를 로마자로 바꾸고, 여성도 투표하게 하는 등 나라를 크게 바꾸었어요. 사람들은 그를 튀르크의 아버지라는 뜻의 아타튀르크라고 불러요. 튀르키예는 6·25 전쟁 때 우리나라에 군대를 보냈어요.","","1","2","2","0","3","","","8","3","","img/M1923-01.jpg","알 수 없음 https://commons.wikimedia.org/wiki/File:Ataturk1930s.jpg","https://www.incirlik.af.mil/News/Article-Display/Article/3572269/modern-trkiye-celebrates-100-years/","초안","튀르키예 공화국의 첫 대통령 케말 아타튀르크. 1932년 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/Turkish_War_of_Independence","앙카라","39.93","32.86","TUR"],
-    ["M1948-01","중동","여러 나라","세계","이스라엘 건국","1948","","","확실","나라","이스라엘이 세워지고 이웃 아랍 나라들과 전쟁이 일어남","유럽에서 오랫동안 차별받고 나치에게 큰 희생을 당한 유대인들은 자기 나라를 세우고 싶어 했어요. 하지만 그 땅 팔레스타인에는 아랍 사람들이 살고 있었어요. 1947년 유엔이 땅을 둘로 나누자고 했지만 아랍 쪽은 받아들이지 않았어요.","1948년 5월 14일 영국군이 떠나는 날에 맞추어 유대인 지도자 벤구리온이 이스라엘 건국을 선언했어요. 다음 날 이웃 아랍 나라들의 군대가 들어와 전쟁이 일어났고, 이듬해까지 이어졌어요. 이스라엘은 유엔이 정한 것보다 더 넓은 땅을 차지했어요.","유대인은 나라를 얻었지만, 70만 명이 넘는 팔레스타인 사람들은 집을 잃고 난민이 되었어요. 그 뒤로도 전쟁이 여러 번 일어났고, 두 민족이 함께 평화롭게 사는 길은 아직 찾지 못했어요.","","2","2","2","2","2","","","10","4","","img/M1948-01.jpg","루디 바이센슈타인 https://commons.wikimedia.org/wiki/File:Declaration_of_State_of_Israel_1948.jpg","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","1948년 5월 14일 텔아비브에서 이스라엘을 세운다고 알리는 벤구리온의 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/Israeli_Declaration_of_Independence","텔아비브","32.07","34.77","ISR"],
+    ["M1948-01","중동","이스라엘·팔레스타인","세계","이스라엘 건국","1948","","","확실","나라","이스라엘이 세워지고 이웃 아랍 나라들과 전쟁이 일어남","유럽에서 오랫동안 차별받고 나치에게 큰 희생을 당한 유대인들은 자기 나라를 세우고 싶어 했어요. 하지만 그 땅 팔레스타인에는 아랍 사람들이 살고 있었어요. 1947년 유엔이 땅을 둘로 나누자고 했지만 아랍 쪽은 받아들이지 않았어요.","1948년 5월 14일 영국군이 떠나는 날에 맞추어 유대인 지도자 벤구리온이 이스라엘 건국을 선언했어요. 다음 날 이웃 아랍 나라들의 군대가 들어와 전쟁이 일어났고, 이듬해까지 이어졌어요. 이스라엘은 유엔이 정한 것보다 더 넓은 땅을 차지했어요.","유대인은 나라를 얻었지만, 70만 명이 넘는 팔레스타인 사람들은 집을 잃고 난민이 되었어요. 그 뒤로도 전쟁이 여러 번 일어났고, 두 민족이 함께 평화롭게 사는 길은 아직 찾지 못했어요.","","2","2","2","2","2","","","10","4","","img/M1948-01.jpg","루디 바이센슈타인 https://commons.wikimedia.org/wiki/File:Declaration_of_State_of_Israel_1948.jpg","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","1948년 5월 14일 텔아비브에서 이스라엘을 세운다고 알리는 벤구리온의 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/Israeli_Declaration_of_Independence","텔아비브","32.07","34.77","ISR"],
     ["M1973-01","중동","여러 나라","세계","석유 파동","1973","1974","","확실","생활","중동 나라들이 석유를 덜 팔아 온 세계의 물건값이 오름","1973년 10월 이집트와 시리아가 이스라엘과 전쟁을 벌였어요. 미국 등이 이스라엘을 돕자, 석유가 많이 나는 아랍 나라들은 석유를 무기처럼 써서 뜻을 이루려 했어요.","아랍 나라들은 10월 17일부터 석유를 적게 캐고, 미국 등에는 팔지 않겠다고 했어요. 몇 달 만에 석유값이 네 배 가까이 뛰었어요. 여러 나라에서 주유소에 긴 줄이 섰고 불을 끄고 차를 덜 타야 했어요. 판매 금지는 1974년 3월에 풀렸어요.","물건값이 오르고 일자리가 줄어 세계 경제가 크게 흔들렸어요. 우리나라도 물가가 크게 올라 어려움을 겪었어요. 나라들은 에너지를 아끼고 작은 차와 원자력, 새로운 에너지를 찾기 시작했어요. 석유가 얼마나 중요한지 온 세계가 깨달은 일이에요.","","3","1","1","1","1","","","7","3","","img/M1973-01.jpg","데이비드 팰커너 https://commons.wikimedia.org/wiki/File:No_gas_1974.jpg","https://history.state.gov/milestones/1969-1976/oil-embargo","초안","기름이 없다고 써 붙인 미국의 주유소. 석유 파동이 이어진 1974년 1월에 찍은 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/1973_oil_crisis","수에즈 운하","30.58","32.27","EGY,ISR,SYR,SAU,KWT"],
     ["M1991-01","중동","여러 나라","세계","걸프 전쟁","1991","","","확실","전쟁","이라크가 쿠웨이트를 차지하자 여러 나라 군대가 몰아냄","이란과 8년 동안 전쟁을 한 이라크는 빚이 많았어요. 사담 후세인 대통령은 이웃 쿠웨이트가 석유를 너무 많이 캐어 값을 떨어뜨린다고 화를 냈고, 쿠웨이트의 석유와 항구를 탐냈어요.","1990년 8월 2일 이라크군이 쿠웨이트를 차지했어요. 유엔이 물러나라고 했지만 듣지 않자, 미국을 중심으로 수십 개 나라의 군대가 모였어요. 1991년 1월 공중 공격을 시작했고, 2월 땅에서 싸운 지 100시간 만에 쿠웨이트를 되찾았어요.","쿠웨이트는 나라를 되찾았지만 많은 사람이 목숨을 잃고, 불탄 유전이 하늘과 바다를 더럽혔어요. 전쟁이 텔레비전으로 바로 중계된 첫 전쟁으로도 알려졌어요. 미국과 이라크의 다툼은 이어져 2003년 다시 전쟁이 일어났어요.","","2","1","0","1","1","","","5","2","","img/M1991-01.jpg","미국 공군 https://commons.wikimedia.org/wiki/File:USAF_F-16A_F-15C_F-15E_Desert_Storm_edit2.jpg","https://en.wikipedia.org/wiki/Timeline_of_Middle_Eastern_history","초안","불타는 쿠웨이트 유전 위를 나는 미국 비행기들. 1991년 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/Gulf_War","쿠웨이트","29.38","47.99","KWT,IRQ"],
     ["AB0551-01","아시아","중국","이웃 나라","공자의 탄생","-551","","","약","문화","어질고 바르게 사는 길을 가르친 유교의 스승이 태어남","공자가 살던 춘추 시대에는 여러 나라가 싸우고, 신하가 임금을 몰아내는 일도 많았어요. 공자는 사람들이 서로를 아끼고 예의를 지키면 세상이 바로 선다고 생각했어요.","기원전 551년 무렵 노나라에서 태어나 어렵게 자라며 공부했어요. 관리가 되어 나랏일도 했고, 여러 나라를 다니며 뜻을 펴려 했지만 잘되지 않자 제자를 가르쳤어요. 신분을 가리지 않고 배우려는 사람은 받아 주었어요. 제자들이 그의 말을 모은 책이 『논어』예요.","공자의 가르침인 유교는 중국 한나라 때 나라의 중심 생각이 되었고, 우리나라와 일본, 베트남에도 퍼졌어요. 조선은 유교를 나라의 바탕으로 삼았어요. 부모를 공경하고 배움을 귀하게 여기는 우리 생활에도 그 영향이 남아 있어요.","","2","2","3","2","2","","","11","4","","img/AB0551-01.jpg","프로스페로 인토르체타 등 https://commons.wikimedia.org/wiki/File:LifeAndWorksOfConfucius1687.jpg","https://www.worldhistory.org/timeline/China/","초안","1687년 파리에서 나온 책에 실린 공자. 2천 년 넘게 지나 상상해 그린 그림이에요.","공유 저작물","https://en.wikipedia.org/wiki/Confucius","취푸","35.6","116.99","CHN"],
@@ -1174,14 +1256,14 @@ const BASE = {
     ["E2022-01","유럽","여러 나라","세계","우크라이나 전쟁","2022","","02-24","확실","전쟁","러시아가 이웃 우크라이나로 쳐들어가 큰 전쟁이 이어짐","우크라이나는 소련에서 독립한 뒤 유럽과 가까워지려 했고, 2014년부터 러시아와 다투고 있었어요. 러시아는 나토가 위협이 되고 그곳의 러시아계 사람들을 지켜야 한다고 했지만, 우크라이나와 많은 나라는 근거 없는 핑계라고 했어요.","2022년 2월 24일 러시아군이 여러 방향에서 쳐들어왔어요. 우크라이나는 다른 나라들의 도움을 받으며 맞섰어요. 미국과 유럽 등은 러시아가 달러와 유로로 맡겨 둔 돈을 쓰지 못하게 묶었는데, 러시아가 모아 둔 돈의 절반 가까이였어요.","수많은 사람이 목숨을 잃었고, 600만 명이 넘는 사람이 나라 밖으로 피했어요. 2026년에도 싸움은 끝나지 않았어요. 달러가 묶일 수 있다는 것을 본 몇몇 나라는 금을 더 사 모으고 있어요.","","3","3","1","2","3","","","12","4","","img/E2022-01.jpg","Oleksiy Samsonov / 키이우시 https://commons.wikimedia.org/wiki/File:Kyiv_(Podilskyi_District)_after_Russian_shelling%2C_2022-03-18_(960287).jpg","https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine","초안","2022년 3월 18일 러시아의 포격으로 부서진 우크라이나 키이우의 아파트예요.","CC BY 4.0 https://creativecommons.org/licenses/by/4.0","https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine https://www.ecb.europa.eu/pub/ire/article/html/ecb.ireart202306_01~11d437be4d.en.html","키이우","50.45","30.52","UKR,RUS"],
     ["E1897-01","유럽","여러 나라","세계","첫 시온주의 회의","1897","","08-29","확실","나라","유대인들이 팔레스타인에 살 곳을 만들자고 뜻을 모음","유대인은 아주 오랫동안 여러 나라에 흩어져 살았고, 유럽 곳곳에서 차별과 폭력을 당했어요. 기자 헤르츨은 유대인이 안전하려면 자기 나라가 있어야 한다고 생각했어요.","1897년 8월 29일 스위스 바젤에 17개 나라의 유대인 대표 208명이 모였어요. 옛 조상이 살던 팔레스타인에 유대인이 살 곳을 만들자고 정했어요. 이런 생각을 시온주의라고 해요. 반대하는 유대인도 있었어요.","팔레스타인으로 옮겨 가는 유대인이 늘어났어요. 하지만 그 땅에는 이미 아랍 사람들이 대부분을 이루며 살고 있어서, 땅을 둘러싼 다툼의 씨앗이 되었어요.","","2","1","2","3","1","","","9","3","","img/E1897-01.jpg","이스라엘 정부 공보실 https://commons.wikimedia.org/wiki/File:THEODOR_HERZL_AT_THE_FIRST_ZIONIST_CONGRESS_IN_BASEL_ON_25.8.1897._%D7%AA%D7%90%D7%95%D7%93%D7%95%D7%A8_%D7%94%D7%A8%D7%A6%D7%9C_%D7%91%D7%A7%D7%95%D7%A0%D7%92%D7%A8%D7%A1_%D7%94%D7%A6%D7%99%D7%95%D7%A0%D7%99_%D7%94%D7%A8%D7%90%D7%A9%D7%95%D7%9F_-_1897.8.25.jpg","https://en.wikipedia.org/wiki/First_Zionist_Congress","초안","1897년 스위스 바젤에서 열린 첫 시온주의 회의에 모인 사람들이에요.","공유 저작물","https://en.wikipedia.org/wiki/First_Zionist_Congress","바젤(스위스)","47.56","7.59","CHE"],
     ["E1917-02","유럽","영국","세계","밸푸어 선언","1917","","11-02","확실","나라","영국이 팔레스타인에 유대인의 보금자리를 만들도록 돕겠다고 함","제1차 세계 대전을 하던 영국은 미국과 러시아 등에 사는 유대인의 도움을 얻고 싶었어요. 이 지역을 자기 영향 아래 두려는 뜻도 있었어요.","1917년 11월 2일 영국 외무 장관 밸푸어가 편지로 유대인의 보금자리를 만드는 일을 돕겠다고 했어요. 그곳에 사는 다른 주민의 권리를 해치지 않는다는 말도 넣었어요. 그런데 영국은 그 전에 아랍 사람들에게도 독립을 돕겠다고 약속했어요.","유대인들은 큰 나라가 처음으로 편을 들어 주었다며 기뻐했어요. 그때 주민의 90%쯤이던 아랍 사람들은 자기들의 뜻을 무시했다며 반대했어요. 지금까지 이어지는 다툼의 큰 까닭으로 꼽혀요.","","2","2","1","3","2","","","10","4","","img/E1917-02.jpg","영국 정부 https://commons.wikimedia.org/wiki/File:Balfour_declaration_unmarked.jpg","https://en.wikipedia.org/wiki/Balfour_Declaration","초안","1917년 11월 2일 영국 외무 장관 밸푸어가 이름을 적어 보낸 편지. 이 편지를 밸푸어 선언이라고 불러요.","공유 저작물","https://en.wikipedia.org/wiki/Balfour_Declaration","런던","51.5","-0.13","GBR,ISR,PSE"],
-    ["M1920-01","중동","여러 나라","세계","영국의 팔레스타인 통치","1920","1948","","확실","나라","영국이 팔레스타인을 맡은 동안 두 민족의 다툼이 커짐","제1차 세계 대전에서 진 오스만 제국이 물러나자, 국제 연맹은 팔레스타인을 영국이 맡아 다스리게 했어요. 영국은 유대인과 아랍 사람 모두에게 약속을 해 놓아 어려운 처지였어요.","나치를 피해 온 사람까지 유대인 이민이 크게 늘어 1945년에는 주민 셋 가운데 하나쯤이 되었어요. 땅을 잃을까 걱정한 아랍 사람들은 1936년부터 3년 동안 들고일어났어요. 영국이 이민을 줄이자 이번에는 유대인들이 화를 냈어요.","양쪽 모두와 부딪치며 지친 영국은 이 문제를 유엔에 넘겼어요. 유엔은 땅을 둘로 나누는 안을 내놓았어요.","","1","2","2","3","1","","","9","3","","img/M1920-01.jpg","Matson Collection https://commons.wikimedia.org/wiki/File:The_new_era_in_Palestine._The_arrival_of_Sir_Herbert_Samuel%2C_H.B.M._high_commissioner%2C_etc._Rowboat_bringing_Sir_Herbert_Samuel_ashore_(Jaffa)._LOC_matpc.02282.jpg","https://en.wikipedia.org/wiki/Mandatory_Palestine","초안","1920년 영국이 팔레스타인을 다스리라고 보낸 새뮤얼이 작은 배를 타고 야파에 내리는 모습이에요.","공유 저작물","https://en.wikipedia.org/wiki/Mandatory_Palestine","예루살렘","31.78","35.23","ISR,PSE"],
-    ["M1947-01","중동","여러 나라","세계","유엔의 분할 결정","1947","","11-29","확실","나라","유엔이 팔레스타인을 유대인과 아랍의 두 나라로 나누자고 함","영국이 손을 떼기로 하자 유엔이 이 땅의 앞날을 정해야 했어요. 홀로코스트에서 살아남은 유대인들이 갈 곳을 찾고 있다는 것도 영향을 주었어요.","1947년 11월 29일 유엔 총회는 찬성 33, 반대 13으로 땅을 나누기로 했어요. 주민의 3분의 1이던 유대인에게 땅의 56%쯤을, 3분의 2이던 아랍 사람에게 43%쯤을 주고, 예루살렘은 어느 쪽 것도 아닌 도시로 두는 안이었어요.","유대인 쪽은 아쉬워하면서도 받아들였고, 아랍 쪽은 불공평하다며 거절했어요. 곧 싸움이 시작되었고, 이듬해 이스라엘이 나라를 세우자 이웃 나라들까지 끼어든 전쟁이 되었어요. 이 안은 끝내 이루어지지 못했어요.","","2","2","1","3","2","","","10","4","","img/M1947-01.jpg","유엔 / Zero0000 https://commons.wikimedia.org/wiki/File:UN_Palestine_Partition_Versions_1947.jpg","https://en.wikipedia.org/wiki/United_Nations_Partition_Plan_for_Palestine","초안","1947년 유엔이 정한 분할 지도. 푸른색은 유대인 나라, 주황색은 아랍 나라를 세우려던 땅이에요. 1956년에 만든 지도예요.","공유 저작물","https://en.wikipedia.org/wiki/United_Nations_Partition_Plan_for_Palestine","예루살렘","31.78","35.23","ISR,PSE"],
+    ["M1920-01","중동","이스라엘·팔레스타인","세계","영국의 팔레스타인 통치","1920","1948","","확실","나라","영국이 팔레스타인을 맡은 동안 두 민족의 다툼이 커짐","제1차 세계 대전에서 진 오스만 제국이 물러나자, 국제 연맹은 팔레스타인을 영국이 맡아 다스리게 했어요. 영국은 유대인과 아랍 사람 모두에게 약속을 해 놓아 어려운 처지였어요.","나치를 피해 온 사람까지 유대인 이민이 크게 늘어 1945년에는 주민 셋 가운데 하나쯤이 되었어요. 땅을 잃을까 걱정한 아랍 사람들은 1936년부터 3년 동안 들고일어났어요. 영국이 이민을 줄이자 이번에는 유대인들이 화를 냈어요.","양쪽 모두와 부딪치며 지친 영국은 이 문제를 유엔에 넘겼어요. 유엔은 땅을 둘로 나누는 안을 내놓았어요.","","1","2","2","3","1","","","9","3","","img/M1920-01.jpg","Matson Collection https://commons.wikimedia.org/wiki/File:The_new_era_in_Palestine._The_arrival_of_Sir_Herbert_Samuel%2C_H.B.M._high_commissioner%2C_etc._Rowboat_bringing_Sir_Herbert_Samuel_ashore_(Jaffa)._LOC_matpc.02282.jpg","https://en.wikipedia.org/wiki/Mandatory_Palestine","초안","1920년 영국이 팔레스타인을 다스리라고 보낸 새뮤얼이 작은 배를 타고 야파에 내리는 모습이에요.","공유 저작물","https://en.wikipedia.org/wiki/Mandatory_Palestine","예루살렘","31.78","35.23","ISR,PSE"],
+    ["M1947-01","중동","이스라엘·팔레스타인","세계","유엔의 분할 결정","1947","","11-29","확실","나라","유엔이 팔레스타인을 유대인과 아랍의 두 나라로 나누자고 함","영국이 손을 떼기로 하자 유엔이 이 땅의 앞날을 정해야 했어요. 홀로코스트에서 살아남은 유대인들이 갈 곳을 찾고 있다는 것도 영향을 주었어요.","1947년 11월 29일 유엔 총회는 찬성 33, 반대 13으로 땅을 나누기로 했어요. 주민의 3분의 1이던 유대인에게 땅의 56%쯤을, 3분의 2이던 아랍 사람에게 43%쯤을 주고, 예루살렘은 어느 쪽 것도 아닌 도시로 두는 안이었어요.","유대인 쪽은 아쉬워하면서도 받아들였고, 아랍 쪽은 불공평하다며 거절했어요. 곧 싸움이 시작되었고, 이듬해 이스라엘이 나라를 세우자 이웃 나라들까지 끼어든 전쟁이 되었어요. 이 안은 끝내 이루어지지 못했어요.","","2","2","1","3","2","","","10","4","","img/M1947-01.jpg","유엔 / Zero0000 https://commons.wikimedia.org/wiki/File:UN_Palestine_Partition_Versions_1947.jpg","https://en.wikipedia.org/wiki/United_Nations_Partition_Plan_for_Palestine","초안","1947년 유엔이 정한 분할 지도. 푸른색은 유대인 나라, 주황색은 아랍 나라를 세우려던 땅이에요. 1956년에 만든 지도예요.","공유 저작물","https://en.wikipedia.org/wiki/United_Nations_Partition_Plan_for_Palestine","예루살렘","31.78","35.23","ISR,PSE"],
     ["M1967-01","중동","여러 나라","세계","제3차 중동 전쟁","1967","","06-05","확실","전쟁","이스라엘이 엿새 만에 이겨 넓은 땅을 차지함","이스라엘과 아랍 나라들은 자주 부딪치고 있었어요. 1967년 5월 이집트가 국경에 군대를 모으고 이스라엘 배가 다니는 바닷길을 막자, 이스라엘은 전쟁을 건 것이나 다름없다고 보았어요.","6월 5일 이스라엘이 먼저 이집트의 비행장을 공격했어요. 엿새 만에 이집트, 요르단, 시리아를 이기고 시나이반도, 가자 지구, 요르단강 서안과 동예루살렘, 골란고원을 차지했어요.","팔레스타인 사람 30만 명쯤이 또 집을 떠나야 했어요. 이스라엘은 나라를 지키는 데 필요했다고 하고, 팔레스타인과 많은 나라는 돌려주어야 할 땅이라고 해요. 이때 차지한 땅이 지금까지 다툼의 한가운데에 있어요.","","2","2","2","3","2","","","11","4","","img/M1967-01.jpg","Ling.Nut / Rafy https://commons.wikimedia.org/wiki/File:Six_Day_War_Territories.svg","https://en.wikipedia.org/wiki/Six-Day_War","초안","전쟁 뒤의 지도. 연한 노란색이 이스라엘이고, 살구색이 이 전쟁에서 새로 차지한 땅이에요.","CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0","https://en.wikipedia.org/wiki/Six-Day_War","예루살렘","31.78","35.23","ISR,PSE,EGY,JOR,SYR"],
     ["M1978-01","중동","이집트","세계","캠프 데이비드 협정","1978","","09-17","확실","나라","이집트와 이스라엘이 미국의 도움으로 평화를 약속함","1973년에도 전쟁을 치른 이집트와 이스라엘은 싸움에 지쳐 있었어요. 이집트의 사다트 대통령은 빼앗긴 시나이반도를 되찾고 싶었어요.","1978년 9월 미국 카터 대통령의 별장 캠프 데이비드에서 사다트와 이스라엘의 베긴 총리가 13일 동안 이야기했어요. 이듬해 3월 평화 조약을 맺었고, 이스라엘은 3년에 걸쳐 시나이반도를 돌려주었어요.","사다트와 베긴은 노벨 평화상을 받았어요. 하지만 팔레스타인 사람들을 빼고 정했다는 비판이 컸고, 다른 아랍 나라들은 10년 동안 이집트를 모임에서 내보냈어요. 사다트는 1981년 이에 반대하는 사람들에게 암살당했어요.","","2","2","2","2","1","","","9","3","","img/M1978-01.jpg","알 수 없음 https://commons.wikimedia.org/wiki/File:Camp_David%2C_Menachem_Begin%2C_Anwar_Sadat%2C_1978.jpg","https://en.wikipedia.org/wiki/Camp_David_Accords","초안","1978년 9월 7일 캠프 데이비드에서 만난 이집트의 사다트, 미국의 카터, 이스라엘의 베긴(왼쪽부터)이에요.","공유 저작물","https://en.wikipedia.org/wiki/Camp_David_Accords","시나이반도","29.5","33.8","EGY,ISR"],
-    ["M1987-01","중동","여러 나라","세계","팔레스타인 민중 봉기","1987","1993","12-09","확실","나라","이스라엘의 점령에 맞서 팔레스타인 사람들이 들고일어남","1967년부터 20년 동안 가자 지구와 요르단강 서안은 이스라엘 군대가 다스렸어요. 이스라엘 사람들의 마을은 늘어나는데, 팔레스타인 사람들은 땅을 빼앗기고 일자리도 얻기 어려웠어요.","1987년 12월 이스라엘 트럭과 부딪친 팔레스타인 노동자 네 명이 숨지자 시위가 터졌어요. 사람들은 가게 문을 닫고 세금을 내지 않으며 돌을 던졌고, 이스라엘 군대는 힘으로 막았어요. 뒤로 갈수록 무기를 든 공격도 늘었어요. 아랍 말로 인티파다라고 해요.","팔레스타인 사람 1천 명이 넘게, 이스라엘 사람 200명쯤이 목숨을 잃었어요. 이대로는 안 된다는 생각이 커져 1993년 오슬로 협정으로 이어졌어요. 이때 무장 단체 하마스도 힘을 얻었어요.","","1","2","1","2","1","","","7","3","","img/M1987-01.jpg","Efi Sharir / Dan Hadani Archive https://commons.wikimedia.org/wiki/File:Intifada_in_Gaza_Strip%2C_1987_V_Dan_Hadani_Archive.jpg","https://en.wikipedia.org/wiki/First_Intifada","초안","1987년 12월 21일 가자에서 팔레스타인 사람들과 마주 선 이스라엘 군인들이에요.","CC BY 4.0 https://creativecommons.org/licenses/by/4.0","https://en.wikipedia.org/wiki/First_Intifada","가자 지구","31.5","34.47","PSE,ISR"],
-    ["M1993-01","중동","여러 나라","세계","오슬로 협정","1993","","09-13","확실","나라","이스라엘과 팔레스타인이 서로를 인정하고 평화를 약속함","오랜 다툼으로 두 쪽 모두 지쳐 있었고, 냉전이 끝나 세계도 평화를 바랐어요. 노르웨이의 도움으로 오슬로에서 몰래 만나 이야기를 시작했어요.","1993년 9월 13일 미국 워싱턴에서 이스라엘의 라빈 총리와 팔레스타인의 아라파트 의장이 악수했어요. 팔레스타인이 일부 땅을 스스로 다스리고, 5년 안에 나머지를 정하기로 했어요.","두 지도자는 노벨 평화상을 받았어요. 하지만 1995년 라빈이 협정에 반대하는 이스라엘 사람에게 암살당했어요. 팔레스타인 쪽은 이스라엘 마을이 계속 늘었다고, 이스라엘 쪽은 폭탄 공격이 이어졌다고 말해요. 남은 약속은 지켜지지 못했어요.","","2","2","1","2","2","","","9","3","","img/M1993-01.jpg","Vince Musi / 백악관 https://commons.wikimedia.org/wiki/File:Bill_Clinton%2C_Yitzhak_Rabin%2C_Yasser_Arafat_at_the_White_House_1993-09-13.jpg","https://en.wikipedia.org/wiki/Oslo_Accords","초안","1993년 9월 13일 백악관에서 악수하는 이스라엘의 라빈(왼쪽)과 팔레스타인의 아라파트(오른쪽). 가운데는 미국의 클린턴 대통령이에요.","공유 저작물","https://en.wikipedia.org/wiki/Oslo_Accords","이스라엘과 팔레스타인","31.9","35.2","ISR,PSE"],
+    ["M1987-01","중동","이스라엘·팔레스타인","세계","팔레스타인 민중 봉기","1987","1993","12-09","확실","나라","이스라엘의 점령에 맞서 팔레스타인 사람들이 들고일어남","1967년부터 20년 동안 가자 지구와 요르단강 서안은 이스라엘 군대가 다스렸어요. 이스라엘 사람들의 마을은 늘어나는데, 팔레스타인 사람들은 땅을 빼앗기고 일자리도 얻기 어려웠어요.","1987년 12월 이스라엘 트럭과 부딪친 팔레스타인 노동자 네 명이 숨지자 시위가 터졌어요. 사람들은 가게 문을 닫고 세금을 내지 않으며 돌을 던졌고, 이스라엘 군대는 힘으로 막았어요. 뒤로 갈수록 무기를 든 공격도 늘었어요. 아랍 말로 인티파다라고 해요.","팔레스타인 사람 1천 명이 넘게, 이스라엘 사람 200명쯤이 목숨을 잃었어요. 이대로는 안 된다는 생각이 커져 1993년 오슬로 협정으로 이어졌어요. 이때 무장 단체 하마스도 힘을 얻었어요.","","1","2","1","2","1","","","7","3","","img/M1987-01.jpg","Efi Sharir / Dan Hadani Archive https://commons.wikimedia.org/wiki/File:Intifada_in_Gaza_Strip%2C_1987_V_Dan_Hadani_Archive.jpg","https://en.wikipedia.org/wiki/First_Intifada","초안","1987년 12월 21일 가자에서 팔레스타인 사람들과 마주 선 이스라엘 군인들이에요.","CC BY 4.0 https://creativecommons.org/licenses/by/4.0","https://en.wikipedia.org/wiki/First_Intifada","가자 지구","31.5","34.47","PSE,ISR"],
+    ["M1993-01","중동","이스라엘·팔레스타인","세계","오슬로 협정","1993","","09-13","확실","나라","이스라엘과 팔레스타인이 서로를 인정하고 평화를 약속함","오랜 다툼으로 두 쪽 모두 지쳐 있었고, 냉전이 끝나 세계도 평화를 바랐어요. 노르웨이의 도움으로 오슬로에서 몰래 만나 이야기를 시작했어요.","1993년 9월 13일 미국 워싱턴에서 이스라엘의 라빈 총리와 팔레스타인의 아라파트 의장이 악수했어요. 팔레스타인이 일부 땅을 스스로 다스리고, 5년 안에 나머지를 정하기로 했어요.","두 지도자는 노벨 평화상을 받았어요. 하지만 1995년 라빈이 협정에 반대하는 이스라엘 사람에게 암살당했어요. 팔레스타인 쪽은 이스라엘 마을이 계속 늘었다고, 이스라엘 쪽은 폭탄 공격이 이어졌다고 말해요. 남은 약속은 지켜지지 못했어요.","","2","2","1","2","2","","","9","3","","img/M1993-01.jpg","Vince Musi / 백악관 https://commons.wikimedia.org/wiki/File:Bill_Clinton%2C_Yitzhak_Rabin%2C_Yasser_Arafat_at_the_White_House_1993-09-13.jpg","https://en.wikipedia.org/wiki/Oslo_Accords","초안","1993년 9월 13일 백악관에서 악수하는 이스라엘의 라빈(왼쪽)과 팔레스타인의 아라파트(오른쪽). 가운데는 미국의 클린턴 대통령이에요.","공유 저작물","https://en.wikipedia.org/wiki/Oslo_Accords","이스라엘과 팔레스타인","31.9","35.2","ISR,PSE"],
     ["M2020-01","중동","여러 나라","세계","아브라함 협정","2020","","09-15","확실","나라","아랍 나라 몇 곳이 이스라엘과 정식으로 손을 잡음","아랍 나라 가운데는 이스라엘과 기술이나 장사로 손잡으면 서로 도움이 된다고 보는 나라들이 있었어요. 미국도 이스라엘과 아랍 나라들을 이어 주려고 나섰어요.","2020년 9월 15일 미국 백악관에서 아랍에미리트와 바레인이 이스라엘과 사이좋게 지내기로 서명했어요. 모로코와 수단도 뒤따르기로 했어요.","이스라엘과 미국은 평화로 가는 길이라고 반겼어요. 하지만 많은 아랍 사람은 팔레스타인 문제를 빼놓았다며 반대했어요. 가장 오래된 문제가 풀리지 않은 채 남았고, 3년 뒤 큰 전쟁이 일어났어요.","","2","1","1","1","1","","","6","2","","img/M2020-01.jpg","Shealah Craighead / 백악관 https://commons.wikimedia.org/wiki/File:President_Trump_and_The_First_Lady_Participate_in_an_Abraham_Accords_Signing_Ceremony_(cropped).jpg","https://en.wikipedia.org/wiki/Abraham_Accords","초안","2020년 9월 15일 미국 백악관에 모인 바레인, 이스라엘, 미국, 아랍 에미리트의 대표들이에요.","공유 저작물","https://en.wikipedia.org/wiki/Abraham_Accords","아랍에미리트","24.45","54.38","ISR,ARE,BHR,MAR"],
-    ["M2023-01","중동","여러 나라","세계","가자 전쟁","2023","","10-07","확실","전쟁","하마스의 공격과 이스라엘의 반격으로 수많은 사람이 희생됨","팔레스타인의 무장 단체 하마스가 다스리던 가자 지구는 오랫동안 이스라엘이 둘레를 막고 있었어요. 이스라엘은 안전을 위해서라고 했고, 하마스는 봉쇄와 점령에 맞선다고 했어요. 하지만 어떤 까닭으로도 민간인을 해치는 일은 옳지 않아요.","2023년 10월 7일 하마스가 이스라엘에 쳐들어가 1200명쯤을 죽이고 251명을 끌고 갔어요. 이스라엘은 하마스를 없애겠다며 가자 지구를 공격했어요. 2026년 12월까지 팔레스타인 사람 7만 5천 명이 숨졌다고 가자 보건 당국은 밝혔고, 그 절반쯤이 여성과 어린이예요.","2025년 10월 싸움을 멈추기로 했지만 그 뒤에도 공격과 희생이 이어져 2026년 말까지 평화는 불안해요. 이스라엘이 너무 많은 민간인을 해쳤다는 비판이 세계에서 크고, 이스라엘은 하마스를 막으려는 것이라고 해요. 두 민족이 함께 살 길은 아직 찾지 못했어요.","","2","3","1","1","3","","","10","4","","img/M2023-01.jpg","Ecrusized / Rr016 https://commons.wikimedia.org/wiki/File:October_2023_Gaza%E2%88%92Israel_conflict.svg","https://en.wikipedia.org/wiki/Gaza_war","초안","가자 지구와 둘레의 지도. 짙은 붉은색은 가자에서 부서진 건물, 푸른색은 이스라엘군이 차지한 곳, 노란색은 이스라엘 사람들이 피란한 곳이에요.","CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0","https://en.wikipedia.org/wiki/Gaza_war https://www.gpb.org/news/2026/12/29/palestinian-death-toll-the-israel-hamas-war-has-reached-75000","가자 지구","31.5","34.47","PSE,ISR"],
+    ["M2023-01","중동","이스라엘·팔레스타인","세계","가자 전쟁","2023","","10-07","확실","전쟁","하마스의 공격과 이스라엘의 반격으로 수많은 사람이 희생됨","팔레스타인의 무장 단체 하마스가 다스리던 가자 지구는 오랫동안 이스라엘이 둘레를 막고 있었어요. 이스라엘은 안전을 위해서라고 했고, 하마스는 봉쇄와 점령에 맞선다고 했어요. 하지만 어떤 까닭으로도 민간인을 해치는 일은 옳지 않아요.","2023년 10월 7일 하마스가 이스라엘에 쳐들어가 1200명쯤을 죽이고 251명을 끌고 갔어요. 이스라엘은 하마스를 없애겠다며 가자 지구를 공격했어요. 2026년 12월까지 팔레스타인 사람 7만 5천 명이 숨졌다고 가자 보건 당국은 밝혔고, 그 절반쯤이 여성과 어린이예요.","2025년 10월 싸움을 멈추기로 했지만 그 뒤에도 공격과 희생이 이어져 2026년 말까지 평화는 불안해요. 이스라엘이 너무 많은 민간인을 해쳤다는 비판이 세계에서 크고, 이스라엘은 하마스를 막으려는 것이라고 해요. 두 민족이 함께 살 길은 아직 찾지 못했어요.","","2","3","1","1","3","","","10","4","","img/M2023-01.jpg","Ecrusized / Rr016 https://commons.wikimedia.org/wiki/File:October_2023_Gaza%E2%88%92Israel_conflict.svg","https://en.wikipedia.org/wiki/Gaza_war","초안","가자 지구와 둘레의 지도. 짙은 붉은색은 가자에서 부서진 건물, 푸른색은 이스라엘군이 차지한 곳, 노란색은 이스라엘 사람들이 피란한 곳이에요.","CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0","https://en.wikipedia.org/wiki/Gaza_war https://www.gpb.org/news/2026/12/29/palestinian-death-toll-the-israel-hamas-war-has-reached-75000","가자 지구","31.5","34.47","PSE,ISR"],
     ["K1961-01","한국","한국","우리나라","5·16 군사 정변","1961","","05-16","확실","나라","박정희를 중심으로 한 군인들이 힘으로 정권을 잡음","4·19 혁명 뒤 들어선 장면 정부는 어려운 경제로 힘들었어요. 박정희 소장을 비롯한 군인들은 정부가 부패하고 무능하다며 자기들이 나서야 한다고 했어요.","1961년 5월 16일 새벽 군인들이 서울로 들어와 정부 건물과 방송국을 차지했어요. 국회를 없애고 군인들이 나라를 다스렸고, 1963년 박정희가 선거로 대통령이 되었어요.","국민이 뽑은 정부가 군대의 힘으로 무너졌고, 이때부터 30년쯤 군인 출신이 나라를 이끌었어요. 경제가 빠르게 자라는 바탕이 되었다고 보는 사람도 있고, 민주주의를 크게 뒤로 돌렸다고 보는 사람도 있어요.","","1","2","2","2","1","","","8","3","","img/K1961-01.jpg","알 수 없음 https://commons.wikimedia.org/wiki/File:5.16_Coup_Park_Chung-hee.jpg","https://en.wikipedia.org/wiki/May_16_coup","초안","1961년 정변 때 군인들과 함께 선 박정희(가운데)예요.","공유 저작물","https://en.wikipedia.org/wiki/May_16_coup","서울","37.56","126.98","KOR"],
     ["K1972-02","한국","한국","우리나라","10월 유신","1972","","10-17","확실","나라","대통령이 헌법을 바꾸어 오래, 마음대로 다스릴 수 있게 함","박정희 대통령은 1971년 선거에서 이기면서 다시는 뽑아 달라고 하지 않겠다고 했어요. 하지만 계속 대통령을 하려고 했고, 통일과 나라의 안전을 위해 강한 정부가 필요하다고 말했어요.","1972년 10월 17일 국회를 없애고 새 헌법을 만들었어요. 국민이 직접 대통령을 뽑지 못하게 되었고, 대통령은 몇 번이고 다시 할 수 있었어요. 국회의원 세 명 가운데 한 명은 대통령이 추천했어요.","정부를 비판하면 잡혀가는 일이 많았어요. 학생과 기자들이 민주주의를 돌려 달라고 맞섰고, 1979년 부마 민주 항쟁으로 이어졌어요. 같은 때 공장과 수출이 크게 늘어, 이 시기를 보는 눈은 사람마다 달라요.","","1","2","1","2","1","","","7","3","","img/K1972-02.jpg","경향신문사 https://commons.wikimedia.org/wiki/File:%EC%9C%A0%EC%8B%A0_%EA%B0%9C%ED%97%8C_%ED%9B%84_%EA%B3%84%EC%97%84_%EB%B0%9C%ED%91%9C_%ED%98%84%EC%9E%A5.jpg","https://ko.wikipedia.org/wiki/10월_유신","초안","1972년 10월 17일 계엄을 발표하는 자리예요.","공유 저작물","https://ko.wikipedia.org/wiki/10월_유신","서울","37.56","126.98","KOR"],
     ["K1979-01","한국","한국","우리나라","부마 민주 항쟁","1979","","10-16","확실","나라","부산과 마산의 학생과 시민이 유신을 끝내자고 외침","유신 아래에서 자유가 막혀 사람들의 불만이 쌓였어요. 10월 4일에는 야당 대표 김영삼이 국회의원 자리에서 쫓겨났어요.","10월 16일 부산대 학생들이 시위를 시작하자 시민들이 함께했고, 며칠 뒤 마산으로 번졌어요. 정부는 군대를 보내 막고 부산에서만 천 명이 넘는 사람을 잡아갔어요.","며칠 뒤인 10월 26일 박정희 대통령이 중앙정보부장의 총에 숨지며 유신이 끝났어요. 하지만 12월 12일 전두환 등 군인들이 다시 힘으로 군대를 차지했어요. 2019년부터 10월 16일은 국가 기념일이에요.","","1","1","0","2","1","","","5","2","","https://commons.wikimedia.org/wiki/Special:FilePath/Airborne_troops_entering_Masan_1979-10-20.png?width=960","전민조 / 대한민국역사박물관 https://commons.wikimedia.org/wiki/File:Airborne_troops_entering_Masan_1979-10-20.png","https://ko.wikipedia.org/wiki/부마민주항쟁","초안","1979년 10월 20일 시위를 막으려고 마산에 들어온 군인이에요.","공공누리 제1유형 https://www.kogl.or.kr/info/licenseType1.do","https://ko.wikipedia.org/wiki/부마민주항쟁","부산","35.18","129.08","KOR"],
@@ -1190,6 +1272,12 @@ const BASE = {
     ["K1997-02","한국","한국","우리나라","첫 여야 정권 교체","1997","","12-18","확실","나라","선거로 야당 후보가 처음 대통령이 됨","정부가 세워진 뒤 50년 가까이 선거로 정권이 야당으로 넘어간 적이 없었어요. 외환 위기로 살림이 어려워지자 바꾸어 보자는 마음이 커졌어요.","1997년 12월 18일 대통령 선거에서 야당의 김대중 후보가 40%쯤을 얻어, 39%쯤을 얻은 이회창 후보를 이겼어요. 이듬해 2월 새 정부가 들어섰어요.","국민의 뜻에 따라 평화롭게 정권이 바뀔 수 있다는 것을 보여 주었어요. 오랫동안 민주화 운동을 하며 목숨까지 위험했던 김대중은 2000년 남북 정상 회담을 열고 노벨 평화상을 받았어요.","","1","2","1","1","2","","","7","3","","https://commons.wikimedia.org/wiki/Special:FilePath/Kim_Dae-jung_presidential_portrait.jpg?width=960","국가기록원 https://commons.wikimedia.org/wiki/File:Kim_Dae-jung_presidential_portrait.jpg","https://en.wikipedia.org/wiki/1997_South_Korean_presidential_election","초안","1998년 2월 25일 대통령이 된 김대중의 공식 사진이에요.","공공누리 제1유형 https://www.kogl.or.kr/info/licenseType1.do","https://en.wikipedia.org/wiki/1997_South_Korean_presidential_election https://ko.wikipedia.org/wiki/대한민국_제15대_대통령_선거","서울","37.56","126.98","KOR"],
     ["K2016-01","한국","한국","우리나라","촛불 집회와 탄핵","2016","2017","","확실","나라","시민들이 촛불을 들었고 대통령이 헌법에 따라 물러남","2016년 가을 박근혜 대통령이 아무 직책이 없는 친구에게 나랏일에 끼어들게 하고, 그 친구가 기업들에서 돈을 모았다는 이야기가 드러났어요.","수많은 시민이 주말마다 촛불을 들고 모였어요. 12월 9일 국회가 찬성 234표로 탄핵을 정했고, 2017년 3월 10일 헌법 재판소의 재판관 8명이 모두 같은 뜻으로 대통령을 물러나게 했어요. 확실한 증거가 없다며 탄핵에 반대하는 집회도 있었어요.","우리나라에서 대통령이 탄핵으로 물러난 첫 번째 일이에요. 5월 9일 선거로 문재인 대통령이 뽑혔어요. 대통령도 법을 지켜야 한다는 것을 보여 주었다는 평가와, 나라가 둘로 갈라졌다는 걱정이 함께 있어요.","","1","2","1","1","2","","","7","3","","img/K2016-01.jpg","Jirangmoon https://commons.wikimedia.org/wiki/File:Korea_Candlelight_Protest_04.jpg","https://en.wikipedia.org/wiki/Impeachment_of_Park_Geun-hye","초안","2016년 12월 31일 서울에서 촛불을 들고 모인 시민들이에요.","CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0","https://en.wikipedia.org/wiki/Impeachment_of_Park_Geun-hye","서울 광화문","37.575","126.977","KOR"],
     ["K2024-01","한국","한국","우리나라","비상계엄과 탄핵","2024","2025","12-03","확실","나라","대통령의 계엄을 국회가 막았고 대통령은 탄핵으로 물러남","윤석열 대통령은 의석이 더 많은 야당과 예산, 법, 공직자 탄핵을 놓고 크게 부딪쳤어요. 대통령은 나라를 해치는 세력을 막으려는 것이라고 했고, 야당 때문에 나랏일을 할 수 없어 국민에게 알리려 했다고도 주장했어요.","2024년 12월 3일 밤 대통령이 비상계엄을 선포했고 군인들이 국회에 들어갔어요. 12월 4일 새벽 1시쯤 모인 의원 190명이 모두 찬성해 계엄을 풀라고 했고, 몇 시간 뒤 계엄이 풀렸어요. 12월 14일 국회가 탄핵을 정했어요.","2025년 4월 4일 헌법 재판소가 모두 같은 뜻으로 대통령을 물러나게 했고, 6월 3일 선거로 이재명 대통령이 뽑혔어요. 윤 전 대통령은 2026년 2월 첫 재판에서 내란죄로 무기 징역을 받았지만, 죄가 아니라고 맞서 재판이 이어지고 있어요(2026년 12월).","","1","2","1","1","3","","","8","3","","img/K2024-01.jpg","Hashflu https://commons.wikimedia.org/wiki/File:2024%EB%85%84_%EB%8C%80%ED%95%9C%EB%AF%BC%EA%B5%AD_%EA%B3%84%EC%97%84_%EB%B0%98%EB%8C%80_%EC%8B%9C%EC%9C%84%EB%8C%80_%EA%B9%83%EB%B0%9C.jpg","https://en.wikipedia.org/wiki/2024_South_Korean_martial_law_crisis","초안","2024년 12월 4일 계엄에 반대하며 모인 시민들과 깃발이에요.","CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0","https://en.wikipedia.org/wiki/2024_South_Korean_martial_law_crisis https://www.seoul.co.kr/news/newsView.php?id=20261105500335","국회 의사당","37.532","126.914","KOR"],
+    ["MB1000-01","중동","이스라엘·팔레스타인","세계","다윗과 솔로몬의 왕국","-1000","-930","","전해짐","나라","다윗과 솔로몬이 예루살렘을 수도로 이스라엘 왕국을 다스렸다고 전해짐","지중해 동쪽의 이 땅은 가나안이라고 불렸고, 여러 도시와 마을이 있었어요. 기원전 1000년 무렵 언덕 마을에 살던 이스라엘 사람들이 이웃한 블레셋 사람들과 싸우면서 왕을 세웠다고 성경은 전해요.","성경에 따르면 다윗왕이 예루살렘을 수도로 삼았고, 아들 솔로몬왕이 그곳에 큰 성전을 지었어요. 기원전 9세기의 비석에 '다윗의 집안'이라는 말이 나와 다윗의 왕가가 있었다고 보는 학자가 많아요. 다만 나라가 성경에 나오는 만큼 컸는지는 학자마다 생각이 달라요.","솔로몬이 죽은 뒤 나라가 북쪽의 이스라엘과 남쪽의 유다로 갈라졌다고 해요. 예루살렘은 유대교의 중심이 되었고, 뒤에는 크리스트교와 이슬람교에서도 거룩한 도시가 되었어요.","","1","1","2","2","2","","","8","3","","https://commons.wikimedia.org/wiki/Special:FilePath/JRSLM_300116_Tel_Dan_Stele_01.jpg?width=960","Oren Rozen https://commons.wikimedia.org/wiki/File:JRSLM_300116_Tel_Dan_Stele_01.jpg","https://en.wikipedia.org/wiki/Kingdom_of_Israel_(united_monarchy)","초안","기원전 9세기 무렵의 텔단 비석이에요. 오른쪽 아래의 흰 글자가 '다윗의 집안'이라는 말이에요. 2016년 사진이에요.","CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0","https://en.wikipedia.org/wiki/Tel_Dan_stele","예루살렘","31.78","35.23","ISR,PSE"],
+    ["MB0586-01","중동","이스라엘·팔레스타인","세계","바빌론 유수","-586","-538","","약","나라","신바빌로니아가 예루살렘을 무너뜨리고 많은 유대인을 바빌론으로 끌고 감","북쪽의 이스라엘 왕국은 이미 아시리아에 무너졌고, 남쪽의 유다 왕국은 이집트와 신바빌로니아라는 두 강한 나라 사이에 끼어 있었어요. 유다가 신바빌로니아에 맞서자 네부카드네자르 2세가 쳐들어왔어요.","신바빌로니아 군대는 예루살렘과 솔로몬이 지었다는 성전을 무너뜨렸어요. 왕과 기술자를 비롯한 많은 사람이 여러 번에 걸쳐 먼 바빌론으로 끌려갔어요. '유수'는 잡아 가둔다는 뜻이에요. 고향에 남은 사람도 많았어요.","페르시아의 키루스왕이 바빌론을 차지한 뒤 돌아가도 좋다고 했어요. 돌아온 사람들은 성전을 다시 지었고, 바빌론에 그대로 산 사람도 많았어요. 나라와 성전이 없는 동안에도 믿음을 지키면서 유대교의 틀이 다져졌어요.","","1","2","2","2","1","","","8","3","","https://commons.wikimedia.org/wiki/Special:FilePath/Tissot_The_Flight_of_the_Prisoners.jpg?width=960","제임스 티소 https://commons.wikimedia.org/wiki/File:Tissot_The_Flight_of_the_Prisoners.jpg","https://en.wikipedia.org/wiki/Babylonian_captivity","초안","무너진 예루살렘을 떠나 끌려가는 사람들이에요. 프랑스 화가 티소가 1900년 무렵에 상상해서 그렸어요.","공유 저작물","https://en.wikipedia.org/wiki/Assyrian_captivity","예루살렘","31.78","35.23","ISR,PSE,IRQ"],
+    ["M0030-01","중동","이스라엘·팔레스타인","세계","크리스트교의 시작","30","","","약","문화","예수가 사랑을 가르치고 제자들이 그 가르침을 널리 전함","그때 이 땅은 유대라고 불렸고 로마의 지배를 받았어요. 힘들게 살던 유대인들은 자기들을 구해 줄 사람을 기다리고 있었어요.","예수는 갈릴래아의 마을들을 다니며 서로 사랑하고 가난한 사람을 도우라고 가르쳤어요. 따르는 사람이 늘자 로마 총독 빌라도는 예수를 십자가에 매달아 처형했어요. 제자들은 예수가 다시 살아났다고 믿었고, 예루살렘에서 첫 모임을 만들었어요.","바울을 비롯한 제자들이 유대인이 아닌 사람들에게도 가르침을 전해 로마 제국 곳곳으로 퍼졌어요. 처음에는 벌을 받으며 숨어서 믿었지만 313년에 인정받았어요. 지금 크리스트교는 세계에서 믿는 사람이 가장 많은 종교예요.","","3","2","3","3","3","","","14","5","","https://commons.wikimedia.org/wiki/Special:FilePath/%22The_good_Shepherd%22_mosaic_-_Mausoleum_of_Galla_Placidia.jpg?width=960","Petar Milošević https://commons.wikimedia.org/wiki/File:%22The_good_Shepherd%22_mosaic_-_Mausoleum_of_Galla_Placidia.jpg","https://en.wikipedia.org/wiki/Christianity_in_the_1st_century","초안","예수를 양을 돌보는 착한 목자로 나타낸 모자이크예요. 이탈리아 라벤나에 있고 5세기에 만들었어요.","공유 저작물","https://en.wikipedia.org/wiki/Jesus","예루살렘","31.78","35.23","ISR,PSE"],
+    ["M0070-01","중동","이스라엘·팔레스타인","세계","예루살렘 성전 파괴","70","","","확실","전쟁","로마군이 유대인의 반란을 누르고 예루살렘 성전을 무너뜨림","로마가 보낸 총독들은 유대인을 모질게 다스렸어요. 66년 총독이 성전의 보물에까지 손을 대자 유대인들이 들고일어났어요.","70년 뒷날 황제가 되는 티투스가 군대를 이끌고 예루살렘을 에워쌌어요. 몇 달 뒤 도시가 무너지고 성전이 불탔으며, 많은 사람이 죽거나 노예로 끌려갔어요.","제사를 드리던 성전이 사라진 뒤 유대교는 모여서 기도하고 경전을 배우는 종교로 이어졌어요. 132년에 일어난 반란도 실패하자 로마는 이 땅의 이름을 유대에서 '시리아 팔라이스티나'로 바꾸었어요. 많은 유대인이 여러 나라에 흩어져 살게 되었지만 이 땅에 남은 사람도 있었어요.","","1","2","3","2","2","","","10","4","","https://commons.wikimedia.org/wiki/Special:FilePath/Arch_of_Titus_Menorah.png?width=960","Steerpike https://commons.wikimedia.org/wiki/File:Arch_of_Titus_Menorah.png","https://en.wikipedia.org/wiki/Siege_of_Jerusalem_(70_CE)","초안","성전에서 가져온 일곱 갈래 촛대를 메고 행진하는 로마 사람들이에요. 로마의 티투스 개선문에 있는 조각을 본떠 만든 것이고, 2008년 사진이에요.","CC BY 3.0 https://creativecommons.org/licenses/by/3.0","https://en.wikipedia.org/wiki/First_Jewish%E2%80%93Roman_War https://en.wikipedia.org/wiki/Syria_Palaestina","예루살렘","31.78","35.23","ISR,PSE"],
+    ["M0692-01","중동","이스라엘·팔레스타인","세계","바위의 돔 완성","692","","","약","문화","이슬람 제국이 예루살렘에 둥근 지붕의 거룩한 건물을 지음","638년 무렵 이슬람 군대가 비잔티움 제국에게서 예루살렘을 넘겨받았어요. 이슬람 제국의 칼리프 아브드 알말리크는 이 거룩한 도시에 큰 건물을 짓게 했어요.","691년과 692년 사이에 옛 유대교 성전이 있던 언덕 위에 여덟모꼴의 건물이 섰어요. 안에는 큰 바위가 있어요. 이슬람교에서는 무함마드가 하늘로 올라간 곳으로, 유대교에서는 세상이 시작된 곳으로 여기는 바위예요.","지금까지 남아 있는 이슬람 건물 가운데 가장 오래되었어요. 금빛 지붕은 20세기에 새로 씌운 거예요. 이 언덕은 유대교와 이슬람교가 모두 거룩하게 여기는 곳이라 지금도 다툼이 자주 일어나요.","","1","1","2","1","2","","","7","3","","https://commons.wikimedia.org/wiki/Special:FilePath/Jerusalem-2013%282%29-Temple_Mount-Dome_of_the_Rock_%28SE_exposure%29.jpg?width=960","Godot13 https://commons.wikimedia.org/wiki/File:Jerusalem-2013(2)-Temple_Mount-Dome_of_the_Rock_(SE_exposure).jpg","https://en.wikipedia.org/wiki/Dome_of_the_Rock","초안","예루살렘에 있는 바위의 돔. 2013년 사진이에요.","CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0","https://en.wikipedia.org/wiki/Foundation_Stone","예루살렘","31.78","35.23","ISR,PSE"],
+    ["M1187-01","중동","이스라엘·팔레스타인","세계","살라딘의 예루살렘 탈환","1187","","10-02","확실","전쟁","이슬람의 살라딘이 십자군에게서 예루살렘을 되찾음","1099년 십자군이 예루살렘을 차지하고 왕국을 세웠어요. 이집트와 시리아를 하나로 모은 살라딘이 1187년 7월 하틴 전투에서 십자군을 크게 이기고 예루살렘으로 왔어요.","9월 20일부터 에워싸인 성안에는 피란 온 사람이 가득하고 기사는 거의 없었어요. 성을 지키던 발리앙이 살라딘과 이야기한 끝에 10월 2일 성을 넘겨주었어요. 1099년과 달리 큰 학살은 없었어요. 많은 사람이 몸값을 내고 떠났지만, 내지 못해 노예가 된 사람도 많았어요.","놀란 유럽은 제3차 십자군을 보냈지만 예루살렘을 되찾지 못했어요. 1192년 살라딘과 영국의 리처드 1세는 싸움을 멈추고, 크리스트교 순례자도 예루살렘에 올 수 있게 하자고 약속했어요.","","2","1","1","3","1","","","8","3","","https://commons.wikimedia.org/wiki/Special:FilePath/Prise_de_J%C3%A9rusalem_par_Saladin_%281187%29_-_Ms._5090.jpg?width=960","루아제 리에데 https://commons.wikimedia.org/wiki/File:Prise_de_J%C3%A9rusalem_par_Saladin_(1187)_-_Ms._5090.jpg","https://en.wikipedia.org/wiki/Siege_of_Jerusalem_(1187)","초안","말을 탄 살라딘에게 도시를 넘겨주는 모습이에요. 1462년 유럽의 책에 실린 그림이라 옷과 성이 유럽 것처럼 보여요.","공유 저작물","https://en.wikipedia.org/wiki/Third_Crusade","예루살렘","31.78","35.23","ISR,PSE,EGY,SYR"],
   ],
   "시대": [
     ["번호","지역","나라","줄","이름","시작 연도","끝 연도","색","상태"],
@@ -1257,6 +1345,18 @@ const BASE = {
     ["EEG-04","중동","이집트","","오스만 지배","1517","1882","#F3ECF9","초안"],
     ["EEG-05","중동","이집트","","영국 지배","1882","1922","#EBE1F4","초안"],
     ["EEG-06","중동","이집트","","이집트","1922","","#F3ECF9","초안"],
+    ["EIL-01","중동","이스라엘·팔레스타인","","가나안","-3300","-1000","#EBE1F4","초안"],
+    ["EIL-02","중동","이스라엘·팔레스타인","","이스라엘과 유다","-1000","-586","#F3ECF9","초안"],
+    ["EIL-03","중동","이스라엘·팔레스타인","","바빌로니아와 페르시아 지배","-586","-332","#EBE1F4","초안"],
+    ["EIL-04","중동","이스라엘·팔레스타인","","그리스 지배와 유대 왕조","-332","-63","#F3ECF9","초안"],
+    ["EIL-05","중동","이스라엘·팔레스타인","","로마 지배","-63","330","#EBE1F4","초안"],
+    ["EIL-06","중동","이스라엘·팔레스타인","","비잔티움 지배","330","638","#F3ECF9","초안"],
+    ["EIL-07","중동","이스라엘·팔레스타인","","이슬람 왕조","638","1099","#EBE1F4","초안"],
+    ["EIL-08","중동","이스라엘·팔레스타인","","십자군 왕국","1099","1187","#F3ECF9","초안"],
+    ["EIL-09","중동","이스라엘·팔레스타인","","아이유브와 맘루크","1187","1516","#EBE1F4","초안"],
+    ["EIL-10","중동","이스라엘·팔레스타인","","오스만 지배","1516","1917","#F3ECF9","초안"],
+    ["EIL-11","중동","이스라엘·팔레스타인","","영국 지배","1917","1948","#EBE1F4","초안"],
+    ["EIL-12","중동","이스라엘·팔레스타인","","이스라엘과 팔레스타인","1948","","#F3ECF9","초안"],
     ["EIQ-01","중동","이라크·이란","","메소포타미아","-3500","-550","#EBE1F4","초안"],
     ["EIQ-02","중동","이라크·이란","","페르시아 제국","-550","-330","#F3ECF9","초안"],
     ["EIQ-03","중동","이라크·이란","","파르티아와 사산","-247","651","#EBE1F4","초안"],
@@ -1683,6 +1783,16 @@ const BASE = {
     ["K1987-01","6월 민주 항쟁","K2016-01","촛불 집회와 탄핵","영향","거리로 나온 시민의 힘이 이어짐","2","초안"],
     ["K2016-01","촛불 집회와 탄핵","K2024-01","비상계엄과 탄핵","견주기","탄핵으로 대통령이 물러난 두 번의 일","2","초안"],
     ["K1980-01","5·18 민주화 운동","K2024-01","비상계엄과 탄핵","견주기","군대를 앞세운 계엄에 맞선 시민들","2","초안"],
+    ["MB1000-01","다윗과 솔로몬의 왕국","MB0586-01","바빌론 유수","영향","둘로 갈라져 약해진 끝에 남쪽의 유다도 무너짐","2","초안"],
+    ["MB0586-01","바빌론 유수","MB0550-01","페르시아 제국 시작","영향","바빌론을 차지한 페르시아가 유대인을 돌려보냄","2","초안"],
+    ["MB0586-01","바빌론 유수","M0070-01","예루살렘 성전 파괴","견주기","예루살렘 성전이 두 번째로 무너짐","2","초안"],
+    ["WB0027-01","로마 제국 시작","M0030-01","크리스트교의 시작","영향","로마가 다스리던 땅에서 시작되어 제국의 길을 따라 퍼짐","3","초안"],
+    ["AB0563-01","석가모니의 탄생","M0030-01","크리스트교의 시작","견주기","자비와 사랑을 가르치며 여러 나라로 퍼진 두 종교","1","초안"],
+    ["M0030-01","크리스트교의 시작","E0313-01","밀라노 칙령","영향","곳곳에 퍼진 크리스트교를 로마 황제가 인정함","3","초안"],
+    ["WB0027-01","로마 제국 시작","M0070-01","예루살렘 성전 파괴","원인","로마의 지배에 맞서 유대인들이 들고일어남","2","초안"],
+    ["M0070-01","예루살렘 성전 파괴","E1897-01","첫 시온주의 회의","영향","여러 나라에 흩어져 살던 유대인들이 보금자리를 바람","2","초안"],
+    ["W0622-01","이슬람교 시작","M0692-01","바위의 돔 완성","영향","커진 이슬람 제국이 예루살렘에 세운 건물","3","초안"],
+    ["E1095-01","십자군 전쟁","M1187-01","살라딘의 예루살렘 탈환","원인","십자군이 차지한 예루살렘을 살라딘이 되찾음","3","초안"],
   ],
   "이야기 길": [
     ["번호","이름","순서","사건 번호","한마디","상태"],
@@ -1910,7 +2020,7 @@ const Bubble = (() => {
     for (const e of events) {
       const b = add(box, 'button', 'item');
       b.type = 'button';
-      add(b, 'span', 'icon', HT.ICONS[e.field] || '●').setAttribute('aria-hidden', 'true');
+      b.append(Icon(e.field));
       add(b, 'b', '', e.title);
       add(b, 'span', 'when', Table.when(e));
       b.addEventListener('click', () => press(e));
@@ -1937,33 +2047,33 @@ const Links = (() => {
 
   function posts(list) {
     for (const { foot, head, color, faint } of list) {
-      g.globalAlpha = faint ? 0.45 : 1;
+      g.globalAlpha = faint ? 0.35 : 0.75;
       g.strokeStyle = g.fillStyle = color;
-      g.lineWidth = faint ? 1.5 : 2;
+      g.lineWidth = 1;
       g.beginPath();
       g.moveTo(...foot);
       g.lineTo(...head);
       g.stroke();
       g.beginPath();
-      g.ellipse(foot[0], foot[1], 5, 3, 0, 0, 7);
+      g.ellipse(foot[0], foot[1], 3.5, 2.2, 0, 0, 7);
       g.fill();
-      if (faint) { g.beginPath(); g.arc(head[0], head[1], 4, 0, 7); g.fill(); }
+      if (faint) { g.beginPath(); g.arc(head[0], head[1], 3, 0, 7); g.fill(); }
     }
     g.globalAlpha = 1;
   }
 
   function line({ points, color, width, dash, strong, arrow, path }) {
     const draw = () => { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
-    g.globalAlpha = strong ? 1 : path ? 0.55 : 0.28;
+    g.globalAlpha = strong ? 1 : path ? 0.45 : 0.22;
     g.lineCap = g.lineJoin = 'round';
-    g.setLineDash(dash ? [7, 7] : []);
-    if (strong) { g.strokeStyle = '#fff'; g.lineWidth = width + 4; draw(); } // 카드 위를 지나도 보이게 흰 테두리
+    g.setLineDash(dash ? [5, 6] : []);
+    if (strong) { g.strokeStyle = '#ffffffd9'; g.lineWidth = width + 3; draw(); } // 카드 위를 지나도 보이게 흰 테두리
     g.strokeStyle = g.fillStyle = color;
     g.lineWidth = width;
     draw();
     g.setLineDash([]);
     if (arrow) {
-      const [x, y] = points[points.length - 1], [a, b] = points[points.length - 4], t = Math.atan2(y - b, x - a), s = 6 + width * 1.6;
+      const [x, y] = points[points.length - 1], [a, b] = points[points.length - 4], t = Math.atan2(y - b, x - a), s = 4 + width * 1.5;
       g.beginPath();
       g.moveTo(x, y);
       for (const d of [0.45, -0.45]) g.lineTo(x - s * Math.cos(t + d), y - s * Math.sin(t + d));
@@ -1973,11 +2083,13 @@ const Links = (() => {
   }
 
   /* 고른 사건의 선에 까닭을 적는다. 화면 안에서 카드와 다른 글을 가리지 않는 곳을 찾고, 없으면 가장 덜 가리는 곳에.
-     keep: 가리면 안 되는 것(고른 사건의 카드, 돌리는 단추). 굵은 관계부터 적고, 자리가 없어 카드를 많이 가리게 되면 적지 않는다(설명 창에는 모두 있다). */
-  function label(ties, boxes, area, keep) {
+     keep: 가리면 안 되는 것(고른 사건의 카드, 돌리는 단추). 굵은 관계부터 몇 개만 적고, 나머지는 가리켰을 때(hot) 적는다(설명 창에는 모두 있다). */
+  const FEW = () => Math.min(w, h) < 420 ? 2 : 3;
+  function label(ties, boxes, area, keep, quiet) {
     const used = [], want = new Set();
-    for (const t of [...ties].sort((a, b) => b.width - a.width)) {
-      if (!t.strong || !t.text) continue;
+    const told = ties.filter(t => t.strong && t.text && !quiet) // quiet: 좁은 화면의 3D에서는 적지 않는다
+      .sort((a, b) => b.weight - a.weight), first = told.slice(0, FEW());
+    for (const t of told.filter(t => t.hot || first.includes(t)).sort((a, b) => b.hot - a.hot)) {
       want.add(t.id);
       if (!notes.has(t.id)) {
         const el = Bubble.add(canvas.parentNode, 'p', 'why', t.text);
@@ -2000,20 +2112,21 @@ const Links = (() => {
       if (!best) continue;
       used.push(best.box);
       n.el.style.transform = `translate(${best.box[0]}px, ${best.box[1]}px)`;
-      n.el.style.borderColor = t.color;
+      n.el.style.setProperty('--c', t.color);
+      n.el.classList.toggle('hot', !!t.hot);
     }
     for (const [id, n] of notes) if (!want.has(id)) { n.el.remove(); notes.delete(id); }
   }
 
   // area: 선이 보일 곳 [왼쪽, 위, 오른쪽, 아래], boxes: 보이는 카드들
-  function draw({ grid, poles, ties, boxes, area, keep, pivot }) {
+  function draw({ grid, poles, ties, boxes, area, keep, pivot, quiet }) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     g.save();
     g.beginPath();
     g.rect(area[0], area[1], area[2] - area[0], area[3] - area[1]);
     g.clip();
-    g.strokeStyle = '#1d27331c'; // 연도를 따라 올려다보는 옅은 줄
+    g.strokeStyle = '#1f243012'; // 연도를 따라 올려다보는 옅은 줄
     g.lineWidth = 1;
     g.beginPath();
     for (const [a, b] of grid) { g.moveTo(...a); g.lineTo(b[0], b[1]); }
@@ -2021,14 +2134,14 @@ const Links = (() => {
     posts(poles);
     [...ties].sort((a, b) => a.strong - b.strong).forEach(line); // 고른 사건의 선이 맨 위에
     if (pivot) { // 돌리는 축
-      g.strokeStyle = '#1b6fe0';
-      g.lineWidth = 3;
+      g.strokeStyle = '#2f55a4';
+      g.lineWidth = 2;
       g.beginPath();
       g.ellipse(...pivot, 14, 9, 0, 0, 7);
       g.stroke();
     }
     g.restore();
-    label(ties, boxes, area, keep);
+    label(ties, boxes, area, keep, quiet);
   }
   return { canvas, size, draw };
 })();
@@ -2166,6 +2279,9 @@ const Theme = (() => {
       el.type = 'button';
       add(el, 'b', '', t.name);
       add(el, 'span', 'when', `${Table.when({ ...a, end: b.end ?? b.start, sure: '확실' })} · 사건 ${t.stops.length}개`);
+      const line = add(add(el, 'i', 'extent'), 'i'), [from, to] = [Layout.place(a.t), Layout.place(Layout.time(b.end ?? b.start) + 1)]; // 연표 전체에서 차지하는 때
+      line.style.left = from * 100 + '%';
+      line.style.width = Math.max(2, (to - from) * 100) + '%';
       if (now === t.id) el.setAttribute('aria-current', 'true');
       el.addEventListener('click', () => { list.hidePopover(); on.start(t); });
     }
@@ -2503,8 +2619,8 @@ if (typeof module !== 'undefined') module.exports = COUNTRIES;
     g.clearRect(0, 0, size, size);
     g.translate(size / 2, size / 2);
     const sea = g.createRadialGradient(-edge * 0.35, -edge * 0.4, edge * 0.1, 0, 0, edge);
-    sea.addColorStop(0, '#d9efff');
-    sea.addColorStop(1, '#8fc1e6');
+    sea.addColorStop(0, '#ebf1f5');
+    sea.addColorStop(1, '#cfdce6');
     const disc = () => { g.beginPath(); g.arc(0, 0, edge, 0, 7); };
     g.save();
     disc();
@@ -2520,22 +2636,22 @@ if (typeof module !== 'undefined') module.exports = COUNTRIES;
     for (const yes of [false, true]) { // 칠할 나라를 나중에 그려 이웃 나라의 선에 덮이지 않게
       g.beginPath();
       for (const { code, points } of lands) if (marked.has(code) === yes) front(points, see)?.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * r, -y * r));
-      g.fillStyle = yes ? '#ff9a1f' : '#f4f1e4';
-      g.strokeStyle = yes ? '#c65f00' : '#a9b59a';
+      g.fillStyle = yes ? '#e0934a' : '#f6f2e9';
+      g.strokeStyle = yes ? '#b8682a' : '#c4bda9';
       g.lineWidth = yes ? 0.8 : 0.6; // 작은 나라도 테두리에 묻히지 않게
       g.fill();
       g.stroke();
     }
     g.restore();
     disc();
-    g.strokeStyle = '#5d87a8';
-    g.lineWidth = 1.5;
+    g.strokeStyle = '#b4c4d0';
+    g.lineWidth = 1;
     g.stroke();
     const at = spot && see(unit(...spot.at));
     if (!at || at[2] <= 0) return;
     g.beginPath();
     g.arc(at[0] * r, -at[1] * r, 3, 0, 7);
-    g.fillStyle = '#c2162b';
+    g.fillStyle = '#2f55a4';
     g.strokeStyle = '#fff';
     g.lineWidth = 1;
     g.fill();
@@ -2862,7 +2978,7 @@ if (typeof module !== 'undefined') module.exports = PICTURES;
 // 사건 하나의 설명 창(가로 화면은 옆 칸, 세로 화면은 아래 칸). 연표를 움직이는 일은 app.js가 한다.
 const Story = (() => {
   const $ = id => document.getElementById(id), add = Bubble.add;
-  const box = $('story'), body = $('tale'), big = $('big');
+  const box = $('story'), body = $('tale'), read = $('read'), slot = $('photo'), big = $('big');
   const on = { close() {}, card() {}, world() {} }; // app.js가 채운다
   let shown = null;
 
@@ -2893,7 +3009,6 @@ const Story = (() => {
     };
   }
   function credit(parent, p) {
-    if (p.text) add(parent, 'p', '', p.text);
     const row = add(parent, 'p', 'credit');
     if (p.by) add(row, 'span', '', `만든 이: ${p.by}`);
     if (p.use) p.useAt ? link(row, p.useAt, p.use) : add(row, 'span', '', p.use);
@@ -2902,13 +3017,16 @@ const Story = (() => {
   }
   function picture(e) {
     const p = pictureOf(e);
-    if (!p) return;
-    const fig = add(body, 'figure'), photo = button(fig, 'photo', '', () => {
+    slot.replaceChildren();
+    if (!p) return null;
+    const fig = add(slot, 'figure'), photo = button(fig, 'photo', '', () => {
       big.replaceChildren();
       const img = add(big, 'img');
       img.src = p.src;
       img.alt = p.text || e.title;
-      credit(add(big, 'div'), p);
+      const said = add(big, 'div');
+      if (p.text) add(said, 'p', '', p.text);
+      credit(said, p);
       button(big, 'more', '닫기', () => big.hidePopover());
       big.showPopover();
     }), img = add(photo, 'img');
@@ -2916,7 +3034,8 @@ const Story = (() => {
     img.alt = '';
     img.addEventListener('error', () => fig.remove()); // 그림 파일이 없으면 빈 자리를 남기지 않는다
     img.src = p.src;
-    credit(add(fig, 'figcaption'), p);
+    if (p.text) add(fig, 'figcaption', '', p.text);
+    return p;
   }
 
   function part(title, text) {
@@ -2928,19 +3047,20 @@ const Story = (() => {
 
   // groups: 이어진 사건 [{ name, items: [{ event, why }] }]
   function show(e, groups) {
-    const at = shown === e.id ? body.scrollTop : 0;
+    const at = shown === e.id ? read.scrollTop : 0;
     shown = e.id;
     $('title').textContent = e.title;
     const meta = $('facts');
     meta.replaceChildren();
     add(meta, 'span', '', `${e.land || `${e.region} ${HT.MANY}`} · ${Table.when(e, true)}`);
-    const stars = add(meta, 'span', 'stars', '★'.repeat(e.stars) + '☆'.repeat(5 - e.stars));
+    const stars = add(meta, 'span', 'stars');
+    for (let i = 0; i < 5; i++) add(stars, 'i', i < e.stars ? 'on' : '');
     stars.setAttribute('role', 'img');
     stars.setAttribute('aria-label', `별 5개 중 ${e.stars}개`);
-    if (e.state !== '확인함') add(meta, 'span', 'draft', '✎ 확인 전');
+    if (e.state !== '확인함') add(meta, 'span', 'draft', '확인 전');
 
     body.replaceChildren();
-    picture(e);
+    const photo = picture(e);
     if (e.line) add(body, 'p', 'line', e.line);
     part('왜 일어났을까?', e.why);
     part('어떻게 진행됐을까?', e.how);
@@ -2957,12 +3077,14 @@ const Story = (() => {
     }
     button(body, 'more', '이때 세계는', () => on.world(e));
     if (e.sources.length) add(body, 'h3', '', '출처');
+    const told = new Set(); // '출처'와 '설명 출처'에 같은 주소가 있으면 한 번만
     for (const s of e.sources) {
-      for (const u of urls(s)) link(add(body, 'p', 'source'), u, plain(u));
+      for (const u of urls(s)) if (!told.has(plain(u)) && told.add(plain(u))) link(add(body, 'p', 'source'), u, plain(u));
       if (words(s)) add(body, 'p', 'source', words(s));
     }
+    if (photo) { add(body, 'h3', '', '그림'); credit(body, photo); }
     box.hidden = false;
-    body.scrollTop = at;
+    read.scrollTop = at;
   }
   $('close').addEventListener('click', () => on.close());
 
@@ -2992,6 +3114,7 @@ const Story = (() => {
   let trail = null; // 따라가는 테마 { theme, at: 몇 번째 사건 }. 그동안에는 그 테마의 사건만 보인다
   const halt = () => trail?.theme.stops[trail.at].event;
   const now = () => seek || halt(); // 시간선을 긋는 사건: 설명 창을 연 사건, 없으면 테마에서 멈춘 사건
+  let hot = null;
   const pins = () => [seek?.id, picked?.item.id, halt()?.id, ...(trail?.theme.stops || []).map(s => s.event.id)].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
@@ -3013,6 +3136,9 @@ const Story = (() => {
   const note = add(stage, 'p', 'note');
   note.setAttribute('role', 'status');
   const cards = new Map(), ticks = new Map(), chips = new Map();
+
+  // 나라 이름. '·'이 없는 긴 이름은 두 줄이 될 때 말의 사이에서 나뉘게
+  const write = (el, name) => name.split(/(?<=사우디)(?=아라비아)/).forEach((s, i) => el.append(...(i ? [document.createElement('wbr')] : []), s));
 
   // 표가 바뀌거나 "확인 전 사건도 보기"를 바꿨을 때
   function build() {
@@ -3044,17 +3170,13 @@ const Story = (() => {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = `card star${e.stars}`;
-      const meta = add(el, 'span', 'meta');
-      add(meta, 'span', 'place', e.land || HT.MANY);
-      add(meta, 'span', 'icon', HT.ICONS[e.field] || '●').setAttribute('aria-hidden', 'true');
-      if (e.state !== '확인함') {
-        const mark = add(meta, 'span', 'draft', '✎');
-        mark.setAttribute('role', 'img');
-        mark.setAttribute('aria-label', '확인 전');
-      }
       add(el, 'b', '', e.title);
       el.append(' ');
-      add(el, 'span', 'when', Table.when(e).replace(/(약|기원전|기원후) /g, '$1\u00a0')); // 연도와 떨어지지 않게
+      add(el, 'span', 'when', Table.when(e).replace(/(기원전|기원후) /g, '$1\u00a0').replace(/약 (?=.{0,11}$)/, '약\u00a0')); // 연도와 떨어지지 않게. 길면 '약' 뒤에서 줄을 바꾼다
+      el.append(' ');
+      const meta = add(el, 'span', e.land?.length > 6 ? 'meta two' : 'meta');
+      write(add(meta, 'span', 'place'), e.land || HT.MANY);
+      meta.append(Icon(e.field));
       add(el, 'i', 'point');
       el.addEventListener('click', () => explain(e));
       cards.set(e.id, { el, h: 0 });
@@ -3077,7 +3199,7 @@ const Story = (() => {
       el.setAttribute('aria-label', l.name);
       const name = add(tags, l.land || only ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
       for (const x of [el, name]) x.style.setProperty('--c', color);
-      add(name, 'span', '', route && l.kind === 'open' ? l.region : l.name);
+      write(add(name, 'span'), route && l.kind === 'open' ? l.region : l.name);
       if (name.type) {
         name.type = 'button';
         name.setAttribute('aria-expanded', l.kind === 'open');
@@ -3085,12 +3207,10 @@ const Story = (() => {
       }
       return { ...l, el, label: name, events: [], eras: [] };
     });
-    if (!!route !== fold.route) cards.forEach(c => { c.h = 0; }); // 테마에서는 연도를 새 줄에 써서 높이가 다르다
-    fold.route = !!route;
     for (const e of events) {
       const { el } = cards.get(e.id), l = route && !route.includes(e) ? null : lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
       el.classList.toggle('now', e === (seek || halt()));
-      if (route?.includes(e)) el.firstChild.dataset.stop = route.indexOf(e) + 1; else delete el.firstChild.dataset.stop;
+      if (route?.includes(e)) el.querySelector('.meta').dataset.stop = route.indexOf(e) + 1; else delete el.querySelector('.meta').dataset.stop;
       if (!l) { el.remove(); continue; }
       l.events.push(e);
       el.style.setProperty('--c', Layout.strong(l.color)); // 색이 없으면 테두리도 없어 높이가 틀린다
@@ -3108,11 +3228,11 @@ const Story = (() => {
       const el = add(l.el, 'button', 'band');
       el.type = 'button';
       el.tabIndex = -1;
-      el.style.background = era.color;
+      el.style.setProperty('--era', era.color);
       el.setAttribute('aria-label', `${era.name} ${Table.when(era)}, 이 시대로 확대`);
       const word = add(words, 'span', '', era.name), strip = l === korea && add(pinned, 'i', '', era.name);
       word.setAttribute('aria-hidden', 'true');
-      if (strip) strip.style.background = era.color;
+      if (strip) strip.style.setProperty('--era', era.color);
       l.eras.push({ ...era, el, word, strip });
     }
     pinned.setAttribute('aria-hidden', 'true');
@@ -3163,10 +3283,10 @@ const Story = (() => {
     const fresh = lanes.flatMap(l => l.events.map(e => cards.get(e.id))).filter(c => !c.h);
     fresh.forEach(c => { c.el.hidden = false; });
     lanes.forEach(l => { l.label.hidden = false; l.label.classList.remove('bare'); l.label.style.height = ''; l.eras.forEach(x => { x.word.hidden = false; }); });
-    fresh.forEach(c => { c.h = c.el.offsetHeight; c.long ??= c.el.querySelector('.place').scrollWidth > 76; }); // 나라 이름이 길면 묶음 단추를 카드 아래쪽에 둔다
+    fresh.forEach(c => { c.h = c.el.offsetHeight; });
     lanes.forEach(l => { l.size = [l.label.offsetWidth, l.label.offsetHeight]; l.eras.forEach(x => { x.w = x.word.offsetWidth; }); });
 
-    const top = Math.max(0, ...(lanes[0]?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top, trail && lanes.map(l => l.events.length));
+    const top = Math.max(0, ...((trail ? lanes.find(l => l.events.length) : lanes[0])?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top, trail && lanes.map(l => l.events.length));
     most = trail ? 1 : rows.most; // 테마를 따라갈 때는 모든 줄이 늘 보이고 연도만 넓어진다
     lanes.forEach((l, i) => Object.assign(l, rows.rows[i]));
     items = lanes.flatMap(l => l.events.map(e => ({ e, h: cards.get(e.id).h, y: l.y, rowH: l.h })));
@@ -3376,6 +3496,7 @@ const Story = (() => {
     }
     if (!trail) reveal(e);
     seek = e;
+    hot = null;
     pane();
     Story.focus();
     resize();
@@ -3426,8 +3547,9 @@ const Story = (() => {
     heading = to;
   }
   const leanBy = (t, r) => { const [a, b] = heading || [tilt, turn]; leanTo(a + t, b + r); }; // 움직이는 중이면 가려던 각도에 더한다
-  for (const [text, name, t, r] of [['↺', '왼쪽으로 돌려 보기', 0, 15], ['↻', '오른쪽으로 돌려 보기', 0, -15], ['▲', '더 눕혀서 보기', 10, 0], ['▼', '더 위에서 보기', -10, 0]]) {
-    const el = add(turns, 'button', '', text);
+  for (const [icon, name, t, r] of [['turnLeft', '왼쪽으로 돌려 보기', 0, 15], ['turnRight', '오른쪽으로 돌려 보기', 0, -15], ['up', '더 눕혀서 보기', 10, 0], ['down', '더 위에서 보기', -10, 0]]) {
+    const el = add(turns, 'button');
+    el.append(Icon(icon));
     el.type = 'button';
     el.title = name;
     el.setAttribute('aria-label', name);
@@ -3436,7 +3558,7 @@ const Story = (() => {
   turns.setAttribute('role', 'group');
   turns.setAttribute('aria-label', '3D 보는 쪽 바꾸기');
   function sayDeep() {
-    $('deep').textContent = deep ? '평면 보기' : '3D 보기';
+    $('deep').querySelector('span').textContent = deep ? '평면' : '3D';
     turns.hidden = !deep;
   }
   sayDeep();
@@ -3449,7 +3571,7 @@ const Story = (() => {
     const [t, r] = heading || [tilt, turn];
     tilt = Math.min(t, 35);
     leanTo(t, r);
-    if (!sayDeep.told) tell(matchMedia('(pointer: coarse)').matches ? '두 손가락을 비틀면 돌아요' : '오른쪽 단추로 끌면 확대한 곳을 중심으로 돌아요');
+    if (!sayDeep.told) tell(matchMedia('(any-pointer: fine)').matches && Math.min(innerWidth, innerHeight) >= 600 ? '오른쪽 단추로 끌면 확대한 곳을 중심으로 돌아요' : '두 손가락을 비틀면 돌아요');
     sayDeep.told = true;
   });
 
@@ -3483,14 +3605,16 @@ const Story = (() => {
     drawPinned();
     if (deep || view.roof) view.area = seen(names, view.roof, wide, H);
     const e = now(), line = e && { ...World.period(e), one: (e.end ?? e.start) === e.start };
+    view.pick = picked && picked.item !== e && picked; // 고른 사건의 선이 있으면 같은 때의 띠는 겹쳐 그리지 않는다
     view.line = line && { ...line, from: e.t, to: line.one ? e.t : line.to, text: Table.when({ ...e, sure: '확실' }).replace('년', '') }; // 카드의 꼭지와 기둥이 닿는 때부터
     lanes.forEach(drawLane);
     drawNames();
     const labels = marks(), grid = labels.map(m => Space.chord(ground, 0, m.a)?.map(b => cam.to(m.a, b))).filter(Boolean);
     if (level3()) view.tags.push(...labels.map(m => m.box));
     (deep ? drawAir : drawCards)(level, boxes, poles);
+    clearWords(boxes);
 
-    Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, ...bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H] });
+    Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, ...bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H], quiet: deep && Math.min(innerWidth, innerHeight) < 600 });
     const key = m => (m.now ? '고른 ' : '') + m.text;
     reuse(ticks, new Map(labels.map(m => [key(m), { x: m.x - names, y: m.y - H, text: m.text, now: m.now }])), ({ text, now }) => {
       const el = add(axis, 'span', now ? 'tick now-year' : 'tick');
@@ -3499,11 +3623,12 @@ const Story = (() => {
     });
     for (const m of labels) ticks.get(key(m)).firstChild.style.marginLeft = m.mid - m.x + 'px';
     axis.classList.toggle('askew', level3());
-    if (!hide(span, !picked || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
+    if (!hide(span, !view.pick || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
     whole.style.width = Math.max(8, W / zoom) + 'px';
     whole.style.transform = `translateX(${keep((mid - 0.5 / zoom) * W, 0, W - Math.max(8, W / zoom))}px)`;
 
-    if (!glide) slider.value = level; // 미끄러지는 동안에는 손이 놓은 자리를 지킨다
+    if (!glide && +slider.value !== level) slider.value = level; // 미끄러지는 동안에는 손이 놓은 자리를 지킨다
+    slider.style.setProperty('--at', (slider.value - 1) / 4);
     if ($('level').value !== HT.LEVELS[level - 1]) {
       $('level').value = HT.LEVELS[level - 1];
       slider.setAttribute('aria-valuetext', HT.LEVELS[level - 1]);
@@ -3541,7 +3666,7 @@ const Story = (() => {
     if (hide(l.el, l.top + fy >= y1 || l.top + l.high + fy <= y0)) { l.eras.forEach(era => hide(era.word, true)); return; }
     l.el.style.transform = `translateY(${l.top + fy - y0}px)`;
     l.el.style.height = l.high + 'px';
-    if (!hide(l.span, !picked)) place(l.span, px(picked.from) - x0, px(picked.to) - x0, 0, x1 - x0);
+    if (!hide(l.span, !view.pick)) place(l.span, px(picked.from) - x0, px(picked.to) - x0, 0, x1 - x0);
     const { line } = view;
     if (!hide(l.line, !line)) {
       const [a, b] = [line.from, line.to].map(t => px(t) - x0);
@@ -3555,6 +3680,7 @@ const Story = (() => {
       const a = px(era.from), b = px(era.to);
       place(era.el, a - x0, b - x0, 0, x1 - x0);
       const shape = own.length ? Space.cut(own, [a - fx, -1e9, b - fx, 1e9]).map(p => cam.to(...p)) : [], at = shape.length > 2 && wordSpot(shape, era.w);
+      era.at = at && [...at, Math.max(...shape.map(p => p[0])) - 4];
       if (!hide(era.word, !at)) era.word.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1] - 10)}px)`;
     }
     // 자판으로는 줄마다 한 번만 멈추고, 그 안에서 화살표로 시대를 옮긴다.
@@ -3563,6 +3689,16 @@ const Story = (() => {
       if (l.tab) l.tab.el.tabIndex = -1;
       if (tab) tab.el.tabIndex = 0;
       l.tab = tab;
+    }
+  }
+
+  // 카드에 덮인 시대 이름은 카드 오른쪽의 빈자리로 비켜 쓰고, 자리가 없으면 숨는다
+  function clearWords(boxes) {
+    for (const l of lanes) for (const era of l.eras) {
+      if (era.word.hidden || !era.at) continue;
+      let [x, y, right] = era.at, hit;
+      for (let i = 0; i < 4 && (hit = boxes.find(b => Space.cross([x - 2, y - 9, x + era.w + 2, y + 9], b))); i++) x = deep ? 1e9 : hit[2] + 6;
+      if (!hide(era.word, x + era.w > right) && x !== era.at[0]) era.word.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - 10)}px)`;
     }
   }
 
@@ -3600,8 +3736,8 @@ const Story = (() => {
     }
   }
 
-  const chip = ({ more, low }) => {
-    const el = add(air, 'button', low ? 'chip low' : 'chip');
+  const chip = ({ more }) => {
+    const el = add(air, 'button', 'chip');
     el.type = 'button';
     add(el, 'span', '', `+${more.length}`);
     el.setAttribute('aria-label', `자리가 없어 묶은 사건 ${more.length}개 펼치기`);
@@ -3622,12 +3758,12 @@ const Story = (() => {
       const [x, y] = shown(it) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
       if (bars.some(b => Space.cross(b, [x - 63, y - POINT - h, x + 63, y]))) { behind.push(e, ...held.get(e.id) || []); hide(c.el, true); continue; } // 지구본 밑에 놓일 카드는 지구본의 +n에 묶는다
-      const top = y - POINT - h, more = held.get(e.id), long = c.long || !!trail; // 테마의 번호가 있으면 첫 줄이 좁아 묶음 단추를 아래에
+      const top = y - POINT - h, more = held.get(e.id);
       boxes.push(c.box = [x - 63, top, x + 63, top + h]);
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${top}px)`;
-      c.el.classList.toggle('has', !!more && !long);
       c.el.lastChild.style.left = keep(names + W / 2 + px(e.t) - fx - x + HT.SLOT / 2, 10, HT.SLOT - 10) - 2 + 'px';
-      if (more) wanted.set(more.map(m => m.id).join() + long, { x: x + HT.SLOT / 2 - 45, y: long ? top + h - 35 : top - 9, more, low: long });
+      c.el.classList.toggle('has', !!more);
+      if (more) wanted.set(more.map(m => m.id).join(), { x: x + HT.SLOT / 2 - 45, y: top + h - 37, more });
     }
     reuse(chips, wanted, chip);
     tuck(behind);
@@ -3667,16 +3803,16 @@ const Story = (() => {
     const { seats: sat, more } = Space.settle(list, [...bars, ...view.tags], drawAir.was);
     drawAir.was = new Set(sat.keys());
     for (const it of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
-      const s = sat.get(it.id), { h, c: { el } } = it, long = it.c.long || !!trail, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
+      const s = sat.get(it.id), { h, c: { el } } = it, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
       if (hide(el, !s)) { if (!it.early) poles.push({ id: it.id, foot: it.foot, head: cam.to(px(it.e.t) - fx, it.b, step * 0.6), color, faint: true }); continue; }
       it.c.z = s.z;
       const top = s.y - POINT - h, held = more.get(it.id);
       el.style.transform = `translate(${s.cx - 65}px, ${top}px)`;
-      el.classList.toggle('has', !!held && !long);
       el.lastChild.style.left = keep(s.x - s.cx + 65, 10, HT.SLOT - 10) - 2 + 'px';
       poles.push({ id: it.id, foot: it.foot, head: [s.x, s.y], color });
       boxes.push(it.c.box = s.box);
-      if (held) wanted.set(held.join() + long, { x: s.cx + 65 - 45, y: long ? top + h - 35 : top - 9, more: held.map(id => events.find(e => e.id === id)).sort((a, b) => a.t - b.t), low: long });
+      el.classList.toggle('has', !!held);
+      if (held) wanted.set(held.join(), { x: s.cx + 65 - 45, y: top + h - 37, more: held.map(id => events.find(e => e.id === id)).sort((a, b) => a.t - b.t) });
     }
     reuse(chips, wanted, chip);
   }
@@ -3693,7 +3829,7 @@ const Story = (() => {
       const [x, y] = cam.to(a, b);
       return { x, y, half: 4 };
     };
-    const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, width: 2, kind: '' })).slice(1);
+    const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, kind: '' })).slice(1);
     for (const k of route || links) {
       const strong = route ? k.near : !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
       if (!a || !b || (!strong && !k.path && !(a.card && b.card))) continue;
@@ -3703,8 +3839,9 @@ const Story = (() => {
         const far = Math.abs(a.x - b.x) > a.half + b.half + 20, o0 = !far || b.x > a.x ? 1 : -1, o1 = far ? -o0 : 1;
         points = Space.bend([a.x + a.half * o0, a.y], [b.x + b.half * o1, b.y], o0, o1);
       }
-      out.push({ id: k.from.id + k.to.id, points, strong, path: k.path, color: k.path ? '#1b5fc1' : Layout.strong(lands.find(l => l.region === k.from.region).color), width: 1 + k.width, dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
+      out.push({ id: k.from.id + k.to.id, points, strong, path: k.path, color: k.path ? '#2f55a4' : Layout.strong(lands.find(l => l.region === k.from.region).color), width: k.path ? k.near ? 2.5 : 1.75 : 1.25 + k.width / 4, weight: k.width, hot: hot && [k.from.id, k.to.id, k.from.id + k.to.id].includes(hot), dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
     }
+    lit = out.filter(t => t.strong && t.text);
     return out;
   }
 
@@ -3747,6 +3884,15 @@ const Story = (() => {
     }
     return out;
   }
+
+  // 까닭은 중요한 것 몇 개만 보이고, 나머지는 그 선이나 이어진 카드를 가리킬 때 보인다. hot: 가리킨 사건의 번호나 선의 이름
+  let lit = [];
+  const warm = id => { if (hot !== id) { hot = id; redraw(); } };
+  const lineAt = ([x, y]) => lit.find(t => t.points.some((p, i) => { const q = t.points[i + 1]; if (!q) return false; const [dx, dy] = [q[0] - p[0], q[1] - p[1]], k = keep(((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy) < 9; }))?.id || null;
+  const cardOf = el => { const c = el.closest?.('.air .card'); return c && [...cards].find(([, v]) => v.el === c)?.[0]; };
+  stage.addEventListener('pointermove', e => { if (seek && !trail && !touches.size && e.pointerType === 'mouse') warm(cardOf(e.target) || (e.target.closest('.turns, #globe, .chip') ? null : lineAt(at(e)))); });
+  stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') warm(null); });
+  stage.addEventListener('focusin', e => { if (seek && !trail && e.target.matches(':focus-visible')) warm(cardOf(e.target) || null); });
 
   /* ---------- 손과 마우스 ---------- */
   const touches = new Map();
@@ -3811,6 +3957,8 @@ const Story = (() => {
       return era && toEra(era);
     }
     if (shut || !view) return;
+    const line = seek && !trail && lineAt(at(e));
+    if (line) return warm(line);
     const [x, y] = at(e), roof = y < view.roof, [u, w] = under([x, y]), l = roof ? lanes[0] : lanes.find(l => w * H >= l.y && w * H < l.y + l.h);
     if (!l || u < 0 || u > 1 || y > H || (roof && x < names)) return;
     const era = roof ? Layout.eraAt(l.eras, x, onRoof) : Layout.eraAt(l.eras, u * W * zoom, era => [px(era.from), px(era.to)]);
@@ -3909,6 +4057,14 @@ const Story = (() => {
     }
     reading = false;
   }
+  // 좁은 화면에서는 위쪽에 셋만 두고 나머지는 "더 보기"에
+  const narrow = matchMedia('(max-width: 640px)'), stow = () => { for (const id of ['fold', 'everyone', 'real', 'parent']) narrow.matches ? $('extra').append($(id)) : $('rest').before($(id)); };
+  narrow.addEventListener('change', stow);
+  stow();
+  $('extra').addEventListener('click', e => { // 부모 메뉴는 브라우저가 연 뒤에 목록만 거둔다
+    const b = e.target.closest('button');
+    if (b) setTimeout(() => { $('extra').hidePopover(); if (b.id === 'parent') $('menu').showPopover(); });
+  });
   $('drafts').addEventListener('change', build);
   $('again').addEventListener('click', refresh);
   addEventListener('focus', refresh); // 시트를 고치고 연표로 돌아오면 바로 다시 읽는다

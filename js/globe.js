@@ -58,8 +58,8 @@
     g.clearRect(0, 0, size, size);
     g.translate(size / 2, size / 2);
     const sea = g.createRadialGradient(-edge * 0.35, -edge * 0.4, edge * 0.1, 0, 0, edge);
-    sea.addColorStop(0, '#d9efff');
-    sea.addColorStop(1, '#8fc1e6');
+    sea.addColorStop(0, '#ebf1f5');
+    sea.addColorStop(1, '#cfdce6');
     const disc = () => { g.beginPath(); g.arc(0, 0, edge, 0, 7); };
     g.save();
     disc();
@@ -75,22 +75,22 @@
     for (const yes of [false, true]) { // 칠할 나라를 나중에 그려 이웃 나라의 선에 덮이지 않게
       g.beginPath();
       for (const { code, points } of lands) if (marked.has(code) === yes) front(points, see)?.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * r, -y * r));
-      g.fillStyle = yes ? '#ff9a1f' : '#f4f1e4';
-      g.strokeStyle = yes ? '#c65f00' : '#a9b59a';
+      g.fillStyle = yes ? '#e0934a' : '#f6f2e9';
+      g.strokeStyle = yes ? '#b8682a' : '#c4bda9';
       g.lineWidth = yes ? 0.8 : 0.6; // 작은 나라도 테두리에 묻히지 않게
       g.fill();
       g.stroke();
     }
     g.restore();
     disc();
-    g.strokeStyle = '#5d87a8';
-    g.lineWidth = 1.5;
+    g.strokeStyle = '#b4c4d0';
+    g.lineWidth = 1;
     g.stroke();
     const at = spot && see(unit(...spot.at));
     if (!at || at[2] <= 0) return;
     g.beginPath();
     g.arc(at[0] * r, -at[1] * r, 3, 0, 7);
-    g.fillStyle = '#c2162b';
+    g.fillStyle = '#2f55a4';
     g.strokeStyle = '#fff';
     g.lineWidth = 1;
     g.fill();

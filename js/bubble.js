@@ -25,7 +25,7 @@ const Bubble = (() => {
     for (const e of events) {
       const b = add(box, 'button', 'item');
       b.type = 'button';
-      add(b, 'span', 'icon', HT.ICONS[e.field] || '●').setAttribute('aria-hidden', 'true');
+      b.append(Icon(e.field));
       add(b, 'b', '', e.title);
       add(b, 'span', 'when', Table.when(e));
       b.addEventListener('click', () => press(e));

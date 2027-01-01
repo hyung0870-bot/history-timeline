@@ -2,7 +2,7 @@
 // 사건 하나의 설명 창(가로 화면은 옆 칸, 세로 화면은 아래 칸). 연표를 움직이는 일은 app.js가 한다.
 const Story = (() => {
   const $ = id => document.getElementById(id), add = Bubble.add;
-  const box = $('story'), body = $('tale'), big = $('big');
+  const box = $('story'), body = $('tale'), read = $('read'), slot = $('photo'), big = $('big');
   const on = { close() {}, card() {}, world() {} }; // app.js가 채운다
   let shown = null;
 
@@ -33,7 +33,6 @@ const Story = (() => {
     };
   }
   function credit(parent, p) {
-    if (p.text) add(parent, 'p', '', p.text);
     const row = add(parent, 'p', 'credit');
     if (p.by) add(row, 'span', '', `만든 이: ${p.by}`);
     if (p.use) p.useAt ? link(row, p.useAt, p.use) : add(row, 'span', '', p.use);
@@ -42,13 +41,16 @@ const Story = (() => {
   }
   function picture(e) {
     const p = pictureOf(e);
-    if (!p) return;
-    const fig = add(body, 'figure'), photo = button(fig, 'photo', '', () => {
+    slot.replaceChildren();
+    if (!p) return null;
+    const fig = add(slot, 'figure'), photo = button(fig, 'photo', '', () => {
       big.replaceChildren();
       const img = add(big, 'img');
       img.src = p.src;
       img.alt = p.text || e.title;
-      credit(add(big, 'div'), p);
+      const said = add(big, 'div');
+      if (p.text) add(said, 'p', '', p.text);
+      credit(said, p);
       button(big, 'more', '닫기', () => big.hidePopover());
       big.showPopover();
     }), img = add(photo, 'img');
@@ -56,7 +58,8 @@ const Story = (() => {
     img.alt = '';
     img.addEventListener('error', () => fig.remove()); // 그림 파일이 없으면 빈 자리를 남기지 않는다
     img.src = p.src;
-    credit(add(fig, 'figcaption'), p);
+    if (p.text) add(fig, 'figcaption', '', p.text);
+    return p;
   }
 
   function part(title, text) {
@@ -68,19 +71,20 @@ const Story = (() => {
 
   // groups: 이어진 사건 [{ name, items: [{ event, why }] }]
   function show(e, groups) {
-    const at = shown === e.id ? body.scrollTop : 0;
+    const at = shown === e.id ? read.scrollTop : 0;
     shown = e.id;
     $('title').textContent = e.title;
     const meta = $('facts');
     meta.replaceChildren();
     add(meta, 'span', '', `${e.land || `${e.region} ${HT.MANY}`} · ${Table.when(e, true)}`);
-    const stars = add(meta, 'span', 'stars', '★'.repeat(e.stars) + '☆'.repeat(5 - e.stars));
+    const stars = add(meta, 'span', 'stars');
+    for (let i = 0; i < 5; i++) add(stars, 'i', i < e.stars ? 'on' : '');
     stars.setAttribute('role', 'img');
     stars.setAttribute('aria-label', `별 5개 중 ${e.stars}개`);
-    if (e.state !== '확인함') add(meta, 'span', 'draft', '✎ 확인 전');
+    if (e.state !== '확인함') add(meta, 'span', 'draft', '확인 전');
 
     body.replaceChildren();
-    picture(e);
+    const photo = picture(e);
     if (e.line) add(body, 'p', 'line', e.line);
     part('왜 일어났을까?', e.why);
     part('어떻게 진행됐을까?', e.how);
@@ -97,12 +101,14 @@ const Story = (() => {
     }
     button(body, 'more', '이때 세계는', () => on.world(e));
     if (e.sources.length) add(body, 'h3', '', '출처');
+    const told = new Set(); // '출처'와 '설명 출처'에 같은 주소가 있으면 한 번만
     for (const s of e.sources) {
-      for (const u of urls(s)) link(add(body, 'p', 'source'), u, plain(u));
+      for (const u of urls(s)) if (!told.has(plain(u)) && told.add(plain(u))) link(add(body, 'p', 'source'), u, plain(u));
       if (words(s)) add(body, 'p', 'source', words(s));
     }
+    if (photo) { add(body, 'h3', '', '그림'); credit(body, photo); }
     box.hidden = false;
-    body.scrollTop = at;
+    read.scrollTop = at;
   }
   $('close').addEventListener('click', () => on.close());
 

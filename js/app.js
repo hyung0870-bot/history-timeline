@@ -19,6 +19,7 @@
   let trail = null; // 따라가는 테마 { theme, at: 몇 번째 사건 }. 그동안에는 그 테마의 사건만 보인다
   const halt = () => trail?.theme.stops[trail.at].event;
   const now = () => seek || halt(); // 시간선을 긋는 사건: 설명 창을 연 사건, 없으면 테마에서 멈춘 사건
+  let hot = null;
   const pins = () => [seek?.id, picked?.item.id, halt()?.id, ...(trail?.theme.stops || []).map(s => s.event.id)].filter(Boolean);
   let chosen = null; // 고른 나라('지역/나라'). null이면 모두 보기.
   let closed = {}; // 지역 이름 → 접었는지. 없으면 폰은 접고 PC와 태블릿은 편다.
@@ -40,6 +41,9 @@
   const note = add(stage, 'p', 'note');
   note.setAttribute('role', 'status');
   const cards = new Map(), ticks = new Map(), chips = new Map();
+
+  // 나라 이름. '·'이 없는 긴 이름은 두 줄이 될 때 말의 사이에서 나뉘게
+  const write = (el, name) => name.split(/(?<=사우디)(?=아라비아)/).forEach((s, i) => el.append(...(i ? [document.createElement('wbr')] : []), s));
 
   // 표가 바뀌거나 "확인 전 사건도 보기"를 바꿨을 때
   function build() {
@@ -71,17 +75,13 @@
       const el = document.createElement('button');
       el.type = 'button';
       el.className = `card star${e.stars}`;
-      const meta = add(el, 'span', 'meta');
-      add(meta, 'span', 'place', e.land || HT.MANY);
-      add(meta, 'span', 'icon', HT.ICONS[e.field] || '●').setAttribute('aria-hidden', 'true');
-      if (e.state !== '확인함') {
-        const mark = add(meta, 'span', 'draft', '✎');
-        mark.setAttribute('role', 'img');
-        mark.setAttribute('aria-label', '확인 전');
-      }
       add(el, 'b', '', e.title);
       el.append(' ');
-      add(el, 'span', 'when', Table.when(e).replace(/(약|기원전|기원후) /g, '$1\u00a0')); // 연도와 떨어지지 않게
+      add(el, 'span', 'when', Table.when(e).replace(/(기원전|기원후) /g, '$1\u00a0').replace(/약 (?=.{0,11}$)/, '약\u00a0')); // 연도와 떨어지지 않게. 길면 '약' 뒤에서 줄을 바꾼다
+      el.append(' ');
+      const meta = add(el, 'span', e.land?.length > 6 ? 'meta two' : 'meta');
+      write(add(meta, 'span', 'place'), e.land || HT.MANY);
+      meta.append(Icon(e.field));
       add(el, 'i', 'point');
       el.addEventListener('click', () => explain(e));
       cards.set(e.id, { el, h: 0 });
@@ -104,7 +104,7 @@
       el.setAttribute('aria-label', l.name);
       const name = add(tags, l.land || only ? 'h2' : 'button', `name ${l.kind}`); // 나라를 고른 동안에는 접지 않는다
       for (const x of [el, name]) x.style.setProperty('--c', color);
-      add(name, 'span', '', route && l.kind === 'open' ? l.region : l.name);
+      write(add(name, 'span'), route && l.kind === 'open' ? l.region : l.name);
       if (name.type) {
         name.type = 'button';
         name.setAttribute('aria-expanded', l.kind === 'open');
@@ -112,12 +112,10 @@
       }
       return { ...l, el, label: name, events: [], eras: [] };
     });
-    if (!!route !== fold.route) cards.forEach(c => { c.h = 0; }); // 테마에서는 연도를 새 줄에 써서 높이가 다르다
-    fold.route = !!route;
     for (const e of events) {
       const { el } = cards.get(e.id), l = route && !route.includes(e) ? null : lanes[Layout.laneFor(lanes, pins().includes(e.id) ? { ...e, stars: 5 } : e)];
       el.classList.toggle('now', e === (seek || halt()));
-      if (route?.includes(e)) el.firstChild.dataset.stop = route.indexOf(e) + 1; else delete el.firstChild.dataset.stop;
+      if (route?.includes(e)) el.querySelector('.meta').dataset.stop = route.indexOf(e) + 1; else delete el.querySelector('.meta').dataset.stop;
       if (!l) { el.remove(); continue; }
       l.events.push(e);
       el.style.setProperty('--c', Layout.strong(l.color)); // 색이 없으면 테두리도 없어 높이가 틀린다
@@ -135,11 +133,11 @@
       const el = add(l.el, 'button', 'band');
       el.type = 'button';
       el.tabIndex = -1;
-      el.style.background = era.color;
+      el.style.setProperty('--era', era.color);
       el.setAttribute('aria-label', `${era.name} ${Table.when(era)}, 이 시대로 확대`);
       const word = add(words, 'span', '', era.name), strip = l === korea && add(pinned, 'i', '', era.name);
       word.setAttribute('aria-hidden', 'true');
-      if (strip) strip.style.background = era.color;
+      if (strip) strip.style.setProperty('--era', era.color);
       l.eras.push({ ...era, el, word, strip });
     }
     pinned.setAttribute('aria-hidden', 'true');
@@ -190,10 +188,10 @@
     const fresh = lanes.flatMap(l => l.events.map(e => cards.get(e.id))).filter(c => !c.h);
     fresh.forEach(c => { c.el.hidden = false; });
     lanes.forEach(l => { l.label.hidden = false; l.label.classList.remove('bare'); l.label.style.height = ''; l.eras.forEach(x => { x.word.hidden = false; }); });
-    fresh.forEach(c => { c.h = c.el.offsetHeight; c.long ??= c.el.querySelector('.place').scrollWidth > 76; }); // 나라 이름이 길면 묶음 단추를 카드 아래쪽에 둔다
+    fresh.forEach(c => { c.h = c.el.offsetHeight; });
     lanes.forEach(l => { l.size = [l.label.offsetWidth, l.label.offsetHeight]; l.eras.forEach(x => { x.w = x.word.offsetWidth; }); });
 
-    const top = Math.max(0, ...(lanes[0]?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top, trail && lanes.map(l => l.events.length));
+    const top = Math.max(0, ...((trail ? lanes.find(l => l.events.length) : lanes[0])?.events || []).map(e => cards.get(e.id).h)) + POINT + 3, rows = Layout.rows(lanes, H, top, trail && lanes.map(l => l.events.length));
     most = trail ? 1 : rows.most; // 테마를 따라갈 때는 모든 줄이 늘 보이고 연도만 넓어진다
     lanes.forEach((l, i) => Object.assign(l, rows.rows[i]));
     items = lanes.flatMap(l => l.events.map(e => ({ e, h: cards.get(e.id).h, y: l.y, rowH: l.h })));
@@ -403,6 +401,7 @@
     }
     if (!trail) reveal(e);
     seek = e;
+    hot = null;
     pane();
     Story.focus();
     resize();
@@ -453,8 +452,9 @@
     heading = to;
   }
   const leanBy = (t, r) => { const [a, b] = heading || [tilt, turn]; leanTo(a + t, b + r); }; // 움직이는 중이면 가려던 각도에 더한다
-  for (const [text, name, t, r] of [['↺', '왼쪽으로 돌려 보기', 0, 15], ['↻', '오른쪽으로 돌려 보기', 0, -15], ['▲', '더 눕혀서 보기', 10, 0], ['▼', '더 위에서 보기', -10, 0]]) {
-    const el = add(turns, 'button', '', text);
+  for (const [icon, name, t, r] of [['turnLeft', '왼쪽으로 돌려 보기', 0, 15], ['turnRight', '오른쪽으로 돌려 보기', 0, -15], ['up', '더 눕혀서 보기', 10, 0], ['down', '더 위에서 보기', -10, 0]]) {
+    const el = add(turns, 'button');
+    el.append(Icon(icon));
     el.type = 'button';
     el.title = name;
     el.setAttribute('aria-label', name);
@@ -463,7 +463,7 @@
   turns.setAttribute('role', 'group');
   turns.setAttribute('aria-label', '3D 보는 쪽 바꾸기');
   function sayDeep() {
-    $('deep').textContent = deep ? '평면 보기' : '3D 보기';
+    $('deep').querySelector('span').textContent = deep ? '평면' : '3D';
     turns.hidden = !deep;
   }
   sayDeep();
@@ -476,7 +476,7 @@
     const [t, r] = heading || [tilt, turn];
     tilt = Math.min(t, 35);
     leanTo(t, r);
-    if (!sayDeep.told) tell(matchMedia('(pointer: coarse)').matches ? '두 손가락을 비틀면 돌아요' : '오른쪽 단추로 끌면 확대한 곳을 중심으로 돌아요');
+    if (!sayDeep.told) tell(matchMedia('(any-pointer: fine)').matches && Math.min(innerWidth, innerHeight) >= 600 ? '오른쪽 단추로 끌면 확대한 곳을 중심으로 돌아요' : '두 손가락을 비틀면 돌아요');
     sayDeep.told = true;
   });
 
@@ -510,14 +510,16 @@
     drawPinned();
     if (deep || view.roof) view.area = seen(names, view.roof, wide, H);
     const e = now(), line = e && { ...World.period(e), one: (e.end ?? e.start) === e.start };
+    view.pick = picked && picked.item !== e && picked; // 고른 사건의 선이 있으면 같은 때의 띠는 겹쳐 그리지 않는다
     view.line = line && { ...line, from: e.t, to: line.one ? e.t : line.to, text: Table.when({ ...e, sure: '확실' }).replace('년', '') }; // 카드의 꼭지와 기둥이 닿는 때부터
     lanes.forEach(drawLane);
     drawNames();
     const labels = marks(), grid = labels.map(m => Space.chord(ground, 0, m.a)?.map(b => cam.to(m.a, b))).filter(Boolean);
     if (level3()) view.tags.push(...labels.map(m => m.box));
     (deep ? drawAir : drawCards)(level, boxes, poles);
+    clearWords(boxes);
 
-    Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, ...bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H] });
+    Links.draw({ grid, poles, boxes, ties: ties(), pivot, keep: [seek && cards.get(seek.id).box, ...bars, view.roof && [0, 0, wide, PINNED]].filter(Boolean), area: deep ? [0, 0, wide, tall] : [names, 0, wide, H], quiet: deep && Math.min(innerWidth, innerHeight) < 600 });
     const key = m => (m.now ? '고른 ' : '') + m.text;
     reuse(ticks, new Map(labels.map(m => [key(m), { x: m.x - names, y: m.y - H, text: m.text, now: m.now }])), ({ text, now }) => {
       const el = add(axis, 'span', now ? 'tick now-year' : 'tick');
@@ -526,11 +528,12 @@
     });
     for (const m of labels) ticks.get(key(m)).firstChild.style.marginLeft = m.mid - m.x + 'px';
     axis.classList.toggle('askew', level3());
-    if (!hide(span, !picked || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
+    if (!hide(span, !view.pick || level3())) place(span, ...[picked.from, picked.to].map(t => onLine(px(t) - fx)[0] - names), 10, W - 10);
     whole.style.width = Math.max(8, W / zoom) + 'px';
     whole.style.transform = `translateX(${keep((mid - 0.5 / zoom) * W, 0, W - Math.max(8, W / zoom))}px)`;
 
-    if (!glide) slider.value = level; // 미끄러지는 동안에는 손이 놓은 자리를 지킨다
+    if (!glide && +slider.value !== level) slider.value = level; // 미끄러지는 동안에는 손이 놓은 자리를 지킨다
+    slider.style.setProperty('--at', (slider.value - 1) / 4);
     if ($('level').value !== HT.LEVELS[level - 1]) {
       $('level').value = HT.LEVELS[level - 1];
       slider.setAttribute('aria-valuetext', HT.LEVELS[level - 1]);
@@ -568,7 +571,7 @@
     if (hide(l.el, l.top + fy >= y1 || l.top + l.high + fy <= y0)) { l.eras.forEach(era => hide(era.word, true)); return; }
     l.el.style.transform = `translateY(${l.top + fy - y0}px)`;
     l.el.style.height = l.high + 'px';
-    if (!hide(l.span, !picked)) place(l.span, px(picked.from) - x0, px(picked.to) - x0, 0, x1 - x0);
+    if (!hide(l.span, !view.pick)) place(l.span, px(picked.from) - x0, px(picked.to) - x0, 0, x1 - x0);
     const { line } = view;
     if (!hide(l.line, !line)) {
       const [a, b] = [line.from, line.to].map(t => px(t) - x0);
@@ -582,6 +585,7 @@
       const a = px(era.from), b = px(era.to);
       place(era.el, a - x0, b - x0, 0, x1 - x0);
       const shape = own.length ? Space.cut(own, [a - fx, -1e9, b - fx, 1e9]).map(p => cam.to(...p)) : [], at = shape.length > 2 && wordSpot(shape, era.w);
+      era.at = at && [...at, Math.max(...shape.map(p => p[0])) - 4];
       if (!hide(era.word, !at)) era.word.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1] - 10)}px)`;
     }
     // 자판으로는 줄마다 한 번만 멈추고, 그 안에서 화살표로 시대를 옮긴다.
@@ -590,6 +594,16 @@
       if (l.tab) l.tab.el.tabIndex = -1;
       if (tab) tab.el.tabIndex = 0;
       l.tab = tab;
+    }
+  }
+
+  // 카드에 덮인 시대 이름은 카드 오른쪽의 빈자리로 비켜 쓰고, 자리가 없으면 숨는다
+  function clearWords(boxes) {
+    for (const l of lanes) for (const era of l.eras) {
+      if (era.word.hidden || !era.at) continue;
+      let [x, y, right] = era.at, hit;
+      for (let i = 0; i < 4 && (hit = boxes.find(b => Space.cross([x - 2, y - 9, x + era.w + 2, y + 9], b))); i++) x = deep ? 1e9 : hit[2] + 6;
+      if (!hide(era.word, x + era.w > right) && x !== era.at[0]) era.word.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - 10)}px)`;
     }
   }
 
@@ -627,8 +641,8 @@
     }
   }
 
-  const chip = ({ more, low }) => {
-    const el = add(air, 'button', low ? 'chip low' : 'chip');
+  const chip = ({ more }) => {
+    const el = add(air, 'button', 'chip');
     el.type = 'button';
     add(el, 'span', '', `+${more.length}`);
     el.setAttribute('aria-label', `자리가 없어 묶은 사건 ${more.length}개 펼치기`);
@@ -649,12 +663,12 @@
       const [x, y] = shown(it) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
       if (bars.some(b => Space.cross(b, [x - 63, y - POINT - h, x + 63, y]))) { behind.push(e, ...held.get(e.id) || []); hide(c.el, true); continue; } // 지구본 밑에 놓일 카드는 지구본의 +n에 묶는다
-      const top = y - POINT - h, more = held.get(e.id), long = c.long || !!trail; // 테마의 번호가 있으면 첫 줄이 좁아 묶음 단추를 아래에
+      const top = y - POINT - h, more = held.get(e.id);
       boxes.push(c.box = [x - 63, top, x + 63, top + h]);
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${top}px)`;
-      c.el.classList.toggle('has', !!more && !long);
       c.el.lastChild.style.left = keep(names + W / 2 + px(e.t) - fx - x + HT.SLOT / 2, 10, HT.SLOT - 10) - 2 + 'px';
-      if (more) wanted.set(more.map(m => m.id).join() + long, { x: x + HT.SLOT / 2 - 45, y: long ? top + h - 35 : top - 9, more, low: long });
+      c.el.classList.toggle('has', !!more);
+      if (more) wanted.set(more.map(m => m.id).join(), { x: x + HT.SLOT / 2 - 45, y: top + h - 37, more });
     }
     reuse(chips, wanted, chip);
     tuck(behind);
@@ -694,16 +708,16 @@
     const { seats: sat, more } = Space.settle(list, [...bars, ...view.tags], drawAir.was);
     drawAir.was = new Set(sat.keys());
     for (const it of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
-      const s = sat.get(it.id), { h, c: { el } } = it, long = it.c.long || !!trail, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
+      const s = sat.get(it.id), { h, c: { el } } = it, color = Layout.strong(lanes.find(l => l.y === it.lane).color);
       if (hide(el, !s)) { if (!it.early) poles.push({ id: it.id, foot: it.foot, head: cam.to(px(it.e.t) - fx, it.b, step * 0.6), color, faint: true }); continue; }
       it.c.z = s.z;
       const top = s.y - POINT - h, held = more.get(it.id);
       el.style.transform = `translate(${s.cx - 65}px, ${top}px)`;
-      el.classList.toggle('has', !!held && !long);
       el.lastChild.style.left = keep(s.x - s.cx + 65, 10, HT.SLOT - 10) - 2 + 'px';
       poles.push({ id: it.id, foot: it.foot, head: [s.x, s.y], color });
       boxes.push(it.c.box = s.box);
-      if (held) wanted.set(held.join() + long, { x: s.cx + 65 - 45, y: long ? top + h - 35 : top - 9, more: held.map(id => events.find(e => e.id === id)).sort((a, b) => a.t - b.t), low: long });
+      el.classList.toggle('has', !!held);
+      if (held) wanted.set(held.join(), { x: s.cx + 65 - 45, y: top + h - 37, more: held.map(id => events.find(e => e.id === id)).sort((a, b) => a.t - b.t) });
     }
     reuse(chips, wanted, chip);
   }
@@ -720,7 +734,7 @@
       const [x, y] = cam.to(a, b);
       return { x, y, half: 4 };
     };
-    const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, width: 2, kind: '' })).slice(1);
+    const route = trail?.theme.stops.map((s, i) => ({ from: trail.theme.stops[i - 1]?.event, to: s.event, path: true, near: i === trail.at || i === trail.at + 1, kind: '' })).slice(1);
     for (const k of route || links) {
       const strong = route ? k.near : !!seek && (k.from === seek || k.to === seek), a = end(k.from), b = end(k.to);
       if (!a || !b || (!strong && !k.path && !(a.card && b.card))) continue;
@@ -730,8 +744,9 @@
         const far = Math.abs(a.x - b.x) > a.half + b.half + 20, o0 = !far || b.x > a.x ? 1 : -1, o1 = far ? -o0 : 1;
         points = Space.bend([a.x + a.half * o0, a.y], [b.x + b.half * o1, b.y], o0, o1);
       }
-      out.push({ id: k.from.id + k.to.id, points, strong, path: k.path, color: k.path ? '#1b5fc1' : Layout.strong(lands.find(l => l.region === k.from.region).color), width: 1 + k.width, dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
+      out.push({ id: k.from.id + k.to.id, points, strong, path: k.path, color: k.path ? '#2f55a4' : Layout.strong(lands.find(l => l.region === k.from.region).color), width: k.path ? k.near ? 2.5 : 1.75 : 1.25 + k.width / 4, weight: k.width, hot: hot && [k.from.id, k.to.id, k.from.id + k.to.id].includes(hot), dash: k.kind === '견주기', arrow: k.kind !== '견주기', text: [k.kind, k.why].filter(Boolean).join(': ') });
     }
+    lit = out.filter(t => t.strong && t.text);
     return out;
   }
 
@@ -774,6 +789,15 @@
     }
     return out;
   }
+
+  // 까닭은 중요한 것 몇 개만 보이고, 나머지는 그 선이나 이어진 카드를 가리킬 때 보인다. hot: 가리킨 사건의 번호나 선의 이름
+  let lit = [];
+  const warm = id => { if (hot !== id) { hot = id; redraw(); } };
+  const lineAt = ([x, y]) => lit.find(t => t.points.some((p, i) => { const q = t.points[i + 1]; if (!q) return false; const [dx, dy] = [q[0] - p[0], q[1] - p[1]], k = keep(((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy) < 9; }))?.id || null;
+  const cardOf = el => { const c = el.closest?.('.air .card'); return c && [...cards].find(([, v]) => v.el === c)?.[0]; };
+  stage.addEventListener('pointermove', e => { if (seek && !trail && !touches.size && e.pointerType === 'mouse') warm(cardOf(e.target) || (e.target.closest('.turns, #globe, .chip') ? null : lineAt(at(e)))); });
+  stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') warm(null); });
+  stage.addEventListener('focusin', e => { if (seek && !trail && e.target.matches(':focus-visible')) warm(cardOf(e.target) || null); });
 
   /* ---------- 손과 마우스 ---------- */
   const touches = new Map();
@@ -838,6 +862,8 @@
       return era && toEra(era);
     }
     if (shut || !view) return;
+    const line = seek && !trail && lineAt(at(e));
+    if (line) return warm(line);
     const [x, y] = at(e), roof = y < view.roof, [u, w] = under([x, y]), l = roof ? lanes[0] : lanes.find(l => w * H >= l.y && w * H < l.y + l.h);
     if (!l || u < 0 || u > 1 || y > H || (roof && x < names)) return;
     const era = roof ? Layout.eraAt(l.eras, x, onRoof) : Layout.eraAt(l.eras, u * W * zoom, era => [px(era.from), px(era.to)]);
@@ -936,6 +962,14 @@
     }
     reading = false;
   }
+  // 좁은 화면에서는 위쪽에 셋만 두고 나머지는 "더 보기"에
+  const narrow = matchMedia('(max-width: 640px)'), stow = () => { for (const id of ['fold', 'everyone', 'real', 'parent']) narrow.matches ? $('extra').append($(id)) : $('rest').before($(id)); };
+  narrow.addEventListener('change', stow);
+  stow();
+  $('extra').addEventListener('click', e => { // 부모 메뉴는 브라우저가 연 뒤에 목록만 거둔다
+    const b = e.target.closest('button');
+    if (b) setTimeout(() => { $('extra').hidePopover(); if (b.id === 'parent') $('menu').showPopover(); });
+  });
   $('drafts').addEventListener('change', build);
   $('again').addEventListener('click', refresh);
   addEventListener('focus', refresh); // 시트를 고치고 연표로 돌아오면 바로 다시 읽는다

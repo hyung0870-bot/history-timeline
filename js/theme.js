@@ -14,6 +14,9 @@ const Theme = (() => {
       el.type = 'button';
       add(el, 'b', '', t.name);
       add(el, 'span', 'when', `${Table.when({ ...a, end: b.end ?? b.start, sure: '확실' })} · 사건 ${t.stops.length}개`);
+      const line = add(add(el, 'i', 'extent'), 'i'), [from, to] = [Layout.place(a.t), Layout.place(Layout.time(b.end ?? b.start) + 1)]; // 연표 전체에서 차지하는 때
+      line.style.left = from * 100 + '%';
+      line.style.width = Math.max(2, (to - from) * 100) + '%';
       if (now === t.id) el.setAttribute('aria-current', 'true');
       el.addEventListener('click', () => { list.hidePopover(); on.start(t); });
     }
