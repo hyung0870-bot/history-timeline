@@ -42,26 +42,37 @@ header.bar { padding-left: 0; }
   position: relative; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 }
 #stage.drag { cursor: grabbing; }
-.home, .rest { position: absolute; left: 0; right: 0; top: 0; overflow: clip; }
-.home { z-index: 1; box-shadow: 0 2px 6px #1d273340; }
-.lane { position: absolute; left: 0; right: 0; contain: layout paint; border-bottom: 1px solid var(--line); overflow: clip; background: color-mix(in srgb, var(--c) 5%, #fff); }
+/* 연표는 큰 판(.floor) 한 장이고, 글자와 카드는 그 위에 똑바로 쓴다 */
+.floor { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.lane { position: absolute; left: 0; right: 0; top: 0; contain: layout paint; border-bottom: 1px solid var(--line); overflow: clip; background: color-mix(in srgb, var(--c) 5%, #fff); }
+.lane.home { border-bottom: 2px solid #1d273366; }
+.words, .air, .names { position: absolute; inset: 0; pointer-events: none; }
+.words span { position: absolute; left: 0; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
+.names { z-index: 2; }
+#stage:not(.deep) .names { right: auto; bottom: calc(var(--axis) + 4px); width: var(--names); overflow: clip; background: #fff; }
 .name {
-  position: absolute; inset: 0 auto 0 0; width: var(--names); margin: 0; padding: 2px 6px; display: flex; align-items: center;
-  border: 0; border-left: 6px solid var(--c); text-align: left; font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
-  color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff);
+  position: absolute; left: 0; top: 0; width: var(--names); margin: 0; padding: 0 6px; display: flex; align-items: center; pointer-events: auto;
+  border: 0; border-left: 6px solid var(--c); text-align: left; font-size: 14px; font-weight: 600; line-height: 1; overflow-wrap: anywhere;
+  color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff); box-shadow: inset 0 -1px var(--line);
 }
-.home .name, .open .name, button.name { color: #fff; background: var(--c); }
+.name.home, .name.open, button.name { color: #fff; background: var(--c); }
+.name.bare span { visibility: hidden; }
+button.name { z-index: 1; }
+button.name::after { content: ""; position: absolute; inset: 50% 0 auto; height: max(100%, 44px); translate: 0 -50%; } /* 줄이 얇아도 누르는 곳은 44px */
+.deep .name { width: max-content; min-height: 20px; padding: 2px 6px; border-radius: 6px; white-space: nowrap; box-shadow: 0 1px 4px #1d273340; }
+/* 한국 줄이 위로 넘어갔을 때 맨 위에 남는 한국 시대 */
+.pinned { position: absolute; z-index: 2; inset: 0 0 auto; height: 24px; overflow: clip; background: color-mix(in srgb, var(--c) 8%, #fff); box-shadow: 0 2px 5px #1d273333; }
+.pinned b { position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--names); padding-left: 12px; line-height: 24px; color: #fff; background: var(--c); }
+.pinned i { position: absolute; inset: 0 auto 0 0; padding-left: 6px; overflow: clip; line-height: 24px; white-space: nowrap; font-style: normal; font-weight: 600; color: var(--soft); box-shadow: inset 1px 0 #fff; }
+.pinned i.bare { color: transparent; padding: 0; }
 button.name { cursor: pointer; gap: 5px; }
 button.name::before { content: ""; flex: none; border: 5px solid transparent; border-left-color: currentColor; border-right: 0; }
 button.name[aria-expanded="true"]::before { border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; }
 button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
-.bands, .items { position: absolute; inset: 0 0 0 var(--names); overflow: clip; }
-.items { pointer-events: none; }
 .card, .chip { pointer-events: auto; }
 .band { position: absolute; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; border-radius: 0; cursor: inherit; }
 .band:focus-visible { outline-offset: -3px; }
 .band.lit { box-shadow: inset 0 0 0 3px #1b6fe0; }
-.band span { position: absolute; top: 0; line-height: 20px; white-space: nowrap; color: var(--soft); font-weight: 600; }
 
 .card {
   position: absolute; left: 2px; top: 0; width: 126px; min-height: 44px; padding: 3px 5px; text-align: left; line-height: 16px;
@@ -69,12 +80,12 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 }
 .card b { overflow-wrap: anywhere; }
 .card .when { color: var(--soft); letter-spacing: -.3px; }
-/* 첫 줄: 나라(접은 지역에서만), 분야, 확인 전 표시. 자리가 모자라면 뒤의 것부터 숨는다. 오른쪽은 묶음 단추 자리. */
+/* 첫 줄: 나라, 분야, 확인 전 표시. 자리가 모자라면 뒤의 것부터 숨는다. 오른쪽은 묶음 단추 자리. */
 .meta { display: flex; flex-wrap: wrap; column-gap: 3px; height: 16px; overflow: hidden; }
 .has .meta { padding-right: 34px; }
 .meta span { height: 16px; }
-.place { display: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
-.closed .place { display: block; }
+/* 카드가 다른 줄 위로 겹칠 수 있어 나라 이름을 늘 적는다 */
+.place { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--c); }
 .icon { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
 .draft { color: var(--soft); }
 .star5 { background: var(--c); color: #fff; }
@@ -86,8 +97,9 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .small .chip span { height: 15px; line-height: 15px; }
 /* 카드가 비켜 앉아도 진짜 때를 가리키는 꼭지 */
 .point { position: absolute; bottom: -5px; width: 0; border: 4px solid transparent; border-top-color: var(--c); border-bottom: 0; margin-left: -4px; }
+.card { box-shadow: 0 1px 4px #1d273326; }
 .card:hover { box-shadow: 0 2px 8px #1d273340; }
-.lane[hidden], .card[hidden], .band[hidden], .span[hidden] { display: none; }
+.floor [hidden], .lane[hidden], .air [hidden], .words [hidden], .names [hidden], .pinned[hidden], .pinned [hidden], .span[hidden] { display: none; }
 @keyframes show { from { opacity: 0; } }
 
 /* 자리를 막은 카드의 오른쪽 위에 붙는 묶음. 보이는 것은 작아도 누르는 곳은 44px */
@@ -104,43 +116,39 @@ button.name:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .now { outline: 3px solid #c77f00; }
 /* 누른 시대의 이름과 연도, 켠 나라를 잠깐 알린다 */
 .note {
-  position: absolute; z-index: 2; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
+  position: absolute; z-index: 3; top: 6px; left: calc(50% + var(--names) / 2); translate: -50% 0; margin: 0; padding: 8px 16px; max-width: calc(100% - var(--names) - 16px);
   border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s;
 }
 .note.on { opacity: 1; }
+.deep .note { top: 52px; }
 
-/* 전체에서 지금 보는 곳 */
-.whole { position: absolute; left: var(--names); right: 0; bottom: var(--axis); height: 4px; background: var(--line); }
+/* 늘 보이는 아래쪽: 전체에서 지금 보는 곳과 연도 눈금 */
+.foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: calc(var(--axis) + 4px); background: #fff; pointer-events: none; }
+.deep .foot { background: none; }
+.whole { position: absolute; left: var(--names); right: 0; top: 0; height: 4px; background: var(--line); }
+.deep .whole { top: auto; bottom: 0; }
 .whole i { position: absolute; inset: 0 auto 0 0; background: #1b6fe0; border-radius: 2px; }
-.axis { position: absolute; left: var(--names); right: 0; bottom: 0; height: var(--axis); }
+.axis { position: absolute; left: var(--names); right: 0; top: 4px; bottom: 0; }
+.deep .axis { top: 0; }
 .tick { position: absolute; left: 0; top: 0; width: 0; border-left: 1px solid var(--soft); height: 5px; }
 .tick span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* 관계선과 까닭. 선은 카드 위에 겹치지만 누르는 것을 막지 않는다 */
-.floor { position: absolute; left: 0; right: 0; top: 0; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#stage:not(.deep) .lines { z-index: 1; } /* 평면에서는 한국 줄(.home) 위로 */
 .why {
   position: absolute; z-index: 1; left: 0; top: 0; margin: 0; padding: 3px 8px; width: max-content; max-width: min(230px, 46%); border: 2px solid; border-radius: 10px;
   background: #fffffff2; font-weight: 600; line-height: 1.25; pointer-events: none;
 }
 .why[hidden] { display: none; }
 
-/* 3D: 연표 판은 바닥에 눕고 카드는 .air에 뜬다. 바닥의 글자는 세로로 늘려 누워도 제 모양으로 보이게 한다 */
+/* 3D: 연표 판은 바닥에 눕고 카드는 공중에 뜬다 */
 .deep { background: linear-gradient(#dfeaf5, #f7f9fb 45%); }
-.deep .floor { transform-origin: 0 0; box-shadow: 0 0 0 1px var(--line); background: #fff; }
-.deep .floor .name, .deep .band span, .deep .tick span { font-size: var(--type); line-height: 1.2; }
-.deep .home { box-shadow: 0 1px #1d273360; }
-.deep .name { display: block; padding-block: 0; white-space: nowrap; line-height: 1.2; }
-.deep .name > span { display: inline-block; transform: scaleY(var(--tall)); transform-origin: 0 0; }
-.deep button.name::before { display: inline-block; margin: 0 5px 0 0; }
-.deep .band span { transform: scaleY(var(--tall)); transform-origin: 0 0; }
-.deep .tick span { transform: translateX(-50%) scaleY(var(--tall)); transform-origin: 50% 0; }
-.air { position: absolute; inset: 0; pointer-events: none; }
-.air .place { display: block; }
-.air .card { box-shadow: 0 3px 10px #1d273330; animation: none; } /* 끄는 동안 자주 들고 나서, 서서히 나타나면 느린 폰에서 끊긴다 */
+.deep .lane { background: color-mix(in srgb, var(--c) 9%, #fff); }
+.deep .tick span { padding: 0 3px; border-radius: 4px; background: #ffffffcc; }
+.air .card { animation: none; } /* 끄는 동안 자주 들고 나서, 서서히 나타나면 느린 폰에서 끊긴다 */
+.deep .air .card { box-shadow: 0 3px 10px #1d273330; }
 .air .now { z-index: 1; }
-.turns { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; gap: 2px; border-radius: 10px; background: #ffffffd9; box-shadow: 0 1px 4px #1d273340; }
+.turns { position: absolute; z-index: 3; top: 4px; right: 4px; display: flex; gap: 2px; border-radius: 10px; background: #ffffffd9; box-shadow: 0 1px 4px #1d273340; }
 .turns[hidden] { display: none; }
 .turns button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 18px; cursor: pointer; }
 .turns button:hover { background: #eef2f6; }
@@ -229,6 +237,6 @@ figcaption p, #big p { margin: 0; }
 #again { border: 1.5px solid var(--ink); }
 .error { color: #a3261c; }
 /* 폰: 이름 칸을 좁히고, 세로일 때는 위 메뉴 글자를 두 줄까지 허용한다 */
-@media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 3px; } }
+@media (max-width: 599px), (max-height: 599px) { :root { --names: 72px; } .name { padding: 2px 2px 2px 4px; border-left-width: 4px; } button.name { gap: 2px; letter-spacing: -.5px; } .names button.name::before { border-width: 4px; } .names button.name[aria-expanded="false"]::before { border-right: 0; } }
 @media (max-width: 600px) { .bar { gap: 0; padding: 0 4px; } footer.bar { gap: 8px; } .bar h1, .far { position: absolute; clip-path: inset(50%); white-space: nowrap; } header.bar { justify-content: space-between; } .bar button { padding: 0 5px; } }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }

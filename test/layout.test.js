@@ -35,50 +35,51 @@ assert.deepEqual([at(part, '유럽', '독일', 1), at(part, '유럽', null, 5), 
 const spans = { 넓음: [0, 400], 좁음: [400, 406], 더좁음: [406, 410], 끝: [410, 900] }, hit = x => L.eraAt(Object.keys(spans), x, k => spans[k]);
 assert.deepEqual([hit(200), hit(390), hit(403), hit(409), hit(425), hit(600), hit(-5)], ['넓음', '좁음', '좁음', '더좁음', '더좁음', '끝', undefined]);
 
+// 줄의 높이: 연표 전체가 딱 들어오고, 맨 윗줄에는 카드가 들어가고, 다가가면 모두 같은 비율로 커진다
+for (const H of [276, 342, 730, 786]) for (const closed of [false, true]) {
+  const lanes = L.lanesOf(lands.items, () => closed), { rows, most } = L.rows(lanes, H, 70);
+  assert(Math.abs(rows.at(-1).y + rows.at(-1).h - H) < 1e-6 && rows[0].h >= 70 && rows.every((r, i) => r.h > 0 && (!i || Math.abs(r.y - rows[i - 1].y - rows[i - 1].h) < 1e-6)));
+  assert(most >= 2.5 && most <= 9); assert.deepEqual([1, 2, 90].map(z => L.grow(z, most)), [1, 2, most]);
+}
+assert.equal(L.rows([{ kind: 'land' }], 500, 70).rows[0].h, 500);
+assert(C.SCALES.every(s => C.STEPS.includes(s)));
+
 const zooms = [];
 for (let z = 1; z < 90; z *= 1.07) zooms.push(z);
-zooms.push(...C.SCALES);
-function check(name, list, width, rows, real, seats) {
+zooms.push(...C.STEPS);
+function check(name, items, W, H, most, real, seats, pins = []) {
   for (const s of seats.values()) assert(Math.abs(s.dx) <= C.NUDGE);
   for (const zoom of zooms) {
-    const level = L.levelOf(zoom), total = width * zoom;
-    const out = list.filter(e => seats.get(e.id)?.level <= level).map(e => ({ e, ...seats.get(e.id), x: L.cardX(e, seats.get(e.id).dx, total, real) }));
-    for (const a of out) {
-      assert(a.row < rows);
-      assert(a.x >= C.SLOT / 2 - 1e-6 && a.x <= total - C.SLOT / 2 + 1e-6, `${name}: ${a.e.title} 잘림`);
-      assert(a.level >= 6 - a.e.stars - 1, `${name}: ${a.e.title} 두 단계 먼저 나옴`);
-      for (const b of out) if (a !== b && a.row === b.row) assert(Math.abs(a.x - b.x) >= C.SLOT - 1e-6, `${name} 배율 ${zoom}: ${a.e.title}, ${b.e.title} 겹침`);
-    }
+    const level = L.levelOf(zoom), total = W * zoom, v = L.grow(zoom, most);
+    const out = items.filter(it => seats.get(it.e.id)?.zoom <= zoom).map(it => { const s = seats.get(it.e.id); return { it, x: L.cardX(it.e, s.dx, total, real), y: (it.y + s.f * it.rowH) * v }; });
+    out.forEach((a, i) => {
+      const { e, h, y, rowH } = a.it;
+      assert(a.x >= C.SLOT / 2 - 1e-6 && a.x <= total - C.SLOT / 2 + 1e-6 && a.y - h - C.POINT >= -1e-6 && a.y <= H * v, `${name}: ${e.title} 잘림`);
+      assert(a.y > y * v && a.y < (y + rowH) * v, `${name}: ${e.title} 꼭지가 제 줄 밖`);
+      assert(level >= 6 - e.stars - 1 || pins.includes(e.id), `${name}: ${e.title} 먼저 나옴`);
+      for (const b of out.slice(i + 1)) assert(Math.abs(a.x - b.x) >= C.SLOT - 1e-6 || (a.y < b.y ? b.y - b.it.h - C.POINT >= a.y : a.y - h - C.POINT >= b.y), `${name} 배율 ${zoom}: ${e.title}, ${b.it.e.title} 겹침`);
+    });
     // 나올 때가 된 사건은 카드나 묶음 가운데 꼭 한 곳에 있고, 묶음은 보이는 카드에 붙는다
-    const groups = L.bundle(list, seats, zoom, width, real), held = [...groups.values()].flat().map(e => e.id), shown = out.map(o => o.e.id);
+    const groups = L.bundle(items, seats, zoom, W, most, real), held = [...groups.values()].flat().map(e => e.id), shown = out.map(o => o.it.e.id);
     for (const id of groups.keys()) assert(shown.includes(id));
     assert.equal(new Set([...held, ...shown]).size, held.length + shown.length);
-    assert(list.filter(e => 6 - e.stars <= level).every(e => held.includes(e.id) || shown.includes(e.id)));
+    assert(items.filter(it => 6 - it.e.stars <= level).every(it => held.includes(it.e.id) || shown.includes(it.e.id)));
   }
 }
-for (const width of [1512, 1092, 772, 318]) for (const closed of [false, true]) for (const real of [false, true]) {
-  const lanes = L.lanesOf(lands.items, () => closed).map(l => ({ ...l, events: [], rowH: 60 }));
-  for (const e of events) lanes[L.laneFor(lanes, e)]?.events.push(e);
-  if (!closed) assert.equal(lanes.reduce((n, l) => n + l.events.length, 0), events.length, '편 화면에는 모든 사건이 있다');
-  for (const l of lanes) l.base = l.events.length ? (l.kind === 'home' ? 2 : 1) : 0;
-  const space = 200, out = L.share(lanes, width, space, real);
-  assert(out.reduce((n, o, i) => n + (o.rows - lanes[i].base) * 60, 0) <= space && out.every((o, i) => o.rows >= lanes[i].base), '남는 높이 안에서만 층을 더한다');
-  const name = `${width} ${closed ? '접음' : '폄'} ${real ? '진짜' : '비율'}`;
-  out.forEach((o, i) => check(`${name} ${lanes[i].name}`, lanes[i].events, width, o.rows, real, o.seats));
-  console.log(name, '단계마다 카드', C.SCALES.map((_, i) => out.reduce((n, o) => n + [...o.seats.values()].filter(s => s.level <= i + 1).length, 0)).join(' '));
+const sheet = (W, H, closed) => {
+  const lanes = L.lanesOf(lands.items, () => closed), { rows, most } = L.rows(lanes, H, 70), items = events.flatMap(e => { const i = L.laneFor(lanes, e); return i < 0 ? [] : [{ e, h: e.title.length > 9 ? 58 : 44, y: rows[i].y, rowH: rows[i].h }]; });
+  return { items, most };
+};
+for (const [W, H] of [[1512, 786], [1092, 706], [772, 276], [318, 730], [318, 342]]) for (const closed of [false, true]) for (const real of [false, true]) {
+  const { items, most } = sheet(W, H, closed), t0 = performance.now(), seats = L.spread(items, W, most, real), ms = performance.now() - t0, name = `${W}x${H} ${closed ? '접음' : '폄'} ${real ? '진짜' : '비율'}`;
+  if (!closed) assert.equal(items.length, events.length, '편 화면에는 모든 사건이 있다');
+  check(name, items, W, H, most, real, seats);
+  console.log(name, `세로 ${most.toFixed(1)}배까지, 배율마다 카드`, C.STEPS.map(z => [...seats.values()].filter(s => s.zoom <= z).length).join(' '), `/ ${items.length}, ${Math.round(ms)}ms`);
 }
-
-// 1단계에서 정한 한국사 줄의 답(너비 1200, 2층)
-const korea = events.filter(e => e.region === '한국'), seats = L.seat(korea, 1200, 2, false);
-assert.deepEqual(['3·1 운동', '임시정부 수립', '정부 수립', '직지 인쇄', '인천 상륙 작전'].map(t => seats.get(korea.find(e => e.title === t).id)?.level), [2, 3, 4, 4, 5]);
-
-// 고른 사건은 별이 적어도 1단계부터 카드로 나오고, 나머지는 그 자리를 비켜 앉는다
-for (const width of [492, 318]) for (const e of korea) {
-  const s = L.seat(korea, width, 1, false, [e.id]);
-  assert.deepEqual([s.get(e.id).level, s.get(e.id).dx], [1, 0], e.title);
-  for (const zoom of C.SCALES) {
-    const xs = korea.filter(k => s.get(k.id)?.level <= L.levelOf(zoom)).map(k => L.cardX(k, s.get(k.id).dx, width * zoom, false)).sort((a, b) => a - b);
-    assert(xs.every((x, i) => !i || x - xs[i - 1] >= C.SLOT - 1e-6), `${e.title}을(를) 고르면 겹침`);
-  }
+// 고른 사건은 별이 적어도 전체에서부터 카드로 나오고, 나머지는 그 자리를 비켜 앉는다
+{
+  const { items, most } = sheet(318, 342, true);
+  for (const { e } of items) { const s = L.spread(items, 318, most, false, [e.id]); assert.deepEqual([s.get(e.id).zoom, s.get(e.id).dx], [1, 0], e.title); }
+  const it = items.find(i => i.e.title === '정부 수립'); check('고름', items, 318, 342, most, false, L.spread(items, 318, most, false, [it.e.id]), [it.e.id]);
 }
 console.log('배치 시험 통과');

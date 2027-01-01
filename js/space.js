@@ -3,29 +3,26 @@
 (function (root) {
   const RAD = Math.PI / 180;
 
-  /* 바닥판(w×h)을 기울이고(tilt) 돌려(turn) 화면 칸(W×H)의 아래쪽에 맞춰 놓는다. 각도는 도.
-     바닥의 왼쪽 위가 (0, 0), z는 바닥에서 공중으로. 나오는 값은 화면 칸의 px이다. */
-  function camera({ W, H, w, h, tilt, turn }) {
-    const d = 3.2 * Math.max(W, H, w, h), [ct, st, cr, sr] = [Math.cos(tilt * RAD), Math.sin(tilt * RAD), Math.cos(turn * RAD), Math.sin(turn * RAD)];
-    const raw = (x, y, z) => {
-      const a = x - w / 2, b = y - h / 2, far = sr * a + cr * b, s = d / (d - far * st - z * ct);
-      return [(cr * a - sr * b) * s, (far * ct - z * st) * s, s];
+  /* 연표 판을 보는 카메라. 판의 한 점(초점)이 늘 화면의 (cx, cy)에 오고, 판을 그 점을 축으로 기울이고(tilt) 돌린다(turn). 각도는 도.
+     판의 자리는 초점에서 잰 px(a 오른쪽, b 아래), z는 판에서 공중으로. d는 눈까지의 거리, k는 배율. 평면 보기는 기울기가 0인 카메라다. */
+  function camera({ cx, cy, d, k = 1, tilt = 0, turn = 0 }) {
+    const [ct, st, cr, sr] = [Math.cos(tilt * RAD), Math.sin(tilt * RAD), Math.cos(turn * RAD), Math.sin(turn * RAD)], t = st / d;
+    const to = (a, b, z = 0) => {
+      const far = sr * a + cr * b, s = k * d / (d - far * st - z * ct);
+      return [cx + (cr * a - sr * b) * s, cy + (far * ct - z * st) * s, s];
     };
-    const corners = [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => raw(x, y, 0)), of = i => corners.map(c => c[i]);
-    const [x0, x1, y0, y1] = [Math.min(...of(0)), Math.max(...of(0)), Math.min(...of(1)), Math.max(...of(1))];
-    // 다 들어오게 줄이되, 좁은 화면에서 너무 작아지면 오른쪽이 조금 잘리게 둔다
-    const k = Math.min(1, Math.max(0.72, (W - 8) / (x1 - x0)), 0.8 * H / (y1 - y0));
-    const tx = Math.max(4 - x0 * k, (W - (x0 + x1) * k) / 2), ty = H - 4 - y1 * k;
-    const to = (x, y, z = 0) => { const [a, b, s] = raw(x, y, z); return [a * k + tx, b * k + ty, s * k]; };
-    // CSS matrix3d로 쓰는 같은 식 (원점은 왼쪽 위)
-    const px = -sr * st / d, py = -cr * st / d, X0 = (sr * h - cr * w) / 2, Q0 = -(sr * w + cr * h) / 2, p0 = 1 - Q0 * st / d;
-    const m = [k * cr + tx * px, k * sr * ct + ty * px, 0, px, -k * sr + tx * py, k * cr * ct + ty * py, 0, py, 0, 0, 1, 0, k * X0 + tx * p0, k * Q0 * ct + ty * p0, 0, p0];
-    // 화면의 점 아래에 있는 바닥의 점
-    const from = (sx, sy) => {
-      const [a, b, c, e, f, g] = [m[0] - sx * m[3], m[4] - sx * m[7], sx * m[15] - m[12], m[1] - sy * m[3], m[5] - sy * m[7], sy * m[15] - m[13]], D = a * f - b * e;
-      return [(c * f - b * g) / D, (a * g - c * e) / D];
+    const farAt = sy => { const y = (sy - cy) / k; return y / (ct + y * t); };
+    // 화면의 점 아래에 있는 판의 점
+    const from = (sx, sy) => { const f = farAt(sy), g = (sx - cx) / k * (1 - f * t); return [cr * g + sr * f, cr * f - sr * g]; };
+    // 가로줄 b가 화면의 세로선 sx와 만나는 a, 세로줄 a가 화면의 가로선 sy와 만나는 b
+    const across = (sx, b) => { const x = (sx - cx) / k; return (x * (1 - cr * b * t) + sr * b) / (cr + x * sr * t); };
+    const down = (sy, a) => (farAt(sy) - sr * a) / cr;
+    // 왼쪽 위가 판의 (ox, oy)인 요소를 그 자리에 눕히는 CSS 값
+    const matrix = (ox, oy) => {
+      const [px, py, p0, g0, f0] = [-sr * t, -cr * t, 1 - (sr * ox + cr * oy) * t, cr * ox - sr * oy, sr * ox + cr * oy];
+      return `matrix3d(${[k * cr + cx * px, k * sr * ct + cy * px, 0, px, -k * sr + cx * py, k * cr * ct + cy * py, 0, py, 0, 0, 1, 0, k * g0 + cx * p0, k * f0 * ct + cy * p0, 0, p0]})`;
     };
-    return { to, from, matrix: `matrix3d(${m})`, small: Math.min(...of(2)) * k, up: st * k, flat: ct };
+    return { to, from, across, down, matrix, ahead: (a, b) => 1 - (sr * a + cr * b) * t > 0.1, up: st * k, flat: ct };
   }
 
   const cross = (a, b, pad = 0) => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad;

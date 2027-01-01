@@ -1,19 +1,19 @@
 // 3D 계산 시험. 쓰는 법: node test/space.test.js
 const assert = require('assert'), S = require('../js/space.js');
 const near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m}: ${a}, 맞는 값 ${b}`);
-for (const [W, H, w, h] of [[1512, 812, 1512, 830], [390, 756, 390, 770], [844, 302, 844, 310], [390, 368, 390, 376]]) for (const tilt of [35, 50, 60]) for (const turn of [-15, 0, 12]) {
-  const cam = S.camera({ W, H, w, h, tilt, turn }), name = `${W}x${H} ${tilt}도 ${turn}도`, m = cam.matrix.slice(9, -1).split(',').map(Number);
-  for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h], [w * 0.3, h * 0.7]]) {
-    const [sx, sy] = cam.to(x, y), p = m[3] * x + m[7] * y + m[15];
-    near((m[0] * x + m[4] * y + m[12]) / p, sx, 1e-6, name + ' 행렬 x'); near((m[1] * x + m[5] * y + m[13]) / p, sy, 1e-6, name + ' 행렬 y');
-    const [fx, fy] = cam.from(sx, sy); near(fx, x, 1e-6, name + ' 되짚기 x'); near(fy, y, 1e-6, name + ' 되짚기 y');
-    assert(sx >= 3.9 && sy <= H - 3.9 && sy >= 0.2 * H - 5, name + ' 바닥판이 화면 안에');
-    if (!turn) assert(sx <= W - 3.9, name + ' 돌리지 않으면 오른쪽도 다 보임');
-    const [ax, ay] = cam.to(x, y, 100); assert(ay < sy - 12 && Math.abs(ax - sx) < 25, name + ' 공중은 위로'); // 멀리서 보므로 기둥은 거의 곧게 선다
-    assert(cam.to(x, y, 200)[1] < ay, name + ' 높을수록 위로');
+for (const [cx, cy, d, k] of [[844, 471, 4838, 0.93], [231, 438, 2419, 0.88], [458, 175, 2700, 0.9]]) for (const tilt of [0, 35, 50, 60]) for (const turn of [-18, 0, 12]) {
+  const cam = S.camera({ cx, cy, d, k, tilt, turn }), name = `${cx},${cy} ${tilt}도 ${turn}도`, W = cx * 2, H = cy * 1.7;
+  assert.deepEqual(cam.to(0, 0).map(v => +v.toFixed(9)), [cx, cy, k], name + ' 초점은 제자리');
+  for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H], [W * 0.3, H * 0.7]]) {
+    const [a, b] = cam.from(x, y), [sx, sy] = cam.to(a, b);
+    near(sx, x, 1e-6, name + ' 되짚기 x'); near(sy, y, 1e-6, name + ' 되짚기 y'); assert(cam.ahead(a, b), name + ' 화면 안은 눈앞');
+    near(cam.across(x, b), a, 1e-6, name + ' 가로줄이 만나는 곳'); near(cam.down(y, a), b, 1e-6, name + ' 세로줄이 만나는 곳');
+    const [ox, oy] = [-700, -300], m = cam.matrix(ox, oy).slice(9, -1).split(',').map(Number), [u, v] = [a - ox, b - oy], p = m[3] * u + m[7] * v + m[15];
+    near((m[0] * u + m[4] * v + m[12]) / p, x, 1e-6, name + ' 행렬 x'); near((m[1] * u + m[5] * v + m[13]) / p, y, 1e-6, name + ' 행렬 y');
+    if (tilt) { const [ax, ay] = cam.to(a, b, 100); assert(ay < y - 12 && Math.abs(ax - x) < 25, name + ' 공중은 위로'); assert(cam.to(a, b, 200)[1] < ay, name + ' 높을수록 위로'); }
   }
-  assert(cam.to(0, 0)[2] < cam.to(0, h)[2], name + ' 먼 쪽이 작다');
-  assert(cam.to(w, 0)[0] - cam.to(0, 0)[0] > 0);
+  if (tilt) assert(cam.to(0, -300)[2] < cam.to(0, 300)[2], name + ' 먼 쪽이 작다');
+  else if (!turn) assert.deepEqual(cam.to(10, 20).map(v => +v.toFixed(6)), [cx + 10 * k, cy + 20 * k, k], name + ' 평면은 그대로');
 }
 // 자리 잡기: 앉은 것끼리 겹치지 않고, 못 앉은 것은 모두 어느 카드엔가 묶인다
 const box = (x, y) => ({ box: [x, y, x + 130, y + 58] });

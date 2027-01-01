@@ -45,63 +45,58 @@
   const cardX = (e, dx, total, real) => inside(place(e.t, real) * total + dx, C.SLOT, total);
 
   const SHIFTS = [0];
-  for (let d = 2; d <= C.NUDGE; d += 2) SHIFTS.push(-d, d);
+  for (let d = 6; d <= C.NUDGE; d += 6) SHIFTS.push(-d, d);
 
-  /* 한 줄의 사건들이 어느 단계에 어느 층에서 나오는지 정한다.
-     결과: Map(사건 id → { level, row, dx }), 끝까지 자리가 없으면 빠진다.
+  /* 연표 전체를 볼 때(1배)의 줄 높이. 모두 더하면 H이고, 맨 윗줄은 카드 한 장(first)이 들어가게 한다.
+     most는 세로로 커지는 한도: 그보다 더 다가가면 줄이 다섯 개쯤 보이는 높이에서 멈추고 연도만 넓어진다. */
+  function rows(lanes, H, first) {
+    const share = l => l.kind === 'home' ? 2 : l.kind === 'closed' ? 1.5 : 1, sum = list => list.reduce((n, l) => n + share(l), 0);
+    const top = lanes.length > 1 ? Math.min(H / 2, Math.max(first, H * share(lanes[0]) / sum(lanes))) : H, unit = (H - top) / (sum(lanes.slice(1)) || 1);
+    let y = 0;
+    const out = lanes.map((l, i) => { const h = i ? unit * share(l) : top, row = { y, h }; y += h; return row; });
+    return { rows: out, most: Math.min(9, Math.max(2.5, H / 5 / (unit || H))) };
+  }
+  const grow = (zoom, most) => Math.min(zoom, most);
+
+  /* 어느 배율에서 어느 카드가 나올지 한꺼번에 정한다. items: [{ e, h: 카드 높이, y, rowH: 1배일 때 줄의 자리와 높이 }]
+     결과: Map(사건 id → { zoom: 나오는 배율, f: 줄 안의 세로 자리 0~1(꼭지), dx: 비켜 앉은 만큼 }). 끝까지 자리가 없으면 빠진다.
      pins에 든 사건은 별과 점수에 상관없이 앞에서부터 먼저 앉는다(고른 사건은 늘 카드로 보이게).
-     배율이 커지면 두 카드 사이는 넓어지기만 하므로, 한번 잡은 자리는 다음 단계에서도 겹치지 않는다. */
-  function seat(events, width, rows, real, pins = []) {
+     다가갈수록 두 카드 사이는 넓어지기만 하므로, 한번 잡은 자리는 더 다가가도 겹치지 않는다. */
+  function spread(items, W, most, real, pins = []) {
     const seats = new Map(), pin = e => (pins.indexOf(e.id) + 1) || pins.length + 1;
-    const order = [...events].sort((a, b) => pin(a) - pin(b) || b.score - a.score || a.t - b.t);
-    C.SCALES.forEach((scale, i) => {
-      const level = i + 1, total = width * scale;
-      const taken = Array.from({ length: rows }, () => []);
-      for (const e of events) {
-        const s = seats.get(e.id);
-        if (s) taken[s.row].push(cardX(e, s.dx, total, real));
-      }
-      for (const e of order) {
-        if (seats.has(e.id) || (6 - e.stars > level + 1 && !pins.includes(e.id))) continue; // 빈자리가 있으면 한 단계만 먼저
-        for (const dx of SHIFTS) {
-          const x = cardX(e, dx, total, real);
-          const row = taken.findIndex(xs => xs.every(o => Math.abs(o - x) >= C.SLOT));
-          if (row < 0) continue;
-          taken[row].push(x);
-          seats.set(e.id, { level, row, dx });
-          break;
+    const order = [...items].sort((a, b) => pin(a.e) - pin(b.e) || b.e.stars - a.e.stars || b.e.score - a.e.score || a.e.t - b.e.t);
+    for (const zoom of C.STEPS) {
+      const v = grow(zoom, most), total = W * zoom, level = levelOf(zoom);
+      const box = (it, f, dx) => ({ x: cardX(it.e, dx, total, real), y: (it.y + f * it.rowH) * v, h: it.h + C.POINT + 2 });
+      const taken = order.filter(it => seats.has(it.e.id)).map(it => { const s = seats.get(it.e.id); return box(it, s.f, s.dx); });
+      for (const it of order) {
+        if (seats.has(it.e.id) || (6 - it.e.stars > level + 1 && !pins.includes(it.e.id))) continue; // 빈자리가 있으면 한 단계만 먼저
+        const room = it.rowH * v, need = it.h + C.POINT + 2, tips = [];
+        for (let y = room - 3; y - need >= C.STRIP; y -= need / 2) tips.push(y / room); // 줄이 넉넉하면 시대 이름 아래에 층층이
+        if (!tips.length) tips.push(0.8, 0.4); // 좁으면 꼭지만 제 줄에 닿고 카드는 윗줄 위로 겹친다
+        seek: for (const f of tips) for (const dx of SHIFTS) {
+          const b = box(it, f, dx);
+          if (b.y < b.h - 2 || taken.some(o => Math.abs(o.x - b.x) < C.SLOT && o.y - o.h < b.y && b.y - b.h < o.y)) continue;
+          taken.push(b);
+          seats.set(it.e.id, { zoom, f, dx });
+          break seek;
         }
       }
-    });
+    }
     return seats;
   }
 
-  /* 나올 때가 됐는데 자리가 없는 사건을 같은 줄에서 가장 가까운 카드에 묶는다. 결과: Map(카드의 사건 id → [사건]) */
-  function bundle(events, seats, zoom, width, real) {
-    const level = levelOf(zoom), total = width * zoom, out = new Map();
-    const shown = events.filter(e => seats.get(e.id)?.level <= level).map(e => [e.id, cardX(e, seats.get(e.id).dx, total, real)]);
-    for (const e of [...events].sort((a, b) => a.t - b.t)) {
-      if (6 - e.stars > level || seats.get(e.id)?.level <= level) continue;
-      const x = place(e.t, real) * total;
-      const [id] = shown.reduce((a, b) => Math.abs(b[1] - x) < Math.abs(a[1] - x) ? b : a);
-      out.set(id, [...(out.get(id) || []), e]);
+  /* 나올 때가 됐는데 자리가 없는 사건을 가장 가까운 카드에 묶는다. 같은 줄의 카드를 먼저 본다. 결과: Map(카드의 사건 id → [사건]) */
+  function bundle(items, seats, zoom, W, most, real) {
+    const level = levelOf(zoom), v = grow(zoom, most), out = new Map(), on = it => seats.get(it.e.id)?.zoom <= zoom * 1.0001;
+    const at = it => [place(it.e.t, real) * W * zoom, (it.y + it.rowH / 2) * v], shown = items.filter(on).map(it => [it, at(it)]);
+    for (const it of [...items].sort((a, b) => a.e.t - b.e.t)) {
+      if (6 - it.e.stars > level || on(it) || !shown.length) continue;
+      const [x, y] = at(it), far = ([o, [a, b]]) => Math.abs(a - x) + Math.abs(b - y) + (o.y === it.y ? 0 : 400);
+      const [{ e: { id } }] = shown.reduce((a, b) => far(b) < far(a) ? b : a);
+      out.set(id, [...(out.get(id) || []), it.e]);
     }
     return out;
-  }
-
-  /* 줄마다 몇 층을 쓸지 정하고 자리를 잡는다. lines: [{ events, base, rowH }], space: 남은 높이.
-     높이가 남으면 제때 못 나오는 사건이 많은 줄부터 한 층씩 더한다. 결과: [{ rows, seats }] */
-  function share(lines, width, space, real, pins) {
-    const sit = (l, rows) => ({ rows, seats: seat(l.events, width, rows, real, pins) });
-    const late = (l, o) => l.events.filter(e => !(o.seats.get(e.id)?.level <= 6 - e.stars)).length;
-    const out = lines.map(l => sit(l, l.base)), need = lines.map((l, i) => late(l, out[i]));
-    for (;;) {
-      const i = need.reduce((best, n, i) => n && lines[i].rowH <= space && (best < 0 || n > need[best]) ? i : best, -1);
-      if (i < 0) return out;
-      space -= lines[i].rowH;
-      out[i] = sit(lines[i], out[i].rows + 1);
-      need[i] = late(lines[i], out[i]);
-    }
   }
 
   /* '나라' 장의 차례대로 줄을 만든다. 첫 지역(한국사)은 늘 위에 고정한다.
@@ -143,6 +138,6 @@
     return near.sort((a, b) => a.w - b.w || a.off - b.off)[0]?.era;
   }
 
-  const api = { eraAt, time, place, yearAt, strong, starsOf, inside, cardX, levelOf, seat, bundle, share, lanesOf, laneFor };
+  const api = { eraAt, time, place, yearAt, strong, starsOf, inside, cardX, levelOf, rows, grow, spread, bundle, lanesOf, laneFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Layout = api;
 })(this);
