@@ -507,11 +507,12 @@ const HT = {
   SLOT: 130, // 카드 한 장의 자리(px)
   STRIP: 20, // 줄 위쪽의 시대 이름 자리(px)
   POINT: 5, // 카드 아래 꼭지의 높이(px)
-  MODEL: 0.8, // 모형 받침의 지름. 나라 줄 높이가 1. 모든 모형이 같고, 3D 지도의 건물처럼 땅이 커지는 만큼만 커진다
-  TINY: 12, // 받침의 지름이 화면에서 이보다 작으면(px) 모형 대신 지역 색 구슬로 보인다
-  // 3D의 기둥: 세계적인 중요성 = 합계 × 넓이의 배수(넓이 0, 1, 2, 3). 높이는 중요성에 비례하고, 단위는 나라 줄의 높이
+  MODEL: 0.5, // 모형 받침의 지름. 나라 줄 높이가 1. 모든 모형이 같고, 3D 지도의 건물처럼 땅이 커지는 만큼만 커진다
+  TINY: 7, // 받침의 지름이 화면에서 이보다 작으면(px) 모형 대신 지역 색 구슬로 보인다
+  // 3D의 기둥: 세계적인 중요성 = 합계 × 넓이의 배수(넓이 0, 1, 2, 3). 높이는 여섯 단계로 나눠 한눈에 구별되고, 단위는 나라 줄의 높이
   BREADTH: [0.5, 0.6, 0.8, 1],
-  PILLAR: { low: 0.2, high: 2.6, top: 15 }, // 가장 낮은 기둥, 가장 높은 기둥, 가장 높은 기둥이 되는 중요성
+  PILLAR: [[0, 0.2], [4, 0.8], [6, 1.4], [8, 2.05], [10, 2.75], [12, 3.5]], // [중요성이 이 값부터, 기둥의 높이]. 단계 사이는 모형 한 개의 높이보다 크고, 더 높이면 다가가 옆에서 볼 때 카드가 화면 위로 나간다
+  POST: 0.068, // 기둥 굵기의 절반. 높이를 읽는 것이 기둥이라 모형이 작아도 가늘어지지 않는다
   NUDGE: 12, // 자리가 조금 모자랄 때 카드가 옆으로 비켜 앉는 한도(px). 꼭지는 늘 진짜 때를 가리킨다.
   // 눈금: [연도, 왼쪽에서 몇 %]. 1년이 기원전과 기원후가 만나는 곳이다.
   KNOTS: [[-3500, 0], [1, 16], [1000, 33], [1400, 45], [1700, 62], [1900, 78], [2030, 100]],
@@ -673,7 +674,7 @@ const Icon = (() => {
       for (const it of order) {
         const s = out.get(it.e.id);
         if (s[key] <= zoom || !early(it, level) || (key === 'model' && !it.model)) continue;
-        const half = r / (it.rowH * v), fs = key === 'zoom' ? [s.f] : [0, -1, 1, -2, 2].map(n => half < 0.5 ? Math.min(1 - half, Math.max(half, 0.5 + n * half)) : 0.5);
+        const half = r / (it.rowH * v), fs = key === 'zoom' ? [s.f] : [0, -1, 1, -2, 2, -3, 3].map(n => half < 0.5 ? Math.min(1 - half, Math.max(half, 0.5 + n * half)) : 0.5);
         const f = fs.find(f => { const [x, y] = at(it, f); return !put.some(p => key === 'model' ? Math.hypot(p[0] - x, p[1] - y) < r * 1.85 : Math.abs(p[0] - x) < wide && Math.abs(p[1] - y) < wide); });
         if (f === undefined) continue;
         put.push(at(it, f));
@@ -739,7 +740,7 @@ const Icon = (() => {
   }
 
   // 3D의 기둥 높이(나라 줄의 높이가 1). 세계에 큰 영향을 준 일일수록 높다
-  const pillar = ({ world }) => C.PILLAR.low + (C.PILLAR.high - C.PILLAR.low) * Math.min(1, world / C.PILLAR.top);
+  const pillar = ({ world }) => C.PILLAR.findLast(([from]) => world >= from)[1];
 
   // 사건이나 시대가 놓일 줄의 번호. 지금 보일 줄이 없으면 -1.
   function laneFor(lanes, item) {
@@ -1346,7 +1347,7 @@ const BASE = {
     ["E1961-02","유럽","독일","세계","베를린 장벽 건설","1961","","08-13","확실","나라","동독이 사람들이 떠나지 못하게 하룻밤 사이에 벽을 세움","동독에서는 자유롭게 말하거나 살기 어려워 서독으로 떠나는 사람이 많았어요. 1961년까지 350만 명쯤, 다섯 명 가운데 한 명꼴로 떠났어요. 서베를린은 쉽게 빠져나갈 수 있는 문이었어요.","1961년 8월 13일 새벽 동독은 서베를린 둘레에 철조망을 치고 곧 벽을 쌓았어요. 동독은 나라를 지키는 벽이라고 했지만, 실제로는 사람들이 떠나지 못하게 막는 벽이었어요.","하루아침에 가족과 친구가 헤어졌어요. 155km쯤 되는 벽을 넘으려다 140명이 넘는 사람이 목숨을 잃었어요. 벽은 냉전을 보여 주는 상징이 되었고, 28년 뒤인 1989년에야 무너졌어요.","","2","2","2","2","1","","","9","3","","img/E1961-02.jpg","Helmut J. Wolf / 독일 연방 기록원 https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_173-1321%2C_Berlin%2C_Mauerbau.jpg","https://en.wikipedia.org/wiki/Berlin_Wall","초안","1961년 8월 베를린에서 장벽을 쌓는 모습이에요.","CC BY-SA 3.0 de https://creativecommons.org/licenses/by-sa/3.0/de/deed.en","https://en.wikipedia.org/wiki/Berlin_Wall","베를린","52.52","13.4","DEU","베를린 장벽"],
     ["A1955-01","아시아","여러 나라","세계","베트남 전쟁","1955","1975","","확실","전쟁","남과 북으로 나뉜 베트남이 싸우고 미국과 한국도 군대를 보냄","프랑스의 지배에서 벗어난 베트남은 1954년 북쪽과 남쪽으로 나뉘었어요. 북쪽은 공산주의, 남쪽은 미국의 도움을 받는 정부였어요. 미국은 공산주의가 이웃 나라로 번질까 걱정했어요.","북베트남과 남쪽의 무장 세력이 남베트남 정부와 싸웠고, 1965년부터 미군이 직접 싸웠어요. 우리나라도 32만 명쯤을 보냈고 5천 명쯤이 목숨을 잃었어요. 1973년 미군이 떠났고, 1975년 4월 30일 사이공이 무너지며 끝났어요.","베트남은 1976년 하나의 공산주의 나라가 되었고, 베트남 사람이 97만 명에서 300만 명까지 숨졌다고 보아요. 우리나라는 이때 번 돈이 경제에 보탬이 되었어요. 한편 한국군에게 마을 사람들이 희생된 일도 있어, 우리 법원이 1심과 2심에서 나라의 책임을 인정했어요.","","2","3","3","2","2","","","12","4","","img/A1955-01.jpg","미국 공군 https://commons.wikimedia.org/wiki/File:U.S._Army_UH-1H_Hueys_insert_ARVN_troops_at_Kh%C3%A2m_%C4%90%E1%BB%A9c%2C_Vietnam%2C_12_July_1970_(79431435).jpg","https://en.wikipedia.org/wiki/Vietnam_War","초안","1970년 7월 12일 베트남에서 미군 헬리콥터가 남베트남 군인들을 실어 나르고 있어요.","공유 저작물","https://en.wikipedia.org/wiki/Vietnam_War https://www.lawtimes.co.kr/news/articleView.html?idxno=204859","사이공(지금 호찌민)","10.78","106.7","VNM","추모비"],
     ["A1972-01","아시아","중국","이웃 나라","닉슨의 중국 방문","1972","","02-21","확실","나라","20년 넘게 등을 돌렸던 미국과 중국이 만남","미국과 중국은 6·25 전쟁에서 싸운 뒤 20년 넘게 등을 돌리고 있었어요. 그런데 중국과 소련의 사이가 나빠졌어요. 미국은 소련을 견제하고 베트남 전쟁을 끝내는 데, 중국은 소련에 맞서는 데 서로가 필요했어요.","1972년 2월 21일 닉슨 대통령이 미국 대통령으로는 처음 중국에 가서 마오쩌둥을 만났어요. 일주일 뒤 상하이에서 사이좋게 지내도록 애쓰자고 발표했어요. 타이완 문제는 생각이 다르다는 것을 인정하고 미루어 두었어요.","꽁꽁 얼었던 냉전이 조금 풀렸고, 두 나라는 1979년 정식으로 손을 잡았어요. 남한과 북한도 이 흐름 속에서 그해 7월 처음으로 함께 성명을 냈어요.","","3","2","1","2","2","","","10","4","","img/A1972-01.jpg","백악관 사진실 https://commons.wikimedia.org/wiki/File:President_Richard_Nixon_and_Premier_Chou_En-Lai_Shake_Hands_at_the_Nixons%27_Arrival_in_Peking%2C_China_-_DPLA_-_315dbcc0e8b46e1bc678fde12bef9eb8.jpg","https://en.wikipedia.org/wiki/1972_visit_by_Richard_Nixon_to_China","초안","1972년 2월 21일 베이징에 도착해 악수하는 닉슨 대통령과 저우언라이 총리예요.","공유 저작물","https://en.wikipedia.org/wiki/1972_visit_by_Richard_Nixon_to_China","베이징","39.9","116.4","CHN,USA","탁구채와 공"],
-    ["K1972-01","한국","한국","우리나라","7·4 남북 공동 성명","1972","","07-04","확실","나라","남과 북이 처음으로 통일의 원칙에 함께 합의함","미국과 중국이 손을 잡으려 하자 한반도에서도 싸움을 피하고 대화하려는 움직임이 생겼어요. 남과 북의 정부는 저마다 나라 안의 어려움에서 벗어날 길도 찾고 있었어요.","남쪽의 이후락이 몰래 평양에 가서 김일성을 만났어요. 1972년 7월 4일 자주, 평화, 민족 대단결이라는 세 가지 통일 원칙을 서울과 평양에서 함께 알렸어요. 남북 조절 위원회를 만들어 회의도 했어요.","나뉜 뒤 처음 이룬 큰 약속이라 많은 국민이 기뻐했지만, 이듬해 대화가 멈추었어요. 그해 말 남쪽의 유신과 북쪽의 새 헌법으로 두 정부의 힘만 세졌다는 비판도 있어요. 세 원칙은 뒷날 남북 대화에서도 쓰였어요.","","1","1","0","2","1","","","5","2","","img/K1972-01.jpg","Nicor https://commons.wikimedia.org/wiki/File:Arch_of_Reunification,_North_Korea_01.JPG","https://ko.wikipedia.org/wiki/7·4_남북_공동_성명","초안","평양에 있던 조국 통일 3대 헌장 기념탑. 7·4 남북 공동 성명의 세 가지 통일 원칙을 기리는 뜻도 담았어요. 2012년 사진이고, 2024년에 헐렸다고 알려졌어요.","CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0","https://ko.wikipedia.org/wiki/7·4_남북_공동_성명","서울과 평양","38.3","126.4","KOR,PRK","맞잡은 손"],
+    ["K1972-01","한국","한국","우리나라","7·4 남북 공동 성명","1972","","07-04","확실","나라","남과 북이 처음으로 통일의 원칙에 함께 합의함","미국과 중국이 손을 잡으려 하자 한반도에서도 싸움을 피하고 대화하려는 움직임이 생겼어요. 남과 북의 정부는 저마다 나라 안의 어려움에서 벗어날 길도 찾고 있었어요.","남쪽의 이후락이 몰래 평양에 가서 김일성을 만났어요. 1972년 7월 4일 자주, 평화, 민족 대단결이라는 세 가지 통일 원칙을 서울과 평양에서 함께 알렸어요. 남북 조절 위원회를 만들어 회의도 했어요.","나뉜 뒤 처음 이룬 큰 약속이라 많은 국민이 기뻐했지만, 이듬해 대화가 멈추었어요. 그해 말 남쪽의 유신과 북쪽의 새 헌법으로 두 정부의 힘만 세졌다는 비판도 있어요. 세 원칙은 뒷날 남북 대화에서도 쓰였어요.","","1","1","0","2","1","","","5","2","","img/K1972-01.jpg","Nicor https://commons.wikimedia.org/wiki/File:Arch_of_Reunification%2C_North_Korea_01.JPG","https://ko.wikipedia.org/wiki/7·4_남북_공동_성명","초안","평양에 있던 조국 통일 3대 헌장 기념탑. 2001년에 세웠고, 7·4 남북 공동 성명의 세 가지 통일 원칙을 기리는 뜻도 담았어요. 2012년 사진이고, 2024년에 헐렸다고 알려졌어요.","CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0","https://ko.wikipedia.org/wiki/7·4_남북_공동_성명","서울과 평양","38.3","126.4","KOR,PRK","맞잡은 손"],
     ["K1991-01","한국","한국","우리나라","남북 유엔 동시 가입","1991","","09-17","확실","나라","남한과 북한이 같은 날 유엔의 회원국이 됨","남한과 북한은 저마다 한반도의 대표라고 주장했고, 미국 편과 소련 편이 서로 막아 오랫동안 유엔에 들어가지 못했어요. 냉전이 끝나 가면서 우리나라가 소련, 중국과 가까워져 길이 열렸어요.","1991년 9월 17일 유엔 총회에서 남한과 북한이 따로, 하지만 같은 날 회원국이 되었어요. 그해 12월에는 서로 쳐들어가지 않고 사이좋게 지내자는 남북 기본 합의서도 맺었어요.","우리나라는 이때부터 유엔의 일에 정식으로 참여했고, 2007년에는 반기문이 유엔 사무총장이 되었어요. 세계가 남과 북을 두 회원국으로 받아들인 일이라, 분단이 굳어질까 걱정한 사람도 있었어요.","","2","1","1","1","2","","","7","3","","img/K1991-01.jpg","USAID https://commons.wikimedia.org/wiki/File:Flags_in_front_of_UN_Headquarters_(5012422171).jpg","https://en.wikipedia.org/wiki/United_Nations_Security_Council_Resolution_702","초안","미국 뉴욕의 유엔 본부 앞에 늘어선 회원국의 깃발. 1991년부터 남한과 북한의 깃발도 걸려요. 2010년 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/United_Nations_Security_Council_Resolution_702","뉴욕 유엔 본부","40.75","-73.97","KOR,PRK","유리 건물과 깃대"],
     ["K2018-01","한국","한국","우리나라","판문점 선언","2018","","04-27","확실","나라","남북의 지도자가 판문점에서 만나 평화를 약속함","북한은 핵무기를 만들며 여러 번 실험했고, 2017년에는 전쟁이 날까 걱정이 컸어요. 2018년 평창 겨울 올림픽에 북한이 참가하면서 다시 이야기할 기회가 생겼어요.","4월 27일 문재인 대통령과 김정은 위원장이 판문점에서 만났어요. 북한의 지도자가 6·25 전쟁 뒤 처음으로 남쪽 땅을 밟았어요. 두 사람은 전쟁을 완전히 끝내고 핵 없는 한반도를 만들도록 애쓰자고 했어요.","개성에 함께 쓰는 연락 사무소가 생겼지만, 핵을 없애는 이야기가 막히면서 2020년 북한이 그 건물을 부수었고 사이는 다시 나빠졌어요. 6·25 전쟁은 지금도 끝난 것이 아니라 멈춘 상태예요.","","2","1","0","1","1","","","5","2","","img/K2018-01.jpg","리처드 콜레타(미국 국방부) https://commons.wikimedia.org/wiki/File:ROK_soldiers_at_the_Joint_Security_Area_-_180619-A-XN199-094_(43026656501).jpg","https://en.wikipedia.org/wiki/April_2018_inter-Korean_summit","초안","판문점을 지키는 남한 군인들. 두 달 앞서 남북의 지도자가 이 파란 회담장 건물 사이에서 만났어요. 2018년 6월 사진이에요.","공유 저작물","https://en.wikipedia.org/wiki/April_2018_inter-Korean_summit https://en.wikipedia.org/wiki/Inter-Korean_Liaison_Office","판문점","37.956","126.677","KOR,PRK","맞잡은 손"],
     ["N1773-01","아메리카","미국","세계","보스턴 차 사건","1773","","12-16","확실","나라","세금에 화난 사람들이 영국 배의 차를 바다에 버림","영국은 전쟁에 쓴 돈을 메우려고 식민지에 세금을 매겼어요. 식민지 사람들은 영국 의회에 자기들의 대표가 없으니 세금도 낼 수 없다고 했어요. 영국 동인도 회사의 차에 붙은 세금이 화를 더 키웠어요.","1773년 12월 16일 밤 보스턴의 시민들이 원주민처럼 꾸미고 배 세 척에 올라 차 상자 340개쯤을 바다에 던졌어요.","영국은 보스턴 항구를 막고 그곳 사람들이 스스로 다스리던 권리를 빼앗았어요. 다른 식민지들도 함께 화를 내며 모였고, 1775년 전쟁이 시작되어 이듬해 독립을 선언했어요.","","2","1","0","3","1","","","7","3","","img/N1773-01.jpg","Nathaniel Currier https://commons.wikimedia.org/wiki/File:Boston_Tea_Party_Currier_colored.jpg","https://en.wikipedia.org/wiki/Boston_Tea_Party","초안","보스턴 항구에서 차 상자를 바다에 던지는 사람들. 일이 있고 70년쯤 뒤인 1846년에 나온 그림이에요.","공유 저작물","https://en.wikipedia.org/wiki/Boston_Tea_Party","보스턴","42.35","-71.05","USA","찻상자"],
@@ -4572,7 +4573,7 @@ const PICTURES = {
   "N1890-01": {"file": "N1890-01.jpg", "text": "사우스다코타주 운디드니에 있는 무덤과 추모비예요. 2003년 사진이에요.", "by": "Phil Konstantin", "use": "공유 저작물", "useAt": "https://commons.wikimedia.org/wiki/File:WoundedKneePhilKonstantin.jpg#Licensing", "page": "https://commons.wikimedia.org/wiki/File:WoundedKneePhilKonstantin.jpg"},
   "A1997-01": {"file": "A1997-01.jpg", "text": "반환식이 열린 곳 옆 광장에 선 금빛 꽃 조각이에요. 홍콩의 꽃인 자형화(보히니아)이고, 2014년 사진이에요.", "by": "Bernard Spragg", "use": "CC0", "useAt": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://commons.wikimedia.org/wiki/File:Golden_Bauhinia_Square._Hong_Kong._(16034131277).jpg"},
   "K1895-01": {"file": "K1895-01.jpg", "text": "경복궁 건청궁의 곤녕합. 명성 황후가 지내다가 해를 입은 곳이에요. 지금 건물은 2000년대에 다시 지은 것이고, 2024년 사진이에요.", "by": "주식회사 아이티앤", "use": "CC BY 4.0", "useAt": "https://creativecommons.org/licenses/by/4.0", "page": "https://commons.wikimedia.org/wiki/File:Gonnyeonghap.jpg"},
-  "K1972-01": {"file": "K1972-01.jpg", "text": "평양에 있던 조국 통일 3대 헌장 기념탑. 7·4 남북 공동 성명의 세 가지 통일 원칙을 기리는 뜻도 담았어요. 2012년 사진이고, 2024년에 헐렸다고 알려졌어요.", "by": "Nicor", "use": "CC BY-SA 3.0", "useAt": "https://creativecommons.org/licenses/by-sa/3.0", "page": "https://commons.wikimedia.org/wiki/File:Arch_of_Reunification,_North_Korea_01.JPG"},
+  "K1972-01": {"file": "K1972-01.jpg", "text": "평양에 있던 조국 통일 3대 헌장 기념탑. 2001년에 세웠고, 7·4 남북 공동 성명의 세 가지 통일 원칙을 기리는 뜻도 담았어요. 2012년 사진이고, 2024년에 헐렸다고 알려졌어요.", "by": "Nicor", "use": "CC BY-SA 3.0", "useAt": "https://creativecommons.org/licenses/by-sa/3.0", "page": "https://commons.wikimedia.org/wiki/File:Arch_of_Reunification%2C_North_Korea_01.JPG"},
   "K2018-01": {"file": "K2018-01.jpg", "text": "판문점을 지키는 남한 군인들. 두 달 앞서 남북의 지도자가 이 파란 회담장 건물 사이에서 만났어요. 2018년 6월 사진이에요.", "by": "리처드 콜레타(미국 국방부)", "use": "공유 저작물", "useAt": "https://commons.wikimedia.org/wiki/File:ROK_soldiers_at_the_Joint_Security_Area_-_180619-A-XN199-094_(43026656501).jpg#Licensing", "page": "https://commons.wikimedia.org/wiki/File:ROK_soldiers_at_the_Joint_Security_Area_-_180619-A-XN199-094_(43026656501).jpg"},
   "K1979-01": {"file": "K1979-01.jpg", "text": "부산대학교에 있는 부마 항쟁 기념탑. 1979년 10월 16일 이 학교 학생들이 시위를 시작했어요. 2009년 사진이에요.", "by": "RedMosQ", "use": "CC BY-SA 3.0", "useAt": "https://creativecommons.org/licenses/by-sa/3.0", "page": "https://commons.wikimedia.org/wiki/File:PNU_Busan_campus_2.JPG"},
   "K1997-02": {"file": "K1997-02.jpg", "text": "이 선거에서 이겨 대통령이 된 김대중. 2001년 12월 11일 프랑스 스트라스부르에서 찍은 사진이에요.", "by": "유럽 연합 집행위원회", "use": "CC BY 4.0", "useAt": "https://creativecommons.org/licenses/by/4.0", "page": "https://commons.wikimedia.org/wiki/File:Kim_Dae-jung_(2001).tif"},
@@ -4952,7 +4953,7 @@ const Story = (() => {
     bars = two.filter(Boolean);
     fit = 1;
     if (deep) { // 처음 기울기에서 연표 전체와 가장 먼 줄의 카드까지 다 들어오는 배율과 높이. 그 뒤로는 기울이거나 돌려도 다시 맞추지 않는다
-      sky = unit * (HT.PILLAR.high + HT.MODEL / 2 / Models.WIDE * Math.max(...events.map(e => Models.of(e) ? Models.high(Models.of(e)) : 0)) + 0.2);
+      sky = unit * (HT.PILLAR.at(-1)[1] + HT.MODEL / 2 / Models.WIDE * Math.max(...events.map(e => Models.of(e) ? Models.high(Models.of(e)) : 0)) + 0.2);
       let top, end;
       for (; fit > 0.4; fit -= 0.01) {
         const c = Space.camera({ cx: 0, cy: 0, d: 3.2 * Math.max(wide, tall), k: fit, tilt: LEAN }), x = c.to(W / 2, H / 2)[0];
@@ -4975,7 +4976,7 @@ const Story = (() => {
     return fits(score(low) >= score(best) * 0.7 ? low : best);
   }
   const ease = (v, a, b) => { const p = keep((v - a) / (b - a), 0, 1); return p * p * (3 - 2 * p); };
-  const eye = t => sight + (0.8 - sight) * ease(t, 72, HIGH); // 눕힐수록 초점을 내려 카드가 설 하늘을 넓힌다
+  const eye = t => sight + (Math.max(0.8, 1 - 108 / tall) - sight) * ease(t, 72, HIGH); // 눕힐수록 초점을 내려 카드가 설 하늘을 넓힌다. 연도와 맨 아랫줄의 이름이 들 자리는 남긴다
   // 75도를 넘으면 눈을 멀리 물려 원근을 줄인다. 정면도처럼 먼 나라도 작아지지 않고, 같은 해가 같은 세로선에 선다
   const camera = (t, r) => Space.camera({ cx: names + W / 2, cy: deep ? eye(t) * tall : H / 2, d: 3.2 * Math.max(wide, tall) * (1 + 9 * ease(t, 72, HIGH)), k: fit, tilt: deep ? t : 0, turn: deep ? r : 0 });
   const least = () => deep ? 0.5 : 1; // 3D에서는 돌렸을 때도 다 보이게 더 멀리 물러난다
@@ -5088,7 +5089,9 @@ const Story = (() => {
   }
   $('everyone').addEventListener('click', () => { choose(null); $('choose').focus(); });
   // 사건이 선 자리(판의 세로 비율)
-  const rowOf = it => (it.y + ((deep ? air3 : seats).get(it.e.id)?.f ?? 0.5) * it.rowH) / H;
+  // 평면에서 자리가 없던 사건을 고르면 제 줄의 아래쪽에 겹쳐 선다. 그리는 곳과 찾아가는 곳이 같은 자리를 쓴다
+  const perch = it => seats.get(it.e.id) || { f: Math.max(0.9, ((it.h + POINT + 2 - it.y * grow()) / grow() + Layout.stand(it, 1)) / it.rowH), dx: 0 };
+  const rowOf = it => (it.y + (deep ? air3.get(it.e.id)?.f ?? 0.5 : perch(it).f) * it.rowH) / H;
   // 숨긴 나라의 것으로 가려면 그 나라를 켠다.
   function reveal(item) {
     const e = entries.find(e => e.key === `${item.region}/${item.land || HT.MANY}`);
@@ -5581,16 +5584,18 @@ const Story = (() => {
     return groups.now;
   };
 
+  const rest = () => { const all = groups(), own = mine(); return id => { const l = all.get(id)?.filter(m => !own.includes(m.id)); return l?.length ? l : null; }; }; // 고른 사건은 제 카드가 따로 보이니 묶음에서 뺀다
+
   // 평면의 카드: 꼭지가 제 연도와 제 줄에 닿는다.
   function drawCards(level, boxes) {
-    const { fx, fy, v } = view, held = groups(), wanted = new Map(), own = mine();
+    const { fx, fy, v } = view, held = rest(), wanted = new Map(), own = mine();
     for (const it of items) {
-      const { e, h } = it, c = cards.get(e.id), s = seats.get(e.id) || (own.includes(e.id) && { f: Math.max(0.9, (h + Layout.stand(it, v) + POINT + 2 - it.y * v) / (it.rowH * v)), dx: 0 }); // 고른 사건은 자리가 없어도 제 줄에 겹쳐 보인다
+      const { e, h } = it, c = cards.get(e.id), s = (seats.has(e.id) || own.includes(e.id)) && perch(it);
       c.box = null;
       const [x, y] = s && (shown(it) || own.includes(e.id)) && (!cutting || inside(e)) ? cam.to(Layout.cardX(e, s.dx, W * zoom, real) - fx, (it.y + s.f * it.rowH) * v - fy).map(Math.round) : [-1e9, 0];
       if (hide(c.el, x < names - 70 || x > wide + 70 || y < -20 || y - h - POINT > H)) continue;
       c.el.style.zIndex = own.includes(e.id) ? 3 : ''; // 자리가 없어 겹쳐도 고른 카드가 맨 위
-      const room = Layout.stand(it, v), top = y - POINT - room - h, more = held.get(e.id);
+      const room = Layout.stand(it, v), top = y - POINT - room - h, more = held(e.id);
       boxes.push(c.box = [x - 63, top, x + 63, top + h]);
       if (it.model) standFlat(it, names + W / 2 + Layout.inside(px(e.t), 2 * broad() * Models.WIDE, W * zoom) - fx, y, room, boxes);
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${top}px)`;
@@ -5625,7 +5630,7 @@ const Story = (() => {
   /* 3D의 모형과 카드. 모형은 판의 제 해와 줄에 선 기둥 위에 있고, 카드는 그 바로 위에 떠 있다. 카드의 높이는 모두 같다.
      어디에 무엇이 있는지는 배율이 정하면(Layout.stands) 그만이고, 옮기거나 돌리거나 눌러도 바뀌지 않는다. 가려지거나 화면 밖으로 잘려도 비켜 앉지 않는다. */
   function drawAir(level, boxes, poles) {
-    const { fx, fy, v } = view, held = groups(), wanted = new Map(), own = new Set([...mine(), peek?.id]), near = new Set(links.filter(l => seek && !trail && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
+    const { fx, fy, v } = view, held = rest(), wanted = new Map(), own = new Set([...mine(), peek?.id]), near = new Set(links.filter(l => seek && !trail && (l.from === seek || l.to === seek)).flatMap(l => [l.from.id, l.to.id]));
     const size = broad(), high = sky * v, from0 = cam.near(fx, fy), list = [], on = it => zoom * 1.0001 >= it;
     for (const it of items) {
       const { e, model, color } = it, c = cards.get(e.id), s = air3.get(e.id), a = px(e.t) - fx, b = (it.y + s.f * it.rowH) * v - fy, full = model && on(s.model);
@@ -5636,7 +5641,7 @@ const Story = (() => {
       list.push({ e, c, h: it.h, a, b, color, model, full, foot, tip, up: rise(e), near: cam.near(a, b), card: on(s.zoom) || own.has(e.id) });
     }
     for (const { e, c, h, a, b, color, model, full, foot, tip, up, near, card } of list.sort((a, b) => a.near - b.near)) { // 먼 기둥부터 그린다
-      const whole = full && Models.ready(model), half = size * Models.WIDE, radius = Math.max(half * (model ? 0.17 : 0.13), 1.6 / foot[2]), top = up + (whole ? size * Models.high(model) : radius * 2.6), head = cam.to(a, b, up), from = cam.to(a, b, top), w = radius * foot[2], faded = dimmed(e);
+      const whole = full && Models.ready(model), half = size * Models.WIDE, radius = Math.max(HT.POST * unit * v, 1.6 / foot[2]), top = up + (whole ? size * Models.high(model) : radius * 2.6), head = cam.to(a, b, up), from = cam.to(a, b, top), w = radius * foot[2], faded = dimmed(e);
       view.posts.push({ e, at: [a, b], up, foot, head, w, color, bead: !whole, faded, box: [head[0] - w * 1.7, head[1] - w * 2.7, head[0] + w * 1.7, head[1] + w] });
       if (whole) {
         const r = half * head[2], box = [head[0] - r, Math.min(head[1] - r * cam.eye.ct, from[1]), head[0] + r, head[1] + r * cam.eye.ct];
@@ -5650,7 +5655,7 @@ const Story = (() => {
       c.box = [x - 65, head0, x + 65, y];
       c.z = high;
       if (off) continue;
-      const z = own.has(e.id) ? 99999 : Math.round((near + from0) / zoom * 10) + 5e4, more = held.get(e.id); // 앞의 카드가 뒤의 카드를 가린다. 판의 왼쪽 위에서 재므로 옮길 때는 바뀌지 않는다(다시 쓰면 끌기가 느려진다)
+      const z = own.has(e.id) ? 99999 : Math.round((near + from0) / zoom * 10) + 5e4, more = held(e.id); // 앞의 카드가 뒤의 카드를 가린다. 판의 왼쪽 위에서 재므로 옮길 때는 바뀌지 않는다(다시 쓰면 끌기가 느려진다)
       c.el.style.transform = `translate(${x - HT.SLOT / 2}px, ${head0}px)`;
       c.el.style.zIndex = z;
       c.el.lastChild.style.left = HT.SLOT / 2 - 2 + 'px';
@@ -5880,7 +5885,7 @@ const Story = (() => {
   $('fold').addEventListener('click', () => {
     const shut = !lanes.some(l => l.kind === 'closed');
     flip(Object.fromEntries(lanes.filter(l => l.kind !== 'home').map(l => [l.region, shut])));
-    if (now()) bring(now()); // 줄이 바뀌어도 고른 사건은 화면에 남는다
+    if (now()) bring(now(), true); // 줄이 바뀌어도 고른 사건은 화면에 남는다
   });
   $('real').setAttribute('aria-pressed', real);
   $('real').addEventListener('click', () => {

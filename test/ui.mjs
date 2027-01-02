@@ -749,7 +749,7 @@ async function models(w, h) {
   }
   await page.keyboard.press('Escape'); await page.click('#back'); await settle(page); const sizes = [];
   for (const n of [1, 2, 3]) { await slide(page, n); await page.waitForTimeout(60); sizes.push(await page.evaluate(() => Math.max(0, ...stood.map(m => m.size)))); }
-  if (!(sizes[0] > 15 && sizes[2] > sizes[0] * 1.2)) note(`다가가도 커지지 않음 ${sizes.map(Math.round)}`);
+  if (!(sizes[0] > 9 && sizes[2] > sizes[0] * 1.2)) note(`다가가도 커지지 않음 ${sizes.map(Math.round)}`);
   await page.context().close();
   const bare = await browser.newContext({ viewport: { width: w, height: h } }); await bare.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : get.call(this, t, ...a); }; });
   const plain = await open(w, h, BASE, bare); await pick(plain, '콜럼버스 항해'); await plain.click('#deep'); await settle(plain);
@@ -1043,6 +1043,7 @@ async function pillars(w, h) {
     if (new Set(v.stood.map(m => m.size)).size > 1) note(`${at} 모형의 크기가 서로 다름`);
     if (v.stood.length) parts.push(v.stood[0].size / v.row); else if (zoom > 2) note(`${at} 모형이 없음`);
     await page.screenshot({ path: png(`${w}x${h}-pillars-${zoom}-${turn}`) });
+    if (tilt === 80 && w > 1000) { const whole = await page.evaluate(() => { const top = document.getElementById('stage').getBoundingClientRect().top; return [...document.querySelectorAll('.air .card')].filter(c => c.checkVisibility() && c.getBoundingClientRect().top >= top).length; }); if (whole < 3) note(`${at} 카드가 화면 위로 나감 ${whole}`); }
     if (zoom === 3 && !turn) { // 카드에 가리지 않은 구슬을 눌러 본다
       const hit = await page.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), far = p => Math.min(...Ground.posts.filter(q => q !== p).map(q => Math.hypot(q.head[0] - p.head[0], q.head[1] - p.head[1])), ...Models.stood.map(m => Math.hypot((m.box[0] + m.box[2]) / 2 - p.head[0], (m.box[1] + m.box[3]) / 2 - p.head[1]))); const p = Ground.posts.filter(p => p.bead && p.head[0] > 100 && p.head[0] < s.width - 60 && p.head[1] > 60 && p.head[1] < s.height - 60 && !document.elementFromPoint(s.left + p.head[0], s.top + p.head[1] - 4)?.closest('.card, .chip, .name, .knob, .turns, .cut, .axis, .foot')).sort((a, b) => far(b) - far(a))[0]; return p && { t: p.e.title, x: s.left + p.head[0], y: s.top + p.head[1] - 4 }; });
       if (!hit) { if (v.posts.filter(p => p.bead).length > 3) note('누를 구슬이 없음'); } else { await page.mouse.click(hit.x, hit.y); await settle(page); if (await page.locator('#title').textContent() !== hit.t) note(`구슬을 눌렀는데 ${await page.locator('#title').textContent()} (${hit.t})`); await page.keyboard.press('Escape'); }

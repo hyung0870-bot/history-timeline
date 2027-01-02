@@ -120,8 +120,10 @@ for (const closed of [false, true]) {
 }
 // 기둥: 세계적인 중요성(합계 × 넓이의 배수)이 클수록 높고, 가장 낮은 것과 높은 것 사이에 있다
 { const all = require('../js/table.js').all(require('../js/base-data.js')).events, C = require('../js/config.js'), by = [...all].sort((a, b) => a.world - b.world), at = t => L.pillar(all.find(e => e.title === t));
-  by.forEach((e, i) => assert(L.pillar(e) >= C.PILLAR.low && L.pillar(e) <= C.PILLAR.high && (!i || L.pillar(e) >= L.pillar(by[i - 1])), e.title));
-  assert(at('문자 발명') > at('임진왜란') && at('임진왜란') > at('행주 대첩'), '기둥의 차례'); }
+  by.forEach((e, i) => assert(C.PILLAR.some(p => p[1] === L.pillar(e)) && (!i || L.pillar(e) >= L.pillar(by[i - 1])), e.title));
+  assert(at('문자 발명') > at('임진왜란') && at('임진왜란') > at('행주 대첩'), '기둥의 차례');
+  // 단계 사이는 가장 높은 모형과 받침(0.045)보다 크다
+  const tall = C.MODEL / 2 / 0.56 * (Math.max(...Object.values(require('../js/shapes.js').HIGH)) + 0.045); C.PILLAR.forEach(([, h], i) => { if (i) assert(h - C.PILLAR[i - 1][1] > tall, `${i}단계의 차이가 모형 한 개의 높이 ${tall}보다 큼`); assert(all.some(e => L.pillar(e) === h), `${i}단계에 사건이 있다`); }); }
 { // 두 줄 이름(28px)이 든 줄은 이름만큼 높고, 모두 더하면 그대로다
   const lanes = ['home', ...Array(18).fill('land')].map((kind, i) => ({ kind, size: [70, i % 4 === 3 ? 28 : 14] })), { rows } = L.rows(lanes, 640, 90); rows.forEach((r, i) => assert(r.h >= lanes[i].size[1], `${i} ${r.h}`)); assert(Math.abs(rows.reduce((n, r) => n + r.h, 0) - 640) < 1e-6);
 }

@@ -119,7 +119,7 @@
       for (const it of order) {
         const s = out.get(it.e.id);
         if (s[key] <= zoom || !early(it, level) || (key === 'model' && !it.model)) continue;
-        const half = r / (it.rowH * v), fs = key === 'zoom' ? [s.f] : [0, -1, 1, -2, 2].map(n => half < 0.5 ? Math.min(1 - half, Math.max(half, 0.5 + n * half)) : 0.5);
+        const half = r / (it.rowH * v), fs = key === 'zoom' ? [s.f] : [0, -1, 1, -2, 2, -3, 3].map(n => half < 0.5 ? Math.min(1 - half, Math.max(half, 0.5 + n * half)) : 0.5);
         const f = fs.find(f => { const [x, y] = at(it, f); return !put.some(p => key === 'model' ? Math.hypot(p[0] - x, p[1] - y) < r * 1.85 : Math.abs(p[0] - x) < wide && Math.abs(p[1] - y) < wide); });
         if (f === undefined) continue;
         put.push(at(it, f));
@@ -185,7 +185,7 @@
   }
 
   // 3D의 기둥 높이(나라 줄의 높이가 1). 세계에 큰 영향을 준 일일수록 높다
-  const pillar = ({ world }) => C.PILLAR.low + (C.PILLAR.high - C.PILLAR.low) * Math.min(1, world / C.PILLAR.top);
+  const pillar = ({ world }) => C.PILLAR.findLast(([from]) => world >= from)[1];
 
   // 사건이나 시대가 놓일 줄의 번호. 지금 보일 줄이 없으면 -1.
   function laneFor(lanes, item) {
